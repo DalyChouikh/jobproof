@@ -32,12 +32,21 @@ Or download it for Windows, macOS or Linux from [Releases](https://github.com/Da
 ## Start
 
 ```
-jobproof setup           # eleven questions, like a chat
+jobproof
+```
+
+That opens the app. It first asks a few questions about you: you pick countries, dates, languages and skills from lists, and type only what can't be listed. Then paste a link to a job and read the proof. The app also keeps your list of jobs, with their status and history. Every key you can press is shown at the bottom.
+
+Everything also works as a command, for scripts and AI agents:
+
+```
+jobproof setup           # the same questions, like a chat
 jobproof check <link>
+jobproof list
 jobproof skill install   # teaches your AI agent to use it
 ```
 
-Setup asks one question at a time. Some have options you pick. For the others you type what you want, jobproof tells you what it understood, and saves it only after your yes:
+`jobproof setup` asks one question at a time. Some have options you pick. For the others you type what you want, jobproof tells you what it understood, and saves it only after your yes:
 
 ```
 When can you start, and how long can it last?

@@ -36,7 +36,7 @@ func New(version string) *Reader {
 	}
 }
 
-var ErrNeverOpened = errors.New("LinkedIn doesn't allow automatic reading, so jobproof never opens it. Copy the text of the job and use --text")
+var ErrNeverOpened = errors.New("LinkedIn doesn't allow automatic reading, so jobproof never opens it")
 
 type page struct {
 	status int

@@ -8,8 +8,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/charmbracelet/x/term"
+
 	"github.com/DalyChouikh/jobproof/internal/cli"
+	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/source"
+	"github.com/DalyChouikh/jobproof/internal/tui"
 )
 
 // version is set by the release build.
@@ -20,7 +24,20 @@ func main() {
 		version = strings.TrimPrefix(info.Main.Version, "v") // go install
 	}
 	app := &cli.App{In: os.Stdin, Out: os.Stdout, Err: os.Stderr, Color: color(), Version: version, Now: time.Now, Reader: source.New(version)}
+	if interactive() {
+		app.Screen = func() error {
+			dir, err := profile.Dir()
+			if err != nil {
+				return err
+			}
+			return tui.Run(tui.Env{Dir: dir, Now: app.Now, Reader: app.Reader})
+		}
+	}
 	os.Exit(app.Run(os.Args[1:]))
+}
+
+func interactive() bool {
+	return os.Getenv("TERM") != "dumb" && term.IsTerminal(os.Stdin.Fd()) && term.IsTerminal(os.Stdout.Fd())
 }
 
 func color() bool {

@@ -113,8 +113,8 @@ func (a *App) chat(s *setup.Session) error {
 		return nil
 	}
 	fmt.Fprintf(a.Out, "\nAll set. Your files are in %s\nNow try: jobproof check <link to a job>\n", s.Dir())
-	if s.Profile().Looking != profile.Internship {
-		fmt.Fprintln(a.Out, "Note: the rules are finished for internships. For other jobs I check if it's open, languages, start and the right to work.")
+	if limits := setup.Limits(s.Profile()); limits != "" {
+		fmt.Fprintln(a.Out, "Note: "+limits)
 	}
 	return nil
 }

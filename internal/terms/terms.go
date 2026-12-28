@@ -13,16 +13,22 @@ import (
 //go:embed skills.txt
 var skillsTXT string
 
-var skillByAlias = map[string]string{}
+var (
+	skillByAlias = map[string]string{}
+	skillNames   []string
+)
 
 func init() {
 	for _, line := range strings.Split(strings.TrimSpace(strings.ReplaceAll(skillsTXT, "\r", "")), "\n") {
 		f := strings.Split(line, "|")
+		skillNames = append(skillNames, f[0])
 		for _, a := range f {
 			skillByAlias[strings.ToLower(a)] = f[0]
 		}
 	}
 }
+
+func Skills() []string { return skillNames }
 
 func Skill(s string) string {
 	s = strings.TrimSpace(s)
@@ -224,6 +230,14 @@ var languages = []struct {
 	{"Romanian", regexp.MustCompile(`(?i)(?:^|[^\pL])(romanian|rumänisch|română)(?:$|[^\pL])`)},
 	{"Hungarian", regexp.MustCompile(`(?i)(?:^|[^\pL])(hungarian|ungarisch|magyar)(?:$|[^\pL])`)},
 	{"Greek", regexp.MustCompile(`(?i)(?:^|[^\pL])(greek|griechisch)(?:$|[^\pL])`)},
+}
+
+func Languages() []string {
+	out := make([]string, len(languages))
+	for i, l := range languages {
+		out[i] = l.name
+	}
+	return out
 }
 
 type LanguageAt struct {

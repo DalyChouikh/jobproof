@@ -8,6 +8,7 @@ import (
 
 const help = `jobproof tells you if you can really apply to a job, and proves it.
 
+  jobproof                       open the app: pick, check and track jobs
   jobproof setup                 answer a few questions, like a chat
   jobproof check <link>          check one job
   jobproof list                  see the jobs you checked

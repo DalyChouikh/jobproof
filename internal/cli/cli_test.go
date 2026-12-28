@@ -180,6 +180,21 @@ func TestLaterChangeNeedsAYes(t *testing.T) {
 	}
 }
 
+func TestOnlyABareCommandOpensTheApp(t *testing.T) {
+	r := start(t)
+	opened := 0
+	r.app.Screen = func() error { opened++; return nil }
+	if out := r.do("", 0); out != "" || opened != 1 {
+		t.Errorf("opened %d times, printed %q", opened, out)
+	}
+	r.do("", 0, "--json")
+	r.do("", 0, "list")
+	r.app.Screen = nil
+	if out := r.do("", 0); !strings.Contains(out, "jobproof check <link>") || opened != 1 {
+		t.Errorf("opened %d times, printed %q", opened, out)
+	}
+}
+
 func TestSkillInstall(t *testing.T) {
 	r := start(t)
 	r.do("", 0, "skill", "install")
