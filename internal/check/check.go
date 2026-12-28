@@ -19,6 +19,7 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/score"
 	"github.com/DalyChouikh/jobproof/internal/source"
 	"github.com/DalyChouikh/jobproof/internal/store"
+	"github.com/DalyChouikh/jobproof/internal/terms"
 	"github.com/DalyChouikh/jobproof/internal/verdict"
 )
 
@@ -56,6 +57,10 @@ type Assessment struct {
 	Score     score.Score      `json:"score"`
 	Resume    string           `json:"resume,omitempty"`
 	ResumeWhy string           `json:"resume_why,omitempty"`
+}
+
+func (a Assessment) NeedsReading() bool {
+	return a.Verdict.Quick && a.Posting.Status != posting.Closed && a.Posting.Text != ""
 }
 
 type Outcome struct {
@@ -132,6 +137,49 @@ func (in Pasted) posting(now time.Time) (*posting.Posting, error) {
 	return p, nil
 }
 
+func (c *Checker) PreferredAI() string { return c.profile.AI.Use }
+
+// Read has an agent read a tracked job, then decides again.
+func (c *Checker) Read(ctx context.Context, id int64, by Agent) (*Outcome, error) {
+	text, err := c.text(id)
+	if err != nil {
+		return nil, err
+	}
+	knows := reading.Reader{Skills: c.profile.Skills}
+	for _, a := range c.profile.Areas {
+		knows.Areas = append(knows.Areas, terms.AreaLabel(a))
+	}
+	answer, err := by.Ask(ctx, reading.Prompt(text, knows, c.now()), reading.Schema)
+	if err != nil {
+		return nil, err
+	}
+	ai, err := reading.Parse(answer)
+	if err != nil {
+		return nil, fmt.Errorf("%s didn't fill the form, so I kept the quick check: %w", by.Name(), err)
+	}
+	return c.Judge(id, ai)
+}
+
+func (c *Checker) text(id int64) (string, error) {
+	st, err := store.Open(c.dir, c.now)
+	if err != nil {
+		return "", err
+	}
+	defer st.Close()
+	j, err := st.Get(id)
+	if err != nil {
+		return "", err
+	}
+	if _, ok := Stored(j); !ok || j.Text == "" {
+		return "", noText(id)
+	}
+	return j.Text, nil
+}
+
+func noText(id int64) error {
+	return fmt.Errorf("job %d has no text to read: check its link first", id)
+}
+
 // Judge decides again for a tracked job, with an AI's reading of its text.
 func (c *Checker) Judge(id int64, ai *reading.Reading) (*Outcome, error) {
 	st, err := store.Open(c.dir, c.now)
@@ -145,7 +193,7 @@ func (c *Checker) Judge(id int64, ai *reading.Reading) (*Outcome, error) {
 	}
 	old, ok := Stored(j)
 	if !ok {
-		return nil, fmt.Errorf("job %d has no text to read: check its link first", id)
+		return nil, noText(id)
 	}
 	dropped := reading.Check(ai, j.Text, c.now())
 	return track(st, assess(old.Posting, ai, dropped, c.profile, c.now()))
@@ -191,13 +239,26 @@ func ReadRecord(st *store.Store, id int64) (*Record, error) {
 }
 
 func (c *Checker) quick(p *posting.Posting) (*Outcome, error) {
-	a := assess(p, nil, nil, c.profile, c.now())
 	st, err := store.Open(c.dir, c.now)
 	if err != nil {
 		return nil, err
 	}
 	defer st.Close()
-	return track(st, a)
+	ai, dropped, err := earlier(st, p)
+	if err != nil {
+		return nil, err
+	}
+	return track(st, assess(p, ai, dropped, c.profile, c.now()))
+}
+
+// earlier returns the AI's reading of the same text, which is still true.
+func earlier(st *store.Store, p *posting.Posting) (*reading.Reading, []reading.Dropped, error) {
+	j, err := st.Find(p.URL, p.Company, p.Title, p.Location)
+	if err != nil || j == nil || j.Text != p.Text {
+		return nil, nil, err
+	}
+	old, _ := Stored(j)
+	return old.Reading, old.Verdict.Dropped, nil
 }
 
 func assess(p *posting.Posting, ai *reading.Reading, dropped []reading.Dropped, u *profile.Profile, now time.Time) Assessment {

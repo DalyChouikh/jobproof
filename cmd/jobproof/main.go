@@ -10,6 +10,8 @@ import (
 
 	"github.com/charmbracelet/x/term"
 
+	"github.com/DalyChouikh/jobproof/internal/agent"
+	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/cli"
 	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/source"
@@ -23,17 +25,25 @@ func main() {
 	if info, ok := debug.ReadBuildInfo(); ok && version == "dev" && regexp.MustCompile(`^v\d+\.\d+\.\d+$`).MatchString(info.Main.Version) {
 		version = strings.TrimPrefix(info.Main.Version, "v") // go install
 	}
-	app := &cli.App{In: os.Stdin, Out: os.Stdout, Err: os.Stderr, Color: color(), Version: version, Now: time.Now, Reader: source.New(version)}
+	app := &cli.App{In: os.Stdin, Out: os.Stdout, Err: os.Stderr, Color: color(), Version: version, Now: time.Now, Reader: source.New(version), Agents: agents()}
 	if interactive() {
 		app.Screen = func() error {
 			dir, err := profile.Dir()
 			if err != nil {
 				return err
 			}
-			return tui.Run(tui.Env{Dir: dir, Now: app.Now, Reader: app.Reader})
+			return tui.Run(tui.Env{Dir: dir, Now: app.Now, Reader: app.Reader, Agents: app.Agents})
 		}
 	}
 	os.Exit(app.Run(os.Args[1:]))
+}
+
+func agents() []check.Agent {
+	var out []check.Agent
+	for _, a := range agent.All() {
+		out = append(out, a)
+	}
+	return out
 }
 
 func interactive() bool {

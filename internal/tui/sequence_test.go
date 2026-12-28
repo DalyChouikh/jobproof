@@ -18,3 +18,8 @@ func sequence(msg tea.Msg) ([]tea.Cmd, bool) {
 	}
 	return out, true
 }
+
+func batch(c tea.Cmd) []tea.Cmd {
+	cmds, _ := c().(tea.BatchMsg)
+	return cmds
+}

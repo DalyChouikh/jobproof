@@ -36,6 +36,7 @@ type Profile struct {
 	Areas     []string   `yaml:"areas,flow" json:"areas"`
 	Places    []string   `yaml:"places,flow" json:"places"`
 	Resumes   []Resume   `yaml:"resumes,omitempty" json:"resumes,omitempty"`
+	AI        AI         `yaml:"ai,omitempty" json:"-"` // for the app and --ai; an agent that asks for the profile is itself the AI
 
 	Skills []string `yaml:"-" json:"skills"` // kept in facts.md
 	Rules  Rules    `yaml:"-" json:"rules"`  // kept in rules.yaml
@@ -65,6 +66,11 @@ type Language struct {
 type Resume struct {
 	Name string `yaml:"name" json:"name"`
 	Area string `yaml:"area" json:"area"`
+}
+
+type AI struct {
+	Use    string `yaml:"use,omitempty"`
+	Always bool   `yaml:"always,omitempty"`
 }
 
 type Rules struct {

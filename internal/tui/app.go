@@ -11,6 +11,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/setup"
 	"github.com/DalyChouikh/jobproof/internal/source"
 	"github.com/DalyChouikh/jobproof/internal/store"
@@ -28,6 +29,7 @@ type Env struct {
 	Dir    string
 	Now    func() time.Time
 	Reader *source.Reader
+	Agents []check.Agent
 }
 
 func (e Env) tracker() (*store.Store, error) { return store.Open(e.Dir, e.Now) }
@@ -73,6 +75,11 @@ func Run(env Env) error {
 		return err
 	}
 	_, err = tea.NewProgram(a).Run()
+	for _, s := range a.stack {
+		if j, ok := s.(*job); ok {
+			j.quit()
+		}
+	}
 	return err
 }
 
@@ -110,6 +117,9 @@ func (a *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a, tea.Quit
 		}
 		a.notice = noticeMsg{}
+		return a, a.top().update(msg)
+	case tea.PasteMsg:
+		return a, a.top().update(msg)
 	case noticeMsg:
 		a.notice = msg
 		return a, nil
@@ -127,7 +137,16 @@ func (a *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.notice = noticeMsg{text: msg.notice}
 		return a, a.top().start()
 	}
-	return a, a.top().update(msg)
+	return a, a.tellAll(msg)
+}
+
+// tellAll also reaches the screens below, where an AI may still be reading.
+func (a *app) tellAll(msg tea.Msg) tea.Cmd {
+	cmds := make([]tea.Cmd, len(a.stack))
+	for i, s := range a.stack {
+		cmds[i] = s.update(msg)
+	}
+	return tea.Batch(cmds...)
 }
 
 func (a *app) View() tea.View {

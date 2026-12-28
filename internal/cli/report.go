@@ -7,15 +7,10 @@ import (
 	"strings"
 
 	"github.com/DalyChouikh/jobproof/internal/check"
-	"github.com/DalyChouikh/jobproof/internal/posting"
 	"github.com/DalyChouikh/jobproof/internal/reading"
 	"github.com/DalyChouikh/jobproof/internal/store"
 	"github.com/DalyChouikh/jobproof/internal/verdict"
 )
-
-// About 3,500 tokens. Longer ads mostly repeat themselves, and the agent pays
-// for every token.
-const longestTextForAgent = 14000
 
 const (
 	dim     = "2"
@@ -52,7 +47,7 @@ func outcomeData(o *check.Outcome) map[string]any {
 	if len(o.Verdict.Dropped) > 0 {
 		out["dropped"] = o.Verdict.Dropped
 	}
-	if needsReading(o) {
+	if o.NeedsReading() {
 		out["verdict_is"] = "quick check only; do next_step for the real one"
 		out["next_step"] = nextStep(o)
 		return out
@@ -64,19 +59,14 @@ func outcomeData(o *check.Outcome) map[string]any {
 	return out
 }
 
-func needsReading(o *check.Outcome) bool {
-	return o.Verdict.Quick && o.Posting.Status != posting.Closed && o.Posting.Text != ""
-}
-
 func nextStep(o *check.Outcome) map[string]any {
-	text := []rune(o.Posting.Text)
 	var form bytes.Buffer
 	_ = json.Compact(&form, []byte(reading.Form))
 	return map[string]any{
 		"do":   "Read the text, fill the form with what it says, and send it. Quote exact words. Leave out what the text doesn't say.",
 		"send": fmt.Sprintf("jobproof judge %d --reading - --json", o.Job.ID),
 		"form": json.RawMessage(form.Bytes()),
-		"text": string(text[:min(len(text), longestTextForAgent)]),
+		"text": reading.CutForAI(o.Posting.Text),
 	}
 }
 
@@ -100,6 +90,12 @@ func (a *App) print(o *check.Outcome) {
 	if len(o.AppliedHere) > 0 {
 		fmt.Fprintf(w, "\n  %s You already applied to %s: %s\n", a.paint(warning, "!"), p.Company, describeApplied(o.AppliedHere[0]))
 	}
+	if len(v.Dropped) > 0 {
+		fmt.Fprint(w, "\nThe AI also said this, but the ad doesn't prove it, so it doesn't count:\n")
+		for _, d := range v.Dropped {
+			fmt.Fprintf(w, "  - %s: %s\n", d.What, d.Why)
+		}
+	}
 	if len(v.Notes) > 0 {
 		fmt.Fprint(w, "\nThe job doesn't say everything. You could ask:\n")
 		for _, n := range v.Notes {
@@ -109,8 +105,8 @@ func (a *App) print(o *check.Outcome) {
 	if o.ResumeWhy != "" && v.Verdict != verdict.Cant {
 		fmt.Fprintf(w, "\nResume: %s, because %s.\n", o.Resume, o.ResumeWhy)
 	}
-	if needsReading(o) {
-		fmt.Fprintf(w, "\n%s\n", a.paint(dim, "Quick check without AI: I can miss details in long sentences. For the full check, ask your agent to check this link."))
+	if o.NeedsReading() {
+		fmt.Fprintf(w, "\n%s\n", a.paint(dim, "Quick check without AI: I can miss details in long sentences. For the full check, add --ai or ask your agent to check this link."))
 	}
 	verb := "Updated"
 	if o.New {
