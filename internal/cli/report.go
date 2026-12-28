@@ -29,7 +29,7 @@ func outcomeData(o *check.Outcome) map[string]any {
 		"title": p.Title, "company": p.Company, "location": p.Location, "url": p.URL, "source": p.Source,
 		"verdict": o.Verdict.Verdict, "score": o.Score, "resume": o.Resume,
 	}
-	for key, value := range map[string]string{"resume_why": o.ResumeWhy, "posted_on": p.PostedOn, "deadline": p.Deadline} {
+	for key, value := range map[string]string{"resume_why": o.ResumeWhy, "resume_path": o.ResumePath, "posted_on": p.PostedOn, "deadline": p.Deadline} {
 		if value != "" {
 			out[key] = value
 		}
@@ -102,8 +102,22 @@ func (a *App) print(o *check.Outcome) {
 			fmt.Fprintf(w, "  - %s\n", n.Question)
 		}
 	}
+	fmt.Fprint(w, "\nScore:\n")
+	for _, p := range o.Score.Parts {
+		points := fmt.Sprintf("%d/%d", p.Got, p.Of)
+		if p.Unknown {
+			points = "–"
+		}
+		fmt.Fprintf(w, "  %-9s %-6s %s\n", p.Name, points, p.Why)
+	}
+	for _, l := range o.Score.Lines() {
+		fmt.Fprintf(w, "  %s\n", l)
+	}
 	if o.ResumeWhy != "" && v.Verdict != verdict.Cant {
 		fmt.Fprintf(w, "\nResume: %s, because %s.\n", o.Resume, o.ResumeWhy)
+	}
+	if o.ResumePath != "" && v.Verdict != verdict.Cant {
+		fmt.Fprintf(w, "The file: %s\n", o.ResumePath)
 	}
 	if o.NeedsReading() {
 		fmt.Fprintf(w, "\n%s\n", a.paint(dim, "Quick check without AI: I can miss details in long sentences. For the full check, add --ai or ask your agent to check this link."))

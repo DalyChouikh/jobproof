@@ -6,12 +6,17 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/DalyChouikh/jobproof/internal/career"
 )
 
 func sample() *Profile {
 	return &Profile{Looking: Internship, Country: "TN", WorkIn: []string{"TN"}, Study: &Study{School: "ISSAT Sousse", Country: "TN", Until: "2027"}, Mandatory: "yes",
 		Start: Start{From: "2027-02", To: "2027-04"}, Length: Length{Min: 4, Max: 6}, Languages: []Language{{Name: "English", Level: "B2"}},
-		Areas: []string{"backend"}, Places: []string{"DE"}, Resumes: []Resume{{Name: "Master", Area: "general"}}, Skills: []string{"Go", "C++"}, Rules: DefaultRules()}
+		Areas: []string{"backend"}, Places: []string{"DE"}, Degree: "master", Links: []string{"https://github.com/sami-exemple"},
+		Resumes: []Resume{{Name: "Master.pdf", Area: "general", Path: "/home/sami/Master.pdf", Skills: []string{"Go"}, Date: "2026-12-01T10:00:00Z"}},
+		Career:  []career.Entry{{Kind: career.Job, Title: "Intern: Fictive Labs", From: "2026-06", To: career.Now, Lines: []string{"- Built an API #1"}, File: "Master.pdf"}, {Kind: career.Project, Title: "Queue Watcher", From: "2025"}},
+		Skills:  []string{"Go", "C++"}, Rules: DefaultRules()}
 }
 
 func TestSaveAndLoad(t *testing.T) {
@@ -35,7 +40,7 @@ func TestFilesEditedOnWindows(t *testing.T) {
 	if err := sample().Save(dir); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"profile.yaml", "rules.yaml", "facts.md"} {
+	for _, name := range []string{"profile.yaml", "rules.yaml", "facts.md", "career.yaml"} {
 		b, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil {
 			t.Fatal(err)
@@ -51,6 +56,26 @@ func TestFilesEditedOnWindows(t *testing.T) {
 	got.Rules.Never = nil // an empty list is no list
 	if want := sample(); !reflect.DeepEqual(got, want) {
 		t.Errorf("\n got %+v\nwant %+v", got, want)
+	}
+}
+
+func TestCareerWrittenByHand(t *testing.T) {
+	dir := t.TempDir()
+	if err := sample().Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	put := func(text string) (*Profile, error) {
+		if err := os.WriteFile(filepath.Join(dir, "career.yaml"), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return Load(dir)
+	}
+	p, err := put("- kind: job\n  title: Intern\n  from: 2025\n  to: 2026-06\n")
+	if err != nil || len(p.Career) != 1 || p.Career[0].From != "2025" || p.Career[0].To != "2026-06" {
+		t.Errorf("%+v %v", p.Career, err)
+	}
+	if _, err := put("- kind: job\n  title: Intern\n  from: last summer\n"); err == nil || !strings.Contains(err.Error(), "last summer") {
+		t.Errorf("a date in words: %v", err)
 	}
 }
 

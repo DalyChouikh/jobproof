@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/DalyChouikh/jobproof/internal/career"
 	"github.com/DalyChouikh/jobproof/internal/terms"
 	"github.com/DalyChouikh/jobproof/internal/when"
 	"github.com/goccy/go-yaml"
@@ -36,11 +37,14 @@ type Profile struct {
 	Languages []Language `yaml:"languages" json:"languages"`
 	Areas     []string   `yaml:"areas,flow" json:"areas"`
 	Places    []string   `yaml:"places,flow" json:"places"`
+	Degree    string     `yaml:"degree,omitempty" json:"degree,omitempty"` // finished, or the one they study for
 	Resumes   []Resume   `yaml:"resumes,omitempty" json:"resumes,omitempty"`
+	Links     []string   `yaml:"links,omitempty" json:"links,omitempty"`
 	AI        AI         `yaml:"ai,omitempty" json:"-"` // for the app and --ai; an agent that asks for the profile is itself the AI
 
-	Skills []string `yaml:"-" json:"skills"` // kept in facts.md
-	Rules  Rules    `yaml:"-" json:"rules"`  // kept in rules.yaml
+	Skills []string       `yaml:"-" json:"skills"` // kept in facts.md
+	Career []career.Entry `yaml:"-" json:"career"` // kept in career.yaml
+	Rules  Rules          `yaml:"-" json:"rules"`  // kept in rules.yaml
 }
 
 type Study struct {
@@ -82,8 +86,11 @@ func (l Language) Tidy() Language {
 }
 
 type Resume struct {
-	Name string `yaml:"name" json:"name"`
-	Area string `yaml:"area" json:"area"`
+	Name   string   `yaml:"name" json:"name"`
+	Area   string   `yaml:"area" json:"area"`
+	Path   string   `yaml:"path,omitempty" json:"path,omitempty"`
+	Skills []string `yaml:"skills,flow,omitempty" json:"skills,omitempty"` // the ones the file names
+	Date   string   `yaml:"date,omitempty" json:"date,omitempty"`          // of the file, when it was read
 }
 
 type AI struct {
@@ -137,6 +144,18 @@ func Load(dir string) (*Profile, error) {
 	if b, err := os.ReadFile(filepath.Join(dir, "facts.md")); err == nil {
 		p.Skills = readSkills(bufio.NewScanner(bytes.NewReader(clean(b))))
 	}
+	if b, err := os.ReadFile(filepath.Join(dir, "career.yaml")); err == nil {
+		if err := yaml.Unmarshal(clean(b), &p.Career); err != nil {
+			return p, fmt.Errorf("career.yaml can't be read: %w", err)
+		}
+		for _, e := range p.Career {
+			for _, d := range []career.Date{e.From, e.To} {
+				if !d.Valid() {
+					return p, fmt.Errorf("career.yaml: %q isn't a date I know; write 2026-06, 2026 or now", d)
+				}
+			}
+		}
+	}
 	b, err := os.ReadFile(filepath.Join(dir, "profile.yaml"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return p, ErrNone
@@ -162,6 +181,11 @@ const rulesHead = `# Your rules. Change them here or ask your agent to.
 # never: companies or words you don't want to see.
 `
 
+const careerHead = `# Your jobs, projects, studies and certificates. You can edit them here.
+# kind: job, project, education, certificate or other.
+# from, to: 2026-06, 2026 or now.
+`
+
 func (p *Profile) Save(dir string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
@@ -177,6 +201,16 @@ func (p *Profile) Save(dir string) error {
 		return err
 	}
 	if err := write(filepath.Join(dir, "rules.yaml"), rulesHead+string(b)); err != nil {
+		return err
+	}
+	if len(p.Career) > 0 {
+		if b, err = yaml.Marshal(p.Career); err != nil {
+			return err
+		}
+		if err := write(filepath.Join(dir, "career.yaml"), careerHead+string(b)); err != nil {
+			return err
+		}
+	} else if err := os.Remove(filepath.Join(dir, "career.yaml")); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 	return saveSkills(filepath.Join(dir, "facts.md"), p.Skills)
@@ -221,7 +255,7 @@ func saveSkills(path string, skills []string) error {
 	}
 	old, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return write(path, "# Facts about me\n\nOnly things that are true and that I can talk about in an interview.\n\n"+block+"\n## Experience\n\n## Projects\n")
+		return write(path, "# Facts about me\n\nOnly things that are true and that I can talk about in an interview.\n\n"+block)
 	}
 	if err != nil {
 		return err

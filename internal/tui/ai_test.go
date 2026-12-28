@@ -179,13 +179,13 @@ func TestForgettingEnglishDoesNotRefuseTheJob(t *testing.T) {
 	p.do("c", link, "enter", "a")
 	p.sees("ASK FIRST", "English, which isn't in your profile", "add it there")
 	p.do("end")
-	p.sees("Score", "Language 8/15", "It can't go over 65, because the language isn't settled.", "checked ask first")
-	p.do("esc", "p", "down", "down", "down", "down", "down")
+	p.sees("Score", "Language  8/15", "It can't go over 65, because the language isn't settled.", "checked ask first")
+	p.do("esc", "p", "down", "down", "down", "down", "down", "down")
 	p.sees("English isn't in this list.")
 	p.do("enter", "english", "enter", "enter", "enter", "down", "down", "down", "enter", "enter")
 	p.sees("You speak French (B1) and English")
 	p.do("esc", "enter", "r")
-	p.sees("CAN APPLY", "It asks for English, and you have it", "Full check")
+	p.sees("CAN APPLY", "It asks for English; yours is", "Full check")
 	if ai.asked != 1 {
 		t.Errorf("asked the AI %d times", ai.asked)
 	}
@@ -203,7 +203,7 @@ func TestAnotherAnswerKeepsTheAI(t *testing.T) {
 	p := withAgents(t, &fakeAgent{id: "one", name: "First AI"})
 	want := profile.AI{Use: "one", Always: true}
 	p.choose(want)
-	p.do("p", "down", "enter", "france", "enter", "enter", "enter")
+	p.do("p", "down", "down", "enter", "france", "enter", "enter", "enter")
 	if u := p.profile(); u.AI != want || !strings.Contains(u.Country, "FR") {
 		t.Errorf("%+v in %s", u.AI, u.Country)
 	}

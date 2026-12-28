@@ -56,9 +56,9 @@ func finishSetup(t *testing.T, env Env) {
 		t.Fatal(err)
 	}
 	for id, text := range map[string]string{
-		"looking": "1", "home": "I live in Tunisia and can work only there", "study": "ISSAT Sousse in Tunisia, until 2027", "mandatory": "1",
+		"files": "none", "degree": "bachelor", "career": "none", "links": "none", "looking": "1", "home": "I live in Tunisia and can work only there", "study": "ISSAT Sousse in Tunisia, until 2027", "mandatory": "1",
 		"timing": "February to April 2027, for 4 to 6 months", "languages": "English B2, French B1", "areas": "1", "places": "Germany",
-		"skills": "Go, Docker", "resumes": "just one", "never": "unpaid jobs",
+		"skills": "Go, Docker", "never": "unpaid jobs",
 	} {
 		if s.Profile().Looking == "" {
 			if _, err := s.AnswerText("looking", "1"); err != nil {
@@ -210,7 +210,9 @@ func (p *person) track(jobs ...check.Pasted) {
 
 func TestFirstVisitIsTheSetup(t *testing.T) {
 	p := sitDown(t, false)
-	p.sees("Hello!", "1 of 11", "What are you looking for?")
+	p.sees("Hello!", "1 of 15", "Where is your resume?")
+	p.do("down", "down", "enter")
+	p.sees("2 of 15", "What are you looking for?")
 	p.do("enter")
 	p.sees("Where do you live?")
 	p.do("tunis", "enter", "enter")
@@ -229,23 +231,34 @@ func TestFirstVisitIsTheSetup(t *testing.T) {
 	p.sees("How well do you speak English?")
 	p.do("down", "down", "down", "enter", "down", "down", "enter")
 	p.sees("You speak English (B2) and French (B1).")
-	p.do("enter", "space", "enter")
+	p.do("enter")
+	p.sees("What is your highest degree?")
+	p.do("down", "down", "enter", "space", "enter")
 	p.sees("Where do you want to work?")
 	p.do("space", "deutschland", "enter", "enter", "enter")
 	p.sees("Which skills")
 	p.do("golang", "enter", "k8s", "enter", "design thinking", "enter")
 	p.sees("✓ Go, Kubernetes, design thinking")
 	p.do("enter", "enter")
-	p.sees("How many resumes")
-	p.do("down", "enter", "space", "enter", "enter", "enter")
-	p.sees("Your resumes: General for general titles, Backend for Backend.")
-	p.do("enter", "space", "Acme", "enter", "enter")
+	p.sees("Which jobs, projects and studies can you show?")
+	p.do("Backend intern, Northwind Labs", "enter", "enter")
+	p.sees("What is “Backend intern, Northwind Labs”?")
+	p.do("enter", "june 2026", "enter")
+	p.sees("And when did it end?")
+	p.do("down", "down", "down", "down", "down", "enter", "golang", "enter", "enter")
+	p.sees("Jobs: Backend intern, Northwind Labs (June 2026 to August 2026).")
+	p.do("enter")
+	p.sees("Which links do you show employers?")
+	p.do("github.com/sami-exemple", "enter", "enter", "enter")
+	p.sees("Is there anything you never want?")
+	p.do("space", "Acme", "enter", "enter")
 	p.sees(`I'll warn you about unpaid jobs and jobs that mention "Acme".`)
 	p.do("enter")
 	p.sees("All set.", "No jobs yet")
 
 	u := p.profile()
-	if u.Looking != profile.Internship || u.Length != (profile.Length{Min: 4, Max: 6}) || len(u.Languages) != 2 || strings.Join(u.Places, " ") != "remote DE" || strings.Join(u.Skills, ",") != "Go,Kubernetes,design thinking" || !u.Rules.NeverUnpaid {
+	if u.Looking != profile.Internship || u.Length != (profile.Length{Min: 4, Max: 6}) || len(u.Languages) != 2 || strings.Join(u.Places, " ") != "remote DE" || strings.Join(u.Skills, ",") != "Go,Kubernetes,design thinking" || !u.Rules.NeverUnpaid ||
+		u.Degree != "bachelor" || len(u.Career) != 1 || strings.Join(u.Career[0].Skills(), " ") != "Go" || len(u.Links) != 1 {
 		t.Errorf("%+v", u)
 	}
 	p.open()
@@ -254,15 +267,17 @@ func TestFirstVisitIsTheSetup(t *testing.T) {
 
 func TestSetupContinuesAndGoesBack(t *testing.T) {
 	p := sitDown(t, false)
-	p.do("enter")
+	p.do("down", "down", "enter", "enter")
 	p.open()
-	p.sees("2 of 11", "Where do you live?")
+	p.sees("3 of 14", "Where do you live?")
 	p.do("xyz")
 	p.sees("Nothing matches")
 	p.do("esc")
 	p.sees("Afghanistan")
 	p.do("esc")
 	p.sees("What are you looking for?")
+	p.do("esc")
+	p.sees("Where is your resume?")
 	p.do("esc")
 	p.sees("Your setup isn't finished")
 	p.do("c")
@@ -357,7 +372,7 @@ func TestChangeOneAnswer(t *testing.T) {
 	p := sitDown(t, true)
 	p.do("p")
 	p.sees("What you told me", "You live in Tunisia")
-	p.do("down", "enter")
+	p.do("down", "down", "enter")
 	p.sees("Where do you live?", "▌ Tunisia")
 	p.do("france", "enter")
 	p.sees("[✓] France")
@@ -387,7 +402,7 @@ func TestSmallWindow(t *testing.T) {
 	p := sitDown(t, true)
 	p.track(check.Pasted{Text: ad, Company: "Tailspin"})
 	p.send(tea.WindowSizeMsg{Width: 30, Height: 8})
-	p.do("enter", "esc", "p", "down", "enter", "esc", "esc", "c", "tab", "esc", "esc", "f", "esc", "s")
+	p.do("enter", "esc", "p", "down", "down", "enter", "esc", "esc", "c", "tab", "esc", "esc", "f", "esc", "s")
 }
 
 func TestPromptAddsOnlyWhatIsNew(t *testing.T) {

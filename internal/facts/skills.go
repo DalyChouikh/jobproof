@@ -13,6 +13,7 @@ import (
 type SkillNeed struct {
 	AnyOf []string `json:"any_of"`
 	Plus  bool     `json:"plus,omitempty"`
+	Quote string   `json:"quote,omitempty"` // when an AI found it
 }
 
 var (
@@ -72,7 +73,7 @@ func skillNeeds(title, text string) []SkillNeed {
 	for _, name := range alone {
 		inEither := slices.ContainsFunc(either, func(n SkillNeed) bool { return slices.Contains(n.AnyOf, name) })
 		if !inEither && !slices.Contains(titled, name) {
-			needs = append(needs, SkillNeed{[]string{name}, plus[name]})
+			needs = append(needs, SkillNeed{AnyOf: []string{name}, Plus: plus[name]})
 		}
 	}
 	for i, need := range either {

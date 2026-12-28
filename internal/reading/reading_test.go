@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/DalyChouikh/jobproof/internal/facts"
 )
 
 var now = time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
@@ -45,13 +47,66 @@ func TestCheck(t *testing.T) {
 }
 
 func TestParse(t *testing.T) {
-	if _, err := Parse([]byte("Here it is:\n```json\n{\"area\":\"ai\"}\n```")); err != nil {
+	if _, err := Parse([]byte("Here it is:\n```json\n{\"area\":null}\n```")); err != nil {
 		t.Error("a Markdown fence must not matter:", err)
 	}
 	if _, err := Parse([]byte(`{"verdict":"can_apply"}`)); err == nil {
 		t.Error("the AI must not be able to send a verdict")
 	}
-	if r, err := Parse([]byte(`{"area":"ai","salary":"1,400 EUR"}`)); err != nil || r.Area != "ai" {
+	if r, err := Parse([]byte(`{"area":"ai","salary":"1,400 EUR"}`)); err != nil || r.Area == nil || len(Check(r, ad, now)) != 1 {
 		t.Error("something extra must not cost a second try:", err)
+	}
+}
+
+func TestSkillsLevelAndKindNeedProof(t *testing.T) {
+	const ad = `Data Engineer
+This 6-month internship is in our data team.
+- K8s
+You know Python or Java. We also use Scala in another team.
+At least 2 years of experience with C++.
+A Bachelor's degree or equivalent experience.
+You will work on backend services.`
+	for claim, dropped := range map[string]string{
+		`{"skills":[{"any_of":["Kubernetes"],"need":"required","quote":"K8s"}]}`:                            "",
+		`{"skills":[{"any_of":["Python","Java"],"need":"required","quote":"You know Python or Java"}]}`:     "",
+		`{"skills":[{"any_of":["Python","Go"],"need":"required","quote":"You know Python or Java"}]}`:       "doesn't mention every skill",
+		`{"skills":[{"any_of":["C"],"need":"required","quote":"experience with C++"}]}`:                     "doesn't mention every skill",
+		`{"skills":[{"any_of":["Rust"],"need":"required","quote":"You know Rust"}]}`:                        "isn't in the posting",
+		`{"skills":[{"any_of":[],"need":"required","quote":"You know Python"}]}`:                            "doesn't mention every skill",
+		`{"skills":[{"any_of":["Java"],"need":"maybe","quote":"You know Python or Java"}]}`:                 "unknown need",
+		`{"experience":{"years":2,"quote":"At least 2 years of experience"}}`:                               "",
+		`{"experience":{"years":5,"quote":"At least 2 years of experience"}}`:                               "that number of years",
+		`{"experience":{"years":6,"quote":"This 6-month internship"}}`:                                      "that number of years",
+		`{"degree":{"lowest":"bachelor","or_experience":true,"quote":"A Bachelor's degree or equivalent"}}`: "",
+		`{"degree":{"lowest":"master","or_experience":false,"quote":"A Bachelor's degree"}}`:                "that degree",
+		`{"kind":{"is":"internship","quote":"This 6-month internship"}}`:                                    "",
+		`{"kind":{"is":"permanent","quote":"This 6-month internship"}}`:                                     "permanent",
+		`{"area":{"is":"backend","quote":"backend services"}}`:                                              "",
+		`{"area":{"is":"mobile","quote":"backend services"}}`:                                               "that kind of work",
+		`{"area":"backend"}`: "no quote",
+	} {
+		r, err := Parse([]byte(claim))
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := Check(r, ad, now)
+		if dropped == "" && len(d) > 0 || dropped != "" && (len(d) != 1 || !strings.Contains(d[0].Why, dropped)) {
+			t.Errorf("%s: %+v, want %q", claim, d, dropped)
+		}
+	}
+}
+
+func TestIntoKeepsWhatTheAIOverlooked(t *testing.T) {
+	f := facts.Facts{Senior: true, SkillNeeds: []facts.SkillNeed{{AnyOf: []string{"Go"}}, {AnyOf: []string{"Scala"}}}, Experience: &facts.Experience{Years: 3, Quote: "3 years of experience"}}
+	r := &Reading{Kind: &Kind{Is: facts.Intern, Quote: "with our interns"}, Skills: []Skill{{[]string{"Scala"}, notAsked, "Scala in another team"}, {[]string{"Python"}, "plus", "Python is a plus"}}}
+	got := r.Into(f)
+	if len(got.SkillNeeds) != 2 || got.SkillNeeds[0].AnyOf[0] != "Python" || !got.SkillNeeds[0].Plus || got.SkillNeeds[1].AnyOf[0] != "Go" {
+		t.Errorf("%+v", got.SkillNeeds)
+	}
+	if got.Internship || got.Experience.Years != 3 {
+		t.Errorf("an AI can't turn a senior job into an internship: %+v", got)
+	}
+	if got := (*Reading)(nil).Into(f); len(got.SkillNeeds) != 2 {
+		t.Error("a quick check has no reading")
 	}
 }

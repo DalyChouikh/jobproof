@@ -213,7 +213,7 @@ func (j *jobs) profile() tea.Cmd {
 	if j.ready {
 		return open(newProfile(j.env, j.look))
 	}
-	i, err := newInterview(j.look, s)
+	i, err := newInterview(j.env, j.look, s)
 	if err != nil {
 		return fail(err)
 	}

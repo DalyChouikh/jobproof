@@ -112,7 +112,7 @@ func findDates(line string) (d dated, ok bool) {
 	if m := rangeRE.FindStringSubmatchIndex(line); m != nil {
 		to := parseDate(line[m[4]:m[5]], "")
 		from := parseDate(line[m[2]:m[3]], to)
-		if from != "" && to != "" && inOrder(from, to) {
+		if from != "" && to != "" && InOrder(from, to) {
 			d := dated{from, to, cut(m)}
 			if end, ok := findDates(d.rest); ok && to == Now && end.from == "" { // "2023 - now (expected 09/2027)"
 				d.to, d.rest = end.to, end.rest
@@ -123,7 +123,7 @@ func findDates(line string) (d dated, ok bool) {
 	}
 	if m := shortRE.FindStringSubmatchIndex(line); m != nil {
 		from, to := shortDate(line[m[2]:m[3]]), shortDate(line[m[4]:m[5]])
-		if inOrder(from, to) {
+		if InOrder(from, to) {
 			return dated{from, to, cut(m)}, true
 		}
 		return dated{}, false
@@ -141,8 +141,9 @@ func findDates(line string) (d dated, ok bool) {
 	return dated{}, false
 }
 
-func inOrder(from, to Date) bool {
-	if to == Now {
+// InOrder is true as long as nothing shows the opposite.
+func InOrder(from, to Date) bool {
+	if from == "" || to == "" || to == Now {
 		return true
 	}
 	if !from.hasMonth() || !to.hasMonth() {

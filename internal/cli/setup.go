@@ -73,14 +73,35 @@ func (a *App) answerSetup(s *setup.Session, id, values, text string) error {
 		if !u.Saved {
 			out["ask_user"] = "Show this sentence as it is and ask if it's right."
 			out["after_yes"] = "jobproof setup --confirm " + u.ID + " --json"
+		} else if found := s.Waiting(); len(found) > 0 {
+			out["waiting"] = found
+			out["ask_user"] = "Show each \"understood\" as it is and ask which ones are right. Those with \"missing\" come back as a question."
+			out["after_yes"] = "jobproof setup --confirm " + strings.Join(complete(found), ",") + " --json"
 		}
 		return a.write(out)
 	}
 	fmt.Fprintln(a.Out, u.Sentence)
 	if !u.Saved {
 		fmt.Fprintf(a.Out, "Not saved yet. If it's right: jobproof setup --confirm %s\n", u.ID)
+		return nil
+	}
+	if ids := complete(s.Waiting()); len(ids) > 0 {
+		for _, w := range s.Waiting() {
+			fmt.Fprintf(a.Out, "\n%s: %s%s\n", w.ID, w.Sentence, w.Missing)
+		}
+		fmt.Fprintf(a.Out, "\nNot saved yet. If all of it is right: jobproof setup --confirm %s\n", strings.Join(ids, ","))
 	}
 	return nil
+}
+
+func complete(found []setup.Waiting) []string {
+	var ids []string
+	for _, w := range found {
+		if w.Missing == "" {
+			ids = append(ids, w.ID)
+		}
+	}
+	return ids
 }
 
 func (a *App) confirmSetup(s *setup.Session, ids []string) error {
@@ -135,7 +156,11 @@ func nextQuestion(s *setup.Session) map[string]any {
 	if q == nil {
 		return map[string]any{"done": true, "folder": s.Dir()}
 	}
-	return map[string]any{"done": false, "step": step, "of": of, "question": q}
+	next := map[string]any{"done": false, "step": step, "of": of, "question": q}
+	if found := s.Waiting(); len(found) > 0 {
+		next["waiting"] = found
+	}
+	return next
 }
 
 func (a *App) style() setup.Style {

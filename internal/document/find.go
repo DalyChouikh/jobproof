@@ -104,3 +104,12 @@ func (s *search) file(path string, e fs.DirEntry) {
 	}
 	s.found = append(s.found, Candidate{path, info.ModTime()})
 }
+
+// Date is when the file was last changed.
+func Date(path string) (time.Time, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return time.Time{}, err
+	}
+	return info.ModTime().UTC().Truncate(time.Second), nil
+}

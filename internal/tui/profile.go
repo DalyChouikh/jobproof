@@ -23,6 +23,7 @@ const (
 // interview asks the setup questions. With one set, it asks only that question,
 // and goes on only if its answer opened new ones.
 type interview struct {
+	env      Env
 	look     *look
 	session  *setup.Session
 	guide    *setup.Guide
@@ -31,9 +32,9 @@ type interview struct {
 	*prompt
 }
 
-func newInterview(l *look, s *setup.Session) (*interview, error) {
+func newInterview(env Env, l *look, s *setup.Session) (*interview, error) {
 	q, _, _ := s.Next()
-	i := &interview{look: l, session: s}
+	i := &interview{env: env, look: l, session: s}
 	return i, i.ask(q.ID)
 }
 
@@ -63,7 +64,28 @@ func (i *interview) next() bool {
 	return true
 }
 
-func (i *interview) start() tea.Cmd { return nil }
+// start also runs when the user comes back from what their resume says, which can
+// have answered the question on the screen.
+func (i *interview) start() tea.Cmd {
+	q, _, _ := i.session.Next()
+	switch {
+	case i.one:
+		return nil
+	case q == nil:
+		return i.finish()
+	case q.ID != i.guide.Question().ID:
+		return i.asks(q.ID)
+	}
+	i.next()
+	return nil
+}
+
+func (i *interview) asks(id string) tea.Cmd {
+	if err := i.ask(id); err != nil {
+		return fail(err)
+	}
+	return nil
+}
 
 func (i *interview) update(msg tea.Msg) tea.Cmd {
 	if isEscape(msg) {
@@ -118,10 +140,7 @@ func (i *interview) back() tea.Cmd {
 	if at == 0 {
 		return leave("")
 	}
-	if err := i.ask(list[at-1].ID); err != nil {
-		return fail(err)
-	}
-	return nil
+	return i.asks(list[at-1].ID)
 }
 
 func (i *interview) at(list []*setup.Question) int {
@@ -130,17 +149,27 @@ func (i *interview) at(list []*setup.Question) int {
 
 func (i *interview) save() tea.Cmd {
 	if err := i.session.Save(i.guide); err != nil {
-		return fail(err)
-	}
-	if q, _, _ := i.session.Next(); q != nil {
-		if err := i.ask(q.ID); err != nil {
+		if i.guide.NeedsYes() {
 			return fail(err)
 		}
-		return nil
+		return tea.Batch(i.reopen(), fail(err))
 	}
-	if i.one {
+	fromFile := i.guide.Question().Kind == setup.File && len(i.session.Waiting()) > 0
+	q, _, _ := i.session.Next()
+	switch {
+	case fromFile && i.one:
+		return replace(newFound(i.env, i.look, i.session))
+	case fromFile:
+		return open(newFound(i.env, i.look, i.session))
+	case i.one:
 		return leave("Saved.")
+	case q != nil:
+		return i.asks(q.ID)
 	}
+	return i.finish()
+}
+
+func (i *interview) finish() tea.Cmd {
 	done := "All set. Press c to check your first job."
 	if limits := setup.Limits(i.session.Profile()); limits != "" {
 		done += " Note: " + limits
@@ -165,8 +194,10 @@ func (i *interview) view(width, height int) string {
 		list := i.session.Questions()
 		at := i.at(list)
 		of := len(list)
-		if at == 0 { // the first answer decides which questions follow
+		if i.session.Profile().Looking == "" { // this answer decides which questions follow
 			of = len(setup.Questions())
+		}
+		if at == 0 {
 			head = append(head, i.look.dim.Width(width).Render("Hello! A few questions about you, then I can check any job. Everything stays on this computer."), "")
 		}
 		head = append(head, i.look.bar(at+1, of, progressWidth)+i.look.dim.Render(fmt.Sprintf("  %d of %d", at+1, of)), "")
@@ -216,10 +247,19 @@ func (a *about) rows() []aboutRow {
 		if answer == "" {
 			answer = nothing
 		}
-		out = append(out, aboutRow{strings.ToUpper(q.ID[:1]) + q.ID[1:], q.Ask, answer, func() (screen, error) { return newChange(a.look, a.session, q.ID) }})
+		out = append(out, aboutRow{title(q.ID), q.Ask, answer, func() (screen, error) { return a.change(q.ID) }})
 	}
 	ai := a.session.Profile().AI
 	return append(out, aboutRow{"AI", "Which AI should read the jobs?", aiSentence(a.env.Agents, ai), func() (screen, error) { return newChooser(a.env, a.look, ai), nil }})
+}
+
+func (a *about) change(id string) (screen, error) {
+	i, err := newChange(a.look, a.session, id)
+	if err != nil {
+		return nil, err
+	}
+	i.env = a.env
+	return i, nil
 }
 
 func (a *about) update(msg tea.Msg) tea.Cmd {

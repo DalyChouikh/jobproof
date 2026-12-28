@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/DalyChouikh/jobproof/internal/quote"
 	"github.com/DalyChouikh/jobproof/internal/terms"
 )
 
@@ -34,6 +35,17 @@ type Entry struct {
 // Skills are the ones this entry proves, because it names them.
 func (e Entry) Skills() []string {
 	return terms.FindSkills(e.Title + "\n" + strings.Join(e.Lines, "\n"))
+}
+
+// Name is the title without the list of tools that often follows it.
+func (e Entry) Name() string {
+	name, _, _ := strings.Cut(e.Title, " | ")
+	return name
+}
+
+// Names tells whether this entry says these words.
+func (e Entry) Names(words string) bool {
+	return quote.Names(e.Title+"\n"+strings.Join(e.Lines, "\n"), words)
 }
 
 func (e Entry) Same(o Entry) bool {

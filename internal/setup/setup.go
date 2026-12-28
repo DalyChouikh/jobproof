@@ -24,6 +24,7 @@ const (
 	Choice Kind = "choice"
 	Multi  Kind = "multi"
 	Text   Kind = "text"
+	File   Kind = "file"
 )
 
 type Option struct {
@@ -68,7 +69,17 @@ func Questions() []*Question {
 	for _, a := range terms.Areas {
 		areas = append(areas, Option{a.ID, a.Label})
 	}
+	var degrees []Option
+	for _, d := range terms.Degrees {
+		degrees = append(degrees, Option{d.ID, d.Label})
+	}
 	return []*Question{
+		{
+			ID: "files", Ask: "Where is your resume?", Kind: File,
+			Example:   "~/Documents/My resume.pdf",
+			Fields:    map[string]string{"paths": "full paths of the user's resume files (PDF, Word .docx, OpenDocument or text); an empty list when they have none"},
+			newAnswer: func(*Question, *profile.Profile) answer { return &files{} },
+		},
 		{
 			ID: "looking", Ask: "What are you looking for?", Kind: Choice,
 			Options: []Option{{profile.Internship, "An internship"}, {profile.FirstJob, "A first job"}, {profile.Job, "A job, with experience"}, {profile.Freelance, "Freelance work"}},
@@ -112,6 +123,11 @@ func Questions() []*Question {
 			newAnswer: func(*Question, *profile.Profile) answer { return &tongues{} },
 		},
 		{
+			ID: "degree", Ask: "What is your highest degree? Count the one you study for.", Kind: Choice,
+			Options:    append(degrees, Option{noDegree, "None of these"}),
+			saveChoice: func(p *profile.Profile, a *choice) { p.Degree = a.Choice },
+		},
+		{
 			ID: "areas", Ask: "Which kinds of work do you want? You can pick several.", Kind: Multi, Options: areas,
 			fromWords:  terms.FindAreas,
 			saveChoice: func(p *profile.Profile, a *choice) { p.Areas = a.Choices },
@@ -129,10 +145,22 @@ func Questions() []*Question {
 			newAnswer: func(*Question, *profile.Profile) answer { return &skills{} },
 		},
 		{
-			ID: "resumes", Ask: "Do you have different resumes for different kinds of work? List them, or say just one.", Kind: Text,
-			Example:   "Master, AI, Backend, Full-stack, Cloud",
-			Fields:    map[string]string{"resumes": "list of {name, area}; area is one of " + areaIDs() + "; one of them must be general"},
-			newAnswer: func(*Question, *profile.Profile) answer { return &resumes{} },
+			ID: "career", Ask: "Which jobs, projects and studies can you show?", Kind: Text,
+			Example:   "Backend intern at Northwind Labs, June to August 2026",
+			Fields:    map[string]string{"entries": "list of {kind, title, from, to, lines, file}; kind is job, project, education, certificate or other; from and to are 2026-06, 2026 or now; lines are what the user did there; file is the resume it comes from, and then title and lines must be copied from it exactly; an empty list when they have none"},
+			newAnswer: func(_ *Question, p *profile.Profile) answer { return &history{resumes: p.Resumes} },
+		},
+		{
+			ID: "links", Ask: "Which links do you show employers?", Kind: Text,
+			Example:   "github.com/your-name, or: none",
+			Fields:    map[string]string{"links": "list of links, such as GitHub or a portfolio; an empty list when they have none"},
+			newAnswer: func(*Question, *profile.Profile) answer { return &links{} },
+		},
+		{
+			ID: "resumes", Ask: "Which kind of work is each resume for?", Kind: Text,
+			Example: "the first is for backend, the second for any job", applies: func(p *profile.Profile) bool { return len(p.Resumes) > 1 },
+			Fields:    map[string]string{"resumes": "list of {name, area}; area is one of " + areaIDs() + "; general means any job"},
+			newAnswer: func(_ *Question, p *profile.Profile) answer { return &resumes{have: p.Resumes} },
 		},
 		{
 			ID: "never", Ask: "Is there anything you never want? For example unpaid jobs, or a company.", Kind: Text,
@@ -226,13 +254,22 @@ func (s *Session) Next() (q *Question, step, of int) {
 	for i, q := range list {
 		if !s.done(q.ID) {
 			of = len(list)
-			if q.ID == "looking" { // the answer decides which questions follow
+			if !s.done("looking") { // the answer decides which questions follow
 				of = len(Questions())
 			}
 			return q, i + 1, of
 		}
 	}
 	return nil, len(list), len(list)
+}
+
+func question(id string) *Question {
+	for _, q := range Questions() {
+		if q.ID == id {
+			return q
+		}
+	}
+	return nil
 }
 
 func (s *Session) question(id string) (*Question, error) {
@@ -294,16 +331,27 @@ func (s *Session) propose(q *Question, a answer) (Understood, error) {
 		u.Saved = true
 		return u, s.keep(q, a)
 	}
-	b, err := json.Marshal(a)
-	if err != nil {
+	if err := s.wait(q.ID, a); err != nil {
 		return u, err
 	}
-	s.drop(q.ID)
-	s.state.Pending = append(s.state.Pending, pending{ID: q.ID, Values: b})
 	return u, s.write()
 }
 
+func (s *Session) wait(id string, a answer) error {
+	b, err := json.Marshal(a)
+	if err != nil {
+		return err
+	}
+	s.drop(id)
+	s.state.Pending = append(s.state.Pending, pending{ID: id, Values: b})
+	return nil
+}
+
 func (s *Session) keep(q *Question, a answer) error {
+	read, fromFiles := a.(*files)
+	if fromFiles {
+		read.interpret(s.now)
+	}
 	a.save(s.p)
 	if err := s.p.Save(s.dir); err != nil {
 		return err
@@ -311,6 +359,11 @@ func (s *Session) keep(q *Question, a answer) error {
 	s.drop(q.ID)
 	if !s.done(q.ID) {
 		s.state.Done = append(s.state.Done, q.ID)
+	}
+	if fromFiles {
+		if err := s.suggest(read.found); err != nil {
+			return err
+		}
 	}
 	return s.write()
 }
@@ -337,9 +390,9 @@ func (s *Session) Confirm(id string) (Understood, error) {
 	if values == nil {
 		return Understood{}, fmt.Errorf("no answer to %q is waiting for a yes", id)
 	}
-	q, err := s.question(id)
-	if err != nil {
-		return Understood{}, err
+	q := question(id)
+	if q == nil {
+		return Understood{}, fmt.Errorf("there is no question %q any more", id)
 	}
 	a := q.start(s.p)
 	if err := decode(values, a); err != nil {
@@ -372,7 +425,7 @@ func Limits(p *profile.Profile) string {
 	if internship(p) {
 		return ""
 	}
-	return "the rules are finished for internships. For other jobs I check if it's open, languages, start and the right to work."
+	return "the rules are finished for internships. For other jobs I don't check how long the contract lasts."
 }
 
 func Summary(p *profile.Profile) [][2]string {
@@ -382,26 +435,22 @@ func Summary(p *profile.Profile) [][2]string {
 			out = append(out, [2]string{id, a.sentence()})
 		}
 	}
-	pick := func(id string) *Question {
-		for _, q := range Questions() {
-			if q.ID == id {
-				return q
-			}
-		}
-		return nil
-	}
-	add("looking", p.Looking != "", &choice{q: pick("looking"), Choice: p.Looking})
+	add("files", len(p.Resumes) > 0, &files{resumes: p.Resumes})
+	add("looking", p.Looking != "", &choice{q: question("looking"), Choice: p.Looking})
 	add("home", p.Country != "", &home{Country: p.Country, WorkIn: p.WorkIn})
 	if p.Study != nil {
 		add("study", true, &study{School: p.Study.School, Country: p.Study.Country, Until: p.Study.Until})
 	}
-	add("mandatory", p.Mandatory != "", &choice{q: pick("mandatory"), Choice: p.Mandatory})
+	add("mandatory", p.Mandatory != "", &choice{q: question("mandatory"), Choice: p.Mandatory})
 	add("timing", p.Start.From != "", &timing{From: p.Start.From, To: p.Start.To, MinMonths: p.Length.Min, MaxMonths: p.Length.Max})
 	add("languages", len(p.Languages) > 0, &tongues{p.Languages})
-	add("areas", len(p.Areas) > 0, &choice{q: pick("areas"), Choices: p.Areas})
+	add("degree", p.Degree != "", &choice{q: question("degree"), Choice: p.Degree})
+	add("areas", len(p.Areas) > 0, &choice{q: question("areas"), Choices: p.Areas})
 	add("places", len(p.Places) > 0, &places{p.Places})
 	add("skills", len(p.Skills) > 0, &skills{p.Skills})
-	add("resumes", len(p.Resumes) > 0, &resumes{p.Resumes})
+	add("career", len(p.Career) > 0, &history{Entries: p.Career})
+	add("links", len(p.Links) > 0, &links{p.Links})
+	add("resumes", len(p.Resumes) > 1, &resumes{Resumes: p.Resumes})
 	add("never", p.Rules.NeverUnpaid || len(p.Rules.Never) > 0, &never{p.Rules.NeverUnpaid, p.Rules.Never})
 	return out
 }

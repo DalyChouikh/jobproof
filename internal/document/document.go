@@ -43,6 +43,11 @@ var readers = map[string]func(path string) (text string, links []string, err err
 	".pdf": readPDF, ".docx": readWord, ".odt": readOpenDocument, ".txt": readPlain, ".md": readPlain,
 }
 
+// Reads reports whether the path has the name of a file that Read understands.
+func Reads(path string) bool {
+	return readers[strings.ToLower(filepath.Ext(Clean(path)))] != nil
+}
+
 // Read explains in plain words why a file can't be read.
 func Read(path string) (Document, error) {
 	d := Document{Path: Clean(path)}

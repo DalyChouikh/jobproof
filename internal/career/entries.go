@@ -6,6 +6,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/DalyChouikh/jobproof/internal/terms"
 )
 
 const (
@@ -166,4 +168,27 @@ func entryOf(kind Kind, rows []row) (Entry, bool) {
 		e.Title, e.Lines = e.Lines[0], e.Lines[1:]
 	}
 	return e, strings.ContainsFunc(e.Title, unicode.IsLetter)
+}
+
+var (
+	projectWord     = regexp.MustCompile(`(?i)\b(project|projet|projekt|proyecto|app|website)\b`)
+	certificateWord = regexp.MustCompile(`(?i)(certifi|zertifi|licen[sc]e in)`)
+)
+
+// FromLine makes one entry from what a person types, such as "Backend intern at
+// Northwind Labs, June to August 2026". They confirm it before it is saved.
+func FromLine(line string) Entry {
+	e := Entry{Kind: Job, Title: strings.TrimSpace(line)}
+	if d, ok := findDates(line); ok {
+		e.From, e.To, e.Title = d.from, d.to, d.rest
+	}
+	switch {
+	case certificateWord.MatchString(line):
+		e.Kind = Certificate
+	case len(terms.FindDegrees(line)) > 0 || schoolName.MatchString(line):
+		e.Kind = Education
+	case projectWord.MatchString(line):
+		e.Kind = Project
+	}
+	return e
 }
