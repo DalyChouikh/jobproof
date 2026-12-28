@@ -13,7 +13,6 @@ import (
 //go:embed skills.txt
 var skillsTXT string
 
-// skill names by every way of writing them, in lower case.
 var skillByAlias = map[string]string{}
 
 func init() {
@@ -25,7 +24,6 @@ func init() {
 	}
 }
 
-// Skill returns the usual way to write a skill, or the text itself.
 func Skill(s string) string {
 	s = strings.TrimSpace(s)
 	if n, ok := skillByAlias[strings.ToLower(s)]; ok {
@@ -39,7 +37,6 @@ func Skill(s string) string {
 var ambiguous = map[string]string{"go": "Go", "r": "R", "rust": "Rust", "swift": "Swift", "spring": "Spring", "node": "Node", "rest": "REST", "express": "Express",
 	"gin": "Gin", "flask": "Flask", "excel": "Excel", "cursor": "Cursor", "spark": "Spark", "helm": "Helm", "unity": "Unity", "ml": "ML", "ts": "TS", "js": "JS", "rails": "Rails", "vite": "Vite", "scala": "Scala", "embedded": "Embedded", "react": "React", "jest": "Jest", "git": "Git", "airflow": "Airflow", "shell scripting": "shell scripting"}
 
-// FindSkills returns the known skills named in text, in order.
 func FindSkills(text string) []string {
 	type hit struct {
 		at   int
@@ -81,6 +78,11 @@ func FindSkills(text string) []string {
 	return out
 }
 
+var (
+	beforeGo = regexp.MustCompile(`(?i)(,|/|\(|\bin|\bwith|\band|\bor|languages?:?|•)\s*$`)
+	afterGo  = regexp.MustCompile(`^\s+(and|or|developer|engineer|backend|services?|microservices?|code)\b`)
+)
+
 // goContext tells the language from the verb: "Go, Python" and "in Go." count,
 // "Go beyond" and "Go-to-market" don't.
 func goContext(s string, from, to int) bool {
@@ -88,10 +90,10 @@ func goContext(s string, from, to int) bool {
 	if rest == "" || strings.ContainsRune(",/)|;+&•\n", rune(rest[0])) {
 		return true
 	}
-	if m := regexp.MustCompile(`(?i)(,|/|\(|\bin|\bwith|\band|\bor|languages?:?|•)\s*$`).FindString(s[max(0, from-14):from]); m != "" {
+	if beforeGo.MatchString(s[max(0, from-14):from]) {
 		return !strings.HasPrefix(rest, "-")
 	}
-	return regexp.MustCompile(`^\s+(and|or|developer|engineer|backend|services?|microservices?|code)\b`).MatchString(rest)
+	return afterGo.MatchString(rest)
 }
 
 func edges(s string, from, to int) bool {
@@ -108,12 +110,16 @@ func edges(s string, from, to int) bool {
 	return true
 }
 
-// SplitList cuts a typed list ("Go, TypeScript and Docker") into its items.
+var (
+	separator   = regexp.MustCompile(`\s*(?:[,;\n•]|\s+(?:and|et|und)\s+)\s*`)
+	listOpening = regexp.MustCompile(`(?i)^(and|et|und|i know|i use|also)\s+`)
+)
+
 func SplitList(s string) []string {
 	var out []string
-	for _, x := range regexp.MustCompile(`\s*(?:[,;\n•]|\s+(?:and|et|und)\s+)\s*`).Split(s, -1) {
+	for _, x := range separator.Split(s, -1) {
 		x = strings.Trim(strings.TrimSpace(x), ".!")
-		x = regexp.MustCompile(`(?i)^(and|et|und|i know|i use|also)\s+`).ReplaceAllString(x, "")
+		x = listOpening.ReplaceAllString(x, "")
 		if x != "" && !contains(out, x) {
 			out = append(out, x)
 		}
@@ -130,16 +136,14 @@ func contains(list []string, x string) bool {
 	return false
 }
 
-// Area is a kind of work.
 type Area struct{ ID, Label string }
 
-// Areas in the order they are offered. General must stay last.
+// Areas are offered in this order, so general stays last.
 var Areas = []Area{
 	{"backend", "Backend"}, {"frontend", "Frontend"}, {"fullstack", "Full-stack"}, {"ai", "AI and machine learning"},
 	{"data", "Data"}, {"cloud", "Cloud and DevOps"}, {"mobile", "Mobile"}, {"security", "Security"}, {"general", "Any software engineering"},
 }
 
-// AreaLabel returns the readable name of an area.
 func AreaLabel(id string) string {
 	for _, a := range Areas {
 		if a.ID == id {
@@ -163,7 +167,6 @@ var areaRE = []struct {
 	{"security", regexp.MustCompile(`(?i)\b(security|cyber\s?security|cybersecurity|sécurité|sicherheit|appsec)\b`)},
 }
 
-// AreasIn returns the kinds of work a title names.
 func AreasIn(title string) []string {
 	var out []string
 	for _, a := range areaRE {
@@ -186,7 +189,6 @@ func TitleAreas(title string) []string {
 	return AreasIn(title)
 }
 
-// FindAreas reads the kinds of work from what a person typed.
 func FindAreas(s string) []string {
 	out := AreasIn(s)
 	if regexp.MustCompile(`(?i)\b(any|general|software engineering|software engineer|everything|all)\b`).MatchString(s) && !contains(out, "general") {
@@ -195,7 +197,6 @@ func FindAreas(s string) []string {
 	return out
 }
 
-// spoken languages: English name, then the names used in job posts.
 var languages = []struct {
 	name string
 	re   *regexp.Regexp
@@ -225,13 +226,11 @@ var languages = []struct {
 	{"Greek", regexp.MustCompile(`(?i)(?:^|[^\pL])(greek|griechisch)(?:$|[^\pL])`)},
 }
 
-// LanguageAt is a language and where it stands in a text.
 type LanguageAt struct {
 	Name     string
 	From, To int
 }
 
-// FindLanguages returns the spoken languages named in s, in order.
 func FindLanguages(s string) []LanguageAt {
 	var out []LanguageAt
 	for _, l := range languages {
@@ -243,7 +242,6 @@ func FindLanguages(s string) []LanguageAt {
 	return out
 }
 
-// Language returns the English name of one written language, or "".
 func Language(s string) string {
 	if l := FindLanguages(s); len(l) > 0 {
 		return l[0].Name
@@ -253,7 +251,6 @@ func Language(s string) string {
 
 var levels = map[string]int{"A1": 1, "A2": 2, "B1": 3, "B2": 4, "C1": 5, "C2": 6, "NATIVE": 7}
 
-// Rank orders levels: A1 is 1, C2 is 6, native is 7, unknown is 0.
 func Rank(level string) int { return levels[strings.ToUpper(strings.TrimSpace(level))] }
 
 var (

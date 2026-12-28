@@ -6,10 +6,11 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// prepareConsole turns on colours and accents in the Windows console.
+const utf8CodePage = 65001
+
 func prepareConsole() bool {
-	_ = windows.SetConsoleOutputCP(65001) // UTF-8
-	_ = windows.SetConsoleCP(65001)
+	_ = windows.SetConsoleOutputCP(utf8CodePage)
+	_ = windows.SetConsoleCP(utf8CodePage)
 	h := windows.Handle(os.Stdout.Fd())
 	var mode uint32
 	if windows.GetConsoleMode(h, &mode) != nil {

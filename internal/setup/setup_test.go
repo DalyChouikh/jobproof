@@ -20,7 +20,6 @@ func open(t *testing.T) *Session {
 	return s
 }
 
-// What people type, and the sentence they are asked to confirm.
 func TestUnderstandsPlainWords(t *testing.T) {
 	for _, tt := range []struct{ id, typed, want string }{
 		{"home", "I live in Tunisia and can work only there", "You live in Tunisia. You can work without a permit in Tunisia."},
@@ -64,7 +63,6 @@ func TestUnderstandsPlainWords(t *testing.T) {
 	}
 }
 
-// When something is missing, jobproof asks for it instead of guessing.
 func TestAsksForWhatIsMissing(t *testing.T) {
 	for _, tt := range []struct{ id, typed, want string }{
 		{"home", "here", "didn't find a country"},

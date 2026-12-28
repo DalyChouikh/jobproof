@@ -23,7 +23,6 @@ func main() {
 	os.Exit(app.Run(os.Args[1:]))
 }
 
-// color is on for a real terminal, unless the user turned it off.
 func color() bool {
 	if os.Getenv("NO_COLOR") != "" || os.Getenv("TERM") == "dumb" {
 		return false

@@ -16,7 +16,7 @@ import (
 	"github.com/goccy/go-yaml"
 )
 
-// Kinds of search. Only Internship has every rule finished.
+// Only Internship has every rule finished.
 const (
 	Internship = "internship"
 	FirstJob   = "first_job"
@@ -24,7 +24,6 @@ const (
 	Freelance  = "freelance"
 )
 
-// Profile is profile.yaml.
 type Profile struct {
 	Looking   string     `yaml:"looking" json:"looking"`
 	Country   string     `yaml:"country" json:"country"`
@@ -42,38 +41,32 @@ type Profile struct {
 	Rules  Rules    `yaml:"-" json:"rules"`  // kept in rules.yaml
 }
 
-// Study says where the user is enrolled.
 type Study struct {
 	School  string `yaml:"school" json:"school"`
 	Country string `yaml:"country" json:"country"`
 	Until   string `yaml:"until" json:"until"`
 }
 
-// Start is the months in which the user can begin.
 type Start struct {
 	From when.Month `yaml:"from,omitempty" json:"from,omitempty"`
 	To   when.Month `yaml:"to,omitempty" json:"to,omitempty"`
 }
 
-// Length is how many months the user can stay.
 type Length struct {
 	Min int `yaml:"min,omitempty" json:"min,omitempty"`
 	Max int `yaml:"max,omitempty" json:"max,omitempty"`
 }
 
-// Language is a spoken language with a CEFR level, or "native".
 type Language struct {
 	Name  string `yaml:"name" json:"name"`
 	Level string `yaml:"level" json:"level"`
 }
 
-// Resume is one version of the user's resume and the kind of work it is for.
 type Resume struct {
 	Name string `yaml:"name" json:"name"`
 	Area string `yaml:"area" json:"area"`
 }
 
-// Rules is rules.yaml.
 type Rules struct {
 	Points        Points   `yaml:"points" json:"points"`
 	HideAfterDays int      `yaml:"hide_after_days" json:"hide_after_days"`
@@ -82,7 +75,6 @@ type Rules struct {
 	Never         []string `yaml:"never" json:"never"`
 }
 
-// Points are the five parts of the score.
 type Points struct {
 	Skills   int `yaml:"skills" json:"skills"`
 	Track    int `yaml:"track" json:"track"`
@@ -91,7 +83,6 @@ type Points struct {
 	Location int `yaml:"location" json:"location"`
 }
 
-// DefaultRules is where every user starts.
 func DefaultRules() Rules {
 	return Rules{Points: Points{40, 20, 15, 15, 10}, HideAfterDays: 90, MonthsMargin: 1}
 }
@@ -108,7 +99,6 @@ func Dir() (string, error) {
 	return filepath.Join(base, "jobproof"), nil
 }
 
-// ErrNone means that setup hasn't been done.
 var ErrNone = errors.New("no profile yet: run \"jobproof setup\" first")
 
 // Load reads the user's files. A missing profile returns ErrNone with an empty
@@ -145,7 +135,6 @@ const rulesHead = `# Your rules. Change them here or ask your agent to.
 # never: companies or words you don't want to see.
 `
 
-// Save writes profile.yaml and rules.yaml, and the skills in facts.md.
 func (p *Profile) Save(dir string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err

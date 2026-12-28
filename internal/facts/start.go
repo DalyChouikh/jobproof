@@ -1,0 +1,72 @@
+package facts
+
+import (
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/DalyChouikh/jobproof/internal/when"
+)
+
+var (
+	startTalk = regexp.MustCompile(`(?i)(\bstart|\bbegin|\bcommenc|\bdébut|\bdémarr|\beintritt|\bbeginn|\bab (?:dem )?(?:sofort|\d|\pL+ 20)|à partir|dès (?:le |que )|earliest|frühest|kicks? off|\bcohort\b|\bintake\b|incorporaci|inicio|available from|\bfrom (?:\d|` + monthWord + `))`)
+	notStart  = regexp.MustCompile(`(?i)(founded|since|gegründet|depuis|fondée|raised|\bsaw\b|start-?up|series [a-e]\b|posted|published|graduat|deadline|apply (?:by|before)|bewerbungsschluss|date limite|born|kick-?start|starting (?:salary|point)|get(?:ting)? started)`)
+	flexible  = regexp.MustCompile(`(?i)(flexible (?:start|beginn|starting)|start(?:ing)?(?: date)?[^.]{0,20}(?:flexible|by (?:mutual |prior )?(?:agreement|arrangement)|negotiable|to be (?:agreed|discussed))|nach (?:absprache|vereinbarung)|by (?:prior |mutual )?(?:agreement|arrangement)|/ ?alignment|à convenir|(?:your|the) preferred start(?:ing)? date|date de début flexible)`)
+	soon      = regexp.MustCompile(`(?i)(\basap\b|as soon as possible|immediate(?:ly)? (?:start|available|availability)?|start(?:ing)? (?:now|immediately)|ab sofort|schnellstmöglich|nächstmöglich|dès que possible|immédiat|de inmediato)`)
+	onwards   = regexp.MustCompile(`(?i)(earliest|frühest|\bfrom\b|\bab\b|à partir|onwards?|or later|dès |or after|starting from|au plus tôt)`)
+	startDate = regexp.MustCompile(`(?i)start(?:ing)? (?:date|on|in)\b`)
+	range2    = regexp.MustCompile(`(?i)(\bto\b|\buntil\b|\band\b|\bor\b|\bbis\b|\bund\b|\boder\b|\bet\b|\bou\b|\bà\b|-|–|/)`)
+	season    = regexp.MustCompile(`(?i)\b(spring|summer|autumn|fall|winter|printemps|été|automne|hiver|frühjahr|sommer|herbst)\s+(20\d\d)\b`)
+)
+
+const monthWord = `(?:january|february|march|april|may|june|july|august|september|october|november|december|janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre|januar|februar|märz|juni|juli|oktober|dezember)`
+
+func findStart(list []string, now time.Time) *Start {
+	var loose *Start
+	for i, s := range list {
+		if notStart.MatchString(s) && !startDate.MatchString(s) {
+			continue
+		}
+		talk := startTalk.MatchString(s) || i == 0
+		m := when.Months(s, now)
+		m = plausible(m, now)
+		if talk && len(m) > 0 {
+			st := &Start{From: m[0], To: m[0], Quote: s, Flexible: flexible.MatchString(s)}
+			if len(m) > 1 && m[1].Index() > m[0].Index() && m[1].Index()-m[0].Index() <= 8 && range2.MatchString(s) {
+				st.To = m[1]
+			} else if onwards.MatchString(s) && i > 0 {
+				st.To, st.Onwards = "", true
+			}
+			if i > 0 {
+				return st
+			}
+			loose = st
+			continue
+		}
+		if x := season.FindStringSubmatch(s); x != nil && (talk || i == 0) && loose == nil {
+			y, _ := strconv.Atoi(x[2])
+			span := map[string][2]int{"spring": {3, 5}, "printemps": {3, 5}, "frühjahr": {3, 5}, "summer": {6, 8}, "été": {6, 8}, "sommer": {6, 8}, "autumn": {9, 11}, "fall": {9, 11}, "automne": {9, 11}, "herbst": {9, 11}, "winter": {1, 2}, "hiver": {1, 2}}[strings.ToLower(x[1])]
+			loose = &Start{From: when.Of(y, span[0]), To: when.Of(y, span[1]), Quote: s}
+			continue
+		}
+		if loose == nil && flexible.MatchString(s) {
+			loose = &Start{Flexible: true, Quote: s}
+		}
+		if loose == nil && soon.MatchString(s) && startTalk.MatchString(s) {
+			loose = &Start{Soon: true, Quote: s}
+		}
+	}
+	return loose
+}
+
+func plausible(m []when.Month, now time.Time) []when.Month {
+	var out []when.Month
+	n := when.Of(now.Year(), int(now.Month())).Index()
+	for _, x := range m {
+		if d := x.Index() - n; d >= -4 && d <= 20 {
+			out = append(out, x)
+		}
+	}
+	return out
+}

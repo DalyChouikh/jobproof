@@ -39,7 +39,6 @@ func start(t *testing.T) *run {
 	return &run{t, &App{Version: "1.2.3", Now: now, Reader: r}}
 }
 
-// do runs a command the way a shell would.
 func (r *run) do(in string, want int, args ...string) string {
 	r.t.Helper()
 	var out, errs bytes.Buffer
@@ -73,7 +72,6 @@ var answers = [][2]string{
 	{"never", `{"unpaid":true,"words":["on-site sales"]}`},
 }
 
-// An agent does the setup as a chat: ask, send, show the sentence, wait for a yes.
 func (r *run) setup() {
 	r.t.Helper()
 	for i, a := range answers {

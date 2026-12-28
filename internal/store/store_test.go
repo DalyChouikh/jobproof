@@ -118,7 +118,6 @@ func TestImport(t *testing.T) {
 	}
 }
 
-// What export writes, import can read, with nothing lost.
 func TestExportComesBack(t *testing.T) {
 	a := open(t, t.TempDir())
 	if _, err := a.Import([]byte(backup), same2); err != nil {

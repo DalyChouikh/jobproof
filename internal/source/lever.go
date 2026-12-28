@@ -1,0 +1,59 @@
+package source
+
+import (
+	"context"
+	"encoding/json"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/DalyChouikh/jobproof/internal/place"
+	"github.com/DalyChouikh/jobproof/internal/posting"
+)
+
+func (r *Reader) lever(ctx context.Context, p *posting.Posting, host, org, id string) error {
+	p.Source, p.Company = "Lever", title(org)
+	api := "https://api.lever.co"
+	if strings.Contains(host, ".eu.") {
+		api = "https://api.eu.lever.co"
+	}
+	pg, err := r.get(ctx, api+"/v0/postings/"+url.PathEscape(org)+"/"+url.PathEscape(id), "application/json")
+	if err != nil {
+		return err
+	}
+	if gone(p, pg.status, "Lever") {
+		return nil
+	}
+	var j struct {
+		Text, DescriptionPlain, AdditionalPlain, OpeningPlain, Country, WorkplaceType string
+		CreatedAt                                                                     int64
+		Categories                                                                    struct {
+			Commitment, Location string
+			AllLocations         []string
+		}
+		Lists []struct{ Text, Content string }
+	}
+	if err := json.Unmarshal(pg.body, &j); err != nil || j.Text == "" {
+		p.StatusProof = "Lever's answer couldn't be read"
+		return nil
+	}
+	p.Title, p.Location, p.Employment = j.Text, j.Categories.Location, j.Categories.Commitment
+	if len(j.Categories.AllLocations) > 1 {
+		p.Location = strings.Join(j.Categories.AllLocations, "; ")
+	}
+	p.Remote = strings.EqualFold(j.WorkplaceType, "remote")
+	p.Countries = place.Find(p.Location)
+	if c := place.Code(j.Country); c != "" && !place.Has(p.Countries, c) {
+		p.Countries = append(p.Countries, c)
+	}
+	text := []string{j.OpeningPlain, j.DescriptionPlain}
+	for _, l := range j.Lists {
+		text = append(text, l.Text, posting.HTMLText(l.Content))
+	}
+	p.Text = strings.Join(append(text, j.AdditionalPlain), "\n\n")
+	if j.CreatedAt > 0 {
+		p.PostedOn = time.UnixMilli(j.CreatedAt).UTC().Format("2006-01-02")
+	}
+	r.seenToday(p, "it is in "+p.Company+"'s own job feed today")
+	return nil
+}

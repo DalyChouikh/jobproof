@@ -7,10 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -18,13 +16,10 @@ import (
 	_ "github.com/ncruces/go-sqlite3/driver" // SQLite in pure Go
 )
 
-// Statuses in the order a job moves through them.
 var Statuses = []string{"To apply", "Applied", "Screening", "Interview", "Technical test", "Offer", "Accepted", "Rejected", "Withdrawn", "Skipped", "Closed"}
 
-// sent are the statuses that mean the user did apply.
-var sent = map[string]bool{"Applied": true, "Screening": true, "Interview": true, "Technical test": true, "Offer": true, "Accepted": true, "Rejected": true, "Withdrawn": true}
+var appliedStatuses = map[string]bool{"Applied": true, "Screening": true, "Interview": true, "Technical test": true, "Offer": true, "Accepted": true, "Rejected": true, "Withdrawn": true}
 
-// Job is one tracked job.
 type Job struct {
 	ID        int64           `json:"id"`
 	URL       string          `json:"url"`
@@ -49,14 +44,12 @@ type Job struct {
 	History   []Event         `json:"history,omitempty"` // only in exports
 }
 
-// Event is one line of a job's history.
 type Event struct {
 	At     string `json:"at"`
 	What   string `json:"what"`
 	Detail string `json:"detail,omitempty"`
 }
 
-// Store is an open tracker.
 type Store struct {
 	db  *sql.DB
 	now func() time.Time
@@ -108,54 +101,9 @@ func Open(dir string, now func() time.Time) (*Store, error) {
 	return &Store{db, now}, nil
 }
 
-// Close closes the file.
 func (s *Store) Close() error { return s.db.Close() }
 
 func (s *Store) today() string { return s.now().Format("2006-01-02") }
-
-var (
-	genders = regexp.MustCompile(`(?i)\((?:[mfwdxhi]|div|gn|all genders)(?:\s*[/|,*:]\s*(?:[mfwdxhi]|div|gn|all))*\)`)
-	legal   = regexp.MustCompile(`(?i)\b(gmbh|ag|se|inc|ltd|llc|sas|sarl|sa|group|technologies|labs?)\b`)
-	other   = regexp.MustCompile(`[^\pL\pN]+`)
-)
-
-func plain(s string) string {
-	return strings.TrimSpace(other.ReplaceAllString(strings.ToLower(s), " "))
-}
-
-func companyKey(s string) string { return plain(legal.ReplaceAllString(s, " ")) }
-
-// same is the key that finds a job again when another site lists it.
-func same(company, title string) string {
-	c, t := companyKey(company), plain(genders.ReplaceAllString(title, " "))
-	if c == "" || t == "" {
-		return ""
-	}
-	return c + "|" + t
-}
-
-func host(link string) string {
-	u, err := url.Parse(link)
-	if err != nil {
-		return ""
-	}
-	return strings.TrimPrefix(u.Hostname(), "www.")
-}
-
-// Cities that job sites write in two ways.
-var cities = strings.NewReplacer("münchen", "munich", "muenchen", "munich", "köln", "cologne", "koeln", "cologne", "nürnberg", "nuremberg", "wien", "vienna", "milano", "milan", "lisboa", "lisbon", "zürich", "zurich")
-
-// elsewhere reports whether two locations name different cities.
-func elsewhere(a, b string) bool {
-	a, b = cities.Replace(strings.ToLower(a)), cities.Replace(strings.ToLower(b))
-	first := func(s string) string {
-		if p := strings.FieldsFunc(s, func(r rune) bool { return strings.ContainsRune(",;/(", r) }); len(p) > 0 {
-			return strings.TrimSpace(p[0])
-		}
-		return ""
-	}
-	return first(a) != "" && first(b) != "" && !strings.Contains(a, first(b)) && !strings.Contains(b, first(a))
-}
 
 const columns = "id, url, source, company, title, location, status, verdict, quick, score, resume, posted_on, deadline, open, text, result, notes, applied_on, checked_on, added_on"
 
@@ -202,7 +150,7 @@ func (s *Store) Find(link, company, title, location string) (*Job, error) {
 			rows.Close()
 			return nil, err
 		}
-		if !elsewhere(at, location) {
+		if !differentCities(at, location) {
 			ids = append(ids, id)
 		}
 	}
@@ -226,7 +174,6 @@ func (s *Store) Find(link, company, title, location string) (*Job, error) {
 	return nil, nil
 }
 
-// Get returns one job.
 func (s *Store) Get(id int64) (*Job, error) {
 	j, err := scan(s.db.QueryRow("SELECT "+columns+" FROM jobs WHERE id = ?", id))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -300,7 +247,6 @@ func (s *Store) event(tx *sql.Tx, id int64, what, detail string) error {
 	return err
 }
 
-// Status finds the status a person means: "applied", "test", "rejected".
 func Status(text string) (string, error) {
 	t := strings.ToLower(strings.TrimSpace(text))
 	for _, x := range Statuses {
@@ -320,7 +266,6 @@ func Status(text string) (string, error) {
 	return "", fmt.Errorf("%q isn't a status; use one of: %s", text, strings.Join(Statuses, ", "))
 }
 
-// SetStatus moves a job and keeps the change in its history.
 func (s *Store) SetStatus(id int64, status, note string) (*Job, error) {
 	old, err := s.Get(id)
 	if err != nil {
@@ -332,7 +277,7 @@ func (s *Store) SetStatus(id int64, status, note string) (*Job, error) {
 	}
 	defer tx.Rollback()
 	applied := old.AppliedOn
-	if applied == "" && sent[status] {
+	if applied == "" && appliedStatuses[status] {
 		applied = s.today()
 	}
 	notes := old.Notes
@@ -355,7 +300,6 @@ func (s *Store) SetStatus(id int64, status, note string) (*Job, error) {
 	return s.Get(id)
 }
 
-// History returns what happened to a job, oldest first.
 func (s *Store) History(id int64) ([]Event, error) {
 	rows, err := s.db.Query("SELECT at, what, detail FROM history WHERE job = ? ORDER BY id", id)
 	if err != nil {
@@ -373,7 +317,6 @@ func (s *Store) History(id int64) ([]Event, error) {
 	return out, rows.Err()
 }
 
-// Links returns every address of a job.
 func (s *Store) Links(id int64) ([]string, error) {
 	rows, err := s.db.Query("SELECT url FROM links WHERE job = ? ORDER BY rowid", id)
 	if err != nil {
@@ -391,29 +334,35 @@ func (s *Store) Links(id int64) ([]string, error) {
 	return out, rows.Err()
 }
 
-// Applied returns the other jobs at the same company that the user applied to.
+// Applied fills only what names a job: its number, company, title, status and date.
 func (s *Store) Applied(company string, except int64) ([]*Job, error) {
-	all, err := s.List(Filter{})
+	key := companyKey(company)
+	if key == "" {
+		return nil, nil
+	}
+	rows, err := s.db.Query("SELECT id, company, title, status, applied_on FROM jobs WHERE id <> ? ORDER BY score DESC, id DESC", except)
 	if err != nil {
 		return nil, err
 	}
-	key := companyKey(company)
+	defer rows.Close()
 	var out []*Job
-	for _, j := range all {
-		if j.ID != except && sent[j.Status] && key != "" && companyKey(j.Company) == key {
-			out = append(out, j)
+	for rows.Next() {
+		var j Job
+		if err := rows.Scan(&j.ID, &j.Company, &j.Title, &j.Status, &j.AppliedOn); err != nil {
+			return nil, err
+		}
+		if appliedStatuses[j.Status] && companyKey(j.Company) == key {
+			out = append(out, &j)
 		}
 	}
-	return out, nil
+	return out, rows.Err()
 }
 
-// Filter chooses jobs for List. Empty fields don't filter.
 type Filter struct {
 	Status, Verdict, Search string
 	MinScore                int
 }
 
-// List returns jobs, best score first.
 func (s *Store) List(f Filter) ([]*Job, error) {
 	q, args := "SELECT "+columns+" FROM jobs WHERE score >= ?", []any{f.MinScore}
 	if f.Status != "" {
@@ -441,191 +390,10 @@ func (s *Store) List(f Filter) ([]*Job, error) {
 	return out, rows.Err()
 }
 
-// ID reads a job number, with or without a "#".
 func ID(s string) (int64, error) {
 	n, err := strconv.ParseInt(strings.TrimPrefix(strings.TrimSpace(s), "#"), 10, 64)
 	if err != nil {
 		return 0, fmt.Errorf("%q isn't a job number; see \"jobproof list\"", s)
 	}
 	return n, nil
-}
-
-// Imported says what an import did.
-type Imported struct {
-	Added, Skipped int
-	Problems       []string
-}
-
-// hubJob is one job in a Career hub backup.
-type hubJob struct {
-	ID         string   `json:"id"`
-	Company    string   `json:"company"`
-	Role       string   `json:"role"`
-	Status     string   `json:"status"`
-	URL        string   `json:"url"`
-	OtherLinks []string `json:"otherLinks"`
-	Location   string   `json:"location"`
-	CVTrack    string   `json:"cvTrack"`
-	Source     string   `json:"source"`
-	Notes      string   `json:"notes"`
-	Why        string   `json:"why"`
-	AppliedOn  string   `json:"appliedOn"`
-	Deadline   string   `json:"deadline"`
-	PostedOn   string   `json:"postedOn"`
-	CreatedAt  string   `json:"createdAt"`
-	Text       string   `json:"postingText"`
-	Verified   string   `json:"verifiedStatus"`
-	VerifiedAt string   `json:"verifiedAt"`
-	Score      float64  `json:"score"`
-	Breakdown  struct {
-		Skills, Track, Start, Language, Location float64
-	} `json:"breakdown"`
-	History []struct { // newest first
-		At   string `json:"at"`
-		From string `json:"from"`
-		To   string `json:"to"`
-		Note string `json:"note"`
-	} `json:"history"`
-}
-
-// Import brings in jobs from a Career hub backup or a jobproof export. Running it
-// twice adds nothing twice.
-func (s *Store) Import(b []byte, clean func(string) (string, error)) (Imported, error) {
-	var file struct {
-		Jobs []json.RawMessage `json:"jobs"`
-	}
-	if err := json.Unmarshal(b, &file); err != nil {
-		return Imported{}, fmt.Errorf("this isn't a JSON backup: %w", err)
-	}
-	if len(file.Jobs) == 0 {
-		return Imported{}, errors.New("this file has no jobs in it")
-	}
-	var out Imported
-	tx, err := s.db.Begin()
-	if err != nil {
-		return out, err
-	}
-	defer tx.Rollback()
-	// Compare only with what was there before: two jobs in one file are two jobs.
-	var last int64
-	if err := tx.QueryRow("SELECT coalesce(max(id), 0) FROM jobs").Scan(&last); err != nil {
-		return out, err
-	}
-	for i, raw := range file.Jobs {
-		var h hubJob
-		var own Job
-		_ = json.Unmarshal(raw, &own)
-		if err := json.Unmarshal(raw, &h); err != nil && own.Title == "" {
-			out.Problems = append(out.Problems, fmt.Sprintf("job %d can't be read", i+1))
-			continue
-		}
-		j := own
-		if own.Title == "" { // a hub job
-			if b := h.Breakdown; h.Score == 0 { // the hub computes it from the parts
-				h.Score = b.Skills*40 + b.Track*20 + b.Start*15 + b.Language*15 + b.Location*10
-			}
-			j = Job{URL: h.URL, Source: h.Source, Company: h.Company, Title: h.Role, Location: h.Location, Status: h.Status, Resume: h.CVTrack, Score: int(h.Score),
-				PostedOn: h.PostedOn, Deadline: h.Deadline, Notes: h.Notes, AppliedOn: h.AppliedOn, AddedOn: cut(h.CreatedAt), Text: h.Text, CheckedOn: cut(h.VerifiedAt), Open: map[string]string{"Live": "open", "Closed": "closed", "Unverified": "unknown"}[h.Verified]}
-		}
-		if j.Company == "" && j.Title == "" {
-			out.Problems = append(out.Problems, fmt.Sprintf("job %d has no company and no title", i+1))
-			continue
-		}
-		if st, err := Status(j.Status); err == nil {
-			j.Status = st
-		} else {
-			out.Problems = append(out.Problems, fmt.Sprintf("%s, %s: unknown status %q, set to \"To apply\"", j.Company, j.Title, j.Status))
-			j.Status = "To apply"
-		}
-		if j.AddedOn == "" {
-			j.AddedOn = s.today()
-		}
-		links := append([]string{j.URL}, h.OtherLinks...)
-		var good []string
-		for _, l := range links {
-			if c, err := clean(l); l != "" && err == nil {
-				good = append(good, c)
-			}
-		}
-		j.URL = ""
-		if len(good) > 0 {
-			j.URL = good[0]
-		}
-		outside := h.ID
-		if outside == "" || own.Title != "" {
-			outside = same(j.Company, j.Title) + "|" + j.URL + "|" + j.AppliedOn
-		}
-		var n int
-		if err := tx.QueryRow("SELECT count(*) FROM jobs WHERE outside_id = ? AND id <= ?", outside, last).Scan(&n); err != nil {
-			return out, err
-		}
-		if n == 0 && j.URL != "" {
-			if err := tx.QueryRow("SELECT count(*) FROM links WHERE url = ? AND job <= ?", j.URL, last).Scan(&n); err != nil {
-				return out, err
-			}
-		}
-		if k := same(j.Company, j.Title); n == 0 && own.Title != "" && j.URL == "" && k != "" {
-			if err := tx.QueryRow("SELECT count(*) FROM jobs WHERE same = ? AND url = '' AND applied_on = ? AND id <= ?", k, j.AppliedOn, last).Scan(&n); err != nil {
-				return out, err
-			}
-		}
-		if n > 0 {
-			out.Skipped++
-			continue
-		}
-		id, err := insert(tx, &j, outside)
-		if err != nil {
-			return out, err
-		}
-		for _, l := range good {
-			if _, err := tx.Exec("INSERT OR IGNORE INTO links(url, job) VALUES(?,?)", l, id); err != nil {
-				return out, err
-			}
-		}
-		if err := s.oldHistory(tx, id, own, h); err != nil {
-			return out, err
-		}
-		if err := s.event(tx, id, "imported", j.Status); err != nil {
-			return out, err
-		}
-		out.Added++
-	}
-	return out, tx.Commit()
-}
-
-// oldHistory keeps what happened to a job before it was imported.
-func (s *Store) oldHistory(tx *sql.Tx, id int64, own Job, h hubJob) error {
-	list := own.History
-	if own.Title == "" {
-		list = nil
-		for i := len(h.History) - 1; i >= 0; i-- {
-			e := h.History[i]
-			x := Event{At: e.At, What: "status", Detail: e.To}
-			if e.From == e.To {
-				x.What, x.Detail = "note", ""
-			} else if e.From != "" {
-				x.Detail = e.From + " → " + e.To
-			}
-			if e.Note != "" {
-				x.Detail = strings.TrimPrefix(x.Detail+": "+e.Note, ": ")
-			}
-			list = append(list, x)
-		}
-	}
-	for _, e := range list {
-		if e.At == "" || e.Detail == "" {
-			continue
-		}
-		if _, err := tx.Exec("INSERT INTO history(job, at, what, detail) VALUES(?,?,?,?)", id, e.At, e.What, e.Detail); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func cut(s string) string {
-	if len(s) >= 10 {
-		return s[:10]
-	}
-	return s
 }

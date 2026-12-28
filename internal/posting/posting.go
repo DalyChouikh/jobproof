@@ -9,16 +9,15 @@ import (
 	"golang.org/x/net/html/atom"
 )
 
-// Status says whether the job still takes applications.
 type Status string
 
 const (
 	Open    Status = "open"
 	Closed  Status = "closed"
-	Unknown Status = "unknown" // the page was blocked, empty or not opened
+	Unknown Status = "unknown"
 )
 
-// Posting is what jobproof read. Dates are YYYY-MM-DD.
+// Posting holds its dates as YYYY-MM-DD.
 type Posting struct {
 	URL         string   `json:"url"`
 	Source      string   `json:"source"`
@@ -39,7 +38,6 @@ type Posting struct {
 var spaces = regexp.MustCompile(`[ \t\x{00a0}\x{200b}]+`)
 var blankLines = regexp.MustCompile(`\n{3,}`)
 
-// Tidy cleans up spaces and empty lines.
 func Tidy(s string) string {
 	s = strings.ReplaceAll(s, "\r", "\n")
 	lines := strings.Split(spaces.ReplaceAllString(s, " "), "\n")
@@ -96,7 +94,6 @@ func hidden(n *html.Node) bool {
 	return false
 }
 
-// HTMLText returns the readable text of a piece of HTML.
 func HTMLText(s string) string {
 	n, err := html.Parse(strings.NewReader(s))
 	if err != nil {

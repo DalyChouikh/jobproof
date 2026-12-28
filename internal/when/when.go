@@ -4,6 +4,7 @@ package when
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -39,13 +40,10 @@ var (
 	nameYear     = regexp.MustCompile(`(?i)(?:^|[^\pL])` + nameRE + `\.?(?:\s*,?\s*(?:de\s+)?(20\d\d))?(?:$|[^\pL])`)
 )
 
-// Num returns 1 to 12 for a month name, or 0.
 func Num(name string) int { return monthNames[strings.ToLower(strings.Trim(name, "."))] }
 
-// Of builds a Month.
 func Of(year, month int) Month { return Month(fmt.Sprintf("%04d-%02d", year, month)) }
 
-// FromDate cuts a YYYY-MM-DD date to its month.
 func FromDate(d string) Month {
 	if len(d) >= 7 {
 		return Month(d[:7])
@@ -63,13 +61,11 @@ func (m Month) Index() int {
 	return y*12 + n - 1
 }
 
-// Valid reports whether m is a real month.
 func (m Month) Valid() bool {
 	_, err := time.Parse("2006-01", string(m))
 	return err == nil
 }
 
-// String writes "February 2027".
 func (m Month) String() string {
 	t, err := time.Parse("2006-01", string(m))
 	if err != nil {
@@ -78,7 +74,6 @@ func (m Month) String() string {
 	return t.Format("January 2006")
 }
 
-// Range writes "February to April 2027".
 func Range(from, to Month) string {
 	switch {
 	case from == to || to == "":
@@ -89,7 +84,6 @@ func Range(from, to Month) string {
 	return from.String() + " to " + to.String()
 }
 
-// Dates finds full dates as YYYY-MM-DD, in order.
 func Dates(s string) []string {
 	type hit struct {
 		at int
@@ -115,11 +109,7 @@ func Dates(s string) []string {
 	for _, m := range dotted.FindAllStringSubmatchIndex(s, -1) { // European order: day, month, year
 		add(m[0], n(s[m[6]:m[7]]), n(s[m[4]:m[5]]), n(s[m[2]:m[3]]))
 	}
-	for i := range hits { // keep the order of the text
-		for j := i; j > 0 && hits[j].at < hits[j-1].at; j-- {
-			hits[j], hits[j-1] = hits[j-1], hits[j]
-		}
-	}
+	slices.SortStableFunc(hits, func(a, b hit) int { return a.at - b.at })
 	out := make([]string, len(hits))
 	for i, h := range hits {
 		out[i] = h.d
@@ -196,9 +186,4 @@ func Months(s string, now time.Time) []Month {
 		out = append(out, Of(found[i].year, found[i].month))
 	}
 	return out
-}
-
-// HasMonth reports whether s names a month or a numeric date.
-func HasMonth(s string) bool {
-	return nameYear.MatchString(s) || dotted.MatchString(s) || iso.MatchString(s) || isoMonth.MatchString(s) || slashMonth.MatchString(s)
 }

@@ -1,4 +1,4 @@
-// Package verdict decides whether the user can apply. It is plain code: the same
+// Package verdict decides whether the user can apply, in plain code, so the same
 // posting and the same profile always give the same answer.
 package verdict
 
@@ -16,7 +16,6 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/when"
 )
 
-// Level is the answer. The worst row decides it.
 type Level string
 
 const (
@@ -25,14 +24,12 @@ const (
 	Cant Level = "cant_apply"
 )
 
-// Label is the answer in words.
 func (l Level) Label() string {
 	return map[Level]string{Can: "Can apply", Ask: "Ask first", Cant: "Can't apply"}[l]
 }
 
 func (l Level) bad() int { return map[Level]int{Can: 0, Ask: 1, Cant: 2}[l] }
 
-// Row is one check with its proof.
 type Row struct {
 	Check string `json:"check"`
 	Level Level  `json:"level"`
@@ -40,13 +37,11 @@ type Row struct {
 	Quote string `json:"quote,omitempty"`
 }
 
-// Note is something the posting leaves out, with the question to send.
 type Note struct {
 	Missing  string `json:"missing"`
 	Question string `json:"question"`
 }
 
-// Result is the whole answer.
 type Result struct {
 	Verdict  Level             `json:"verdict"`
 	Quick    bool              `json:"quick"` // made without AI
@@ -62,13 +57,13 @@ func (r *Result) row(check string, l Level, quote, why string, a ...any) {
 
 func (r *Result) note(missing, question string) { r.Notes = append(r.Notes, Note{missing, question}) }
 
-// Decide gives the verdict. ai is nil for a quick check.
+// Decide makes a quick check when ai is nil.
 func Decide(p *posting.Posting, f facts.Facts, ai *reading.Reading, dropped []reading.Dropped, u *profile.Profile, now time.Time) Result {
 	r := Result{Quick: ai == nil, Dropped: dropped}
 	r.open(p)
 	if p.Status == posting.Closed {
 		r.finish()
-		return r // nothing else matters
+		return r
 	}
 	intern := u.Looking == profile.Internship
 	if strings.TrimSpace(p.Text) != "" {
@@ -85,7 +80,7 @@ func Decide(p *posting.Posting, f facts.Facts, ai *reading.Reading, dropped []re
 	r.warn(p, f, ai, u, now)
 	r.finish()
 	if r.Verdict == Cant {
-		r.Notes = nil // nothing left to ask
+		r.Notes = nil
 	}
 	return r
 }
@@ -252,7 +247,6 @@ func (r *Result) languages(p *posting.Posting, f facts.Facts, ai *reading.Readin
 			}
 		}
 	}
-	// One of several: the best one counts.
 	var one []facts.Language
 	bestGap := 99
 	stated := false

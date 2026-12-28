@@ -14,7 +14,6 @@ import (
 
 var now = time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
 
-// student studies in Tunisia and needs a mandatory internship abroad.
 func student() *profile.Profile {
 	return &profile.Profile{Looking: profile.Internship, Country: "TN", WorkIn: []string{"TN"}, Study: &profile.Study{School: "ISSAT Sousse", Country: "TN", Until: "2027"}, Mandatory: "yes",
 		Start: profile.Start{From: "2027-02", To: "2027-04"}, Length: profile.Length{Min: 4, Max: 6}, Rules: profile.DefaultRules(),
@@ -76,7 +75,6 @@ func TestVerdicts(t *testing.T) {
 	}
 }
 
-// Every "can't apply" must carry its proof.
 func TestCantAlwaysHasProof(t *testing.T) {
 	r := decide(t, "Intern", "Berlin, Germany", "Fluent German is a must. 12-month internship.", `{"languages":[{"name":"German","need":"required","quote":"Fluent German is a must"}]}`)
 	for _, x := range r.Rows {
@@ -101,7 +99,6 @@ func TestQuickCheckIsCareful(t *testing.T) {
 	}
 }
 
-// If the AI skips a sentence that matters, the user hears about it.
 func TestAIOverlooksASentence(t *testing.T) {
 	for text, check := range map[string]string{
 		"Fluent German is a must.":                    "Language",

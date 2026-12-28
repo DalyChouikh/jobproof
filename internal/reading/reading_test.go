@@ -14,7 +14,6 @@ You’re enrolled at a university in Berlin.
 Start: February 2027, for six months.
 We can't sponsor visas.`
 
-// A claim survives only if its quote is in the ad and holds the evidence.
 func TestCheck(t *testing.T) {
 	for _, tt := range []struct{ name, json, dropped string }{
 		{"all true", `{"languages":[{"name":"German","need":"one_of","quote":"Good German and/or English skills"}],"enrolment":{"need":"specific_place","places":["Germany"],"quote":"you're enrolled at a university in Berlin"},"start":{"from":"2027-02","quote":"Start: February 2027"},"length":{"min":6,"max":6,"quote":"for six months"},"right_to_work":{"need":"must_have_already","quote":"We can't sponsor visas."}}`, ""},

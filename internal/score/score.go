@@ -1,4 +1,4 @@
-// Package score sorts jobs from 0 to 100. It never changes a verdict.
+// Package score sorts jobs from 0 to 100, and never changes a verdict.
 package score
 
 import (
@@ -15,24 +15,21 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/verdict"
 )
 
-// Part is one line of the score.
 type Part struct {
 	Name string `json:"name"`
 	Got  int    `json:"got"`
 	Of   int    `json:"of"`
 }
 
-// Score is the total and how it was made.
 type Score struct {
 	Total   int      `json:"total"`
 	Parts   []Part   `json:"parts"`
 	AgeLoss int      `json:"age_loss,omitempty"`
 	Cap     string   `json:"cap,omitempty"`
-	Missing []string `json:"missing_skills,omitempty"` // named by the job, not in the profile
+	Missing []string `json:"missing_skills,omitempty"`
 	Why     string   `json:"why,omitempty"`
 }
 
-// Of computes the score.
 func Of(p *posting.Posting, f facts.Facts, ai *reading.Reading, r verdict.Result, u *profile.Profile, now time.Time) Score {
 	var s Score
 	skills, missing := overlap(f.Skills, u.Skills)
@@ -53,7 +50,7 @@ func Of(p *posting.Posting, f facts.Facts, ai *reading.Reading, r verdict.Result
 	add("Language", pt.Language, share(r, "Language", 0.7))
 	add("Location", pt.Location, location(p, r, u))
 
-	if limit, why := languageCap(r, f, ai, u); limit < s.Total {
+	if limit, why := languageCap(r); limit < s.Total {
 		s.Total, s.Cap = limit, why
 	}
 	s.AgeLoss = age(p, now)
@@ -96,7 +93,6 @@ func track(p *posting.Posting, f facts.Facts, ai *reading.Reading, u *profile.Pr
 	return 0.3
 }
 
-// Area is the kind of work: what the AI read, else what the title names.
 func Area(f facts.Facts, ai *reading.Reading) string {
 	if len(f.Areas) == 1 {
 		return f.Areas[0]
@@ -140,7 +136,7 @@ func location(p *posting.Posting, r verdict.Result, u *profile.Profile) float64 
 	return 0.4 + 0.6*share(r, "Right to work", 0.5)
 }
 
-func languageCap(r verdict.Result, f facts.Facts, ai *reading.Reading, u *profile.Profile) (int, string) {
+func languageCap(r verdict.Result) (int, string) {
 	limit, why := 100, ""
 	for _, x := range r.Rows {
 		if x.Check != "Language" {
@@ -160,7 +156,6 @@ func languageCap(r verdict.Result, f facts.Facts, ai *reading.Reading, u *profil
 	return limit, why
 }
 
-// age: points lost by old postings, less when the employer still shows the job.
 func age(p *posting.Posting, now time.Time) int {
 	d, err := time.Parse("2006-01-02", p.PostedOn)
 	if err != nil {

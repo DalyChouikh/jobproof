@@ -1,0 +1,88 @@
+package cli
+
+import (
+	"fmt"
+	"maps"
+	"slices"
+)
+
+const help = `jobproof tells you if you can really apply to a job, and proves it.
+
+  jobproof setup                 answer a few questions, like a chat
+  jobproof check <link>          check one job
+  jobproof list                  see the jobs you checked
+  jobproof show 12               one job, with its proof and history
+  jobproof set 12 applied        change a status
+  jobproof skill install         teach Claude Code, Codex and other agents to use it
+
+More: import <file>, export, judge, version, help <command>
+Add --json to any command to get data instead of text.
+`
+
+var usage = map[string]string{
+	"setup": `jobproof setup            continue the questions, or start them
+jobproof setup --show     what you told jobproof so far
+jobproof setup --redo timing   change one answer
+
+For agents:
+  --next                      the next question
+  --answer <id> --values '<json>' | -    an answer as data
+  --answer <id> --text '<words>'         an answer in plain words
+  --confirm <id>[,<id>]       the user said yes`,
+	"check": `jobproof check <link>
+jobproof check --text ad.txt --title "Backend Intern" --company Acme --location Berlin
+
+  --text <file> | -    read the job from a file or from standard input
+  --open               you saw yourself that the job still takes applications`,
+	"judge": `jobproof judge <job> --reading <file> | -     check an AI's reading of a job and decide`,
+	"list":  `jobproof list [--status applied] [--verdict can_apply|ask_first|cant_apply] [--min 70] [--search berlin]`,
+	"show":  `jobproof show <job>`,
+	"set": `jobproof set <job> <status> [--note "…"] [--dry-run]
+
+Statuses: To apply, Applied, Screening, Interview, Technical test, Offer, Accepted, Rejected, Withdrawn, Skipped, Closed`,
+	"import": `jobproof import <file>     bring in a Career hub backup or a jobproof export (JSON)`,
+	"export": `jobproof export [--csv]    write every job to standard output`,
+	"skill": `jobproof skill install [--project]    for all your folders, or only for this one
+jobproof skill                        print the skill`,
+}
+
+func (a *App) help(args []string) error {
+	if len(args) > 0 && usage[args[0]] != "" {
+		fmt.Fprintln(a.Out, usage[args[0]])
+		return nil
+	}
+	fmt.Fprint(a.Out, help)
+	return nil
+}
+
+func suggestion(name string) string {
+	best, shortest := "", 3
+	for _, command := range slices.Sorted(maps.Keys(usage)) {
+		if d := editDistance(name, command); d < shortest {
+			best, shortest = command, d
+		}
+	}
+	if best == "" {
+		return ""
+	}
+	return fmt.Sprintf("; did you mean %q?", best)
+}
+
+func editDistance(a, b string) int {
+	row := make([]int, len(b)+1)
+	for j := range row {
+		row[j] = j
+	}
+	for i := 1; i <= len(a); i++ {
+		diagonal := row[0]
+		row[0] = i
+		for j := 1; j <= len(b); j++ {
+			cost := 1
+			if a[i-1] == b[j-1] {
+				cost = 0
+			}
+			diagonal, row[j] = row[j], min(row[j]+1, row[j-1]+1, diagonal+cost)
+		}
+	}
+	return row[len(b)]
+}

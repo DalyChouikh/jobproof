@@ -26,7 +26,6 @@ var names = map[string]string{
 	"eu": EU, "european union": EU, "europe": EU, "rest of the eu": EU, "union européenne": EU, "europäische union": EU, "l'ue": EU, "schengen": EU,
 }
 
-// cities covers places that job posts often name without a country.
 var cities = map[string]string{}
 
 func init() {
@@ -61,7 +60,6 @@ func init() {
 	}
 }
 
-// Name returns the English name for a code.
 func Name(code string) string {
 	if n, ok := english[code]; ok {
 		return n
@@ -69,7 +67,6 @@ func Name(code string) string {
 	return code
 }
 
-// Names joins the English names of codes: "Germany, France and the EU".
 func Names(codes []string) string {
 	out := make([]string, len(codes))
 	for i, c := range codes {
@@ -78,7 +75,6 @@ func Names(codes []string) string {
 	return Join(out, "and")
 }
 
-// Join writes a list the way a person would.
 func Join(items []string, word string) string {
 	switch len(items) {
 	case 0:
@@ -89,7 +85,6 @@ func Join(items []string, word string) string {
 	return strings.Join(items[:len(items)-1], ", ") + " " + word + " " + items[len(items)-1]
 }
 
-// Code returns the code for one written country, or "".
 func Code(s string) string {
 	s = strings.ToLower(strings.TrimSpace(strings.Trim(s, ".,;")))
 	s = strings.TrimPrefix(s, "the ")
@@ -110,7 +105,6 @@ func Find(text string) []string {
 	return find(text, true)
 }
 
-// FindCountries is Find without the cities.
 func FindCountries(text string) []string { return find(text, false) }
 
 func find(text string, withCities bool) []string {
@@ -180,7 +174,6 @@ func lastRune(s string) rune {
 	return r[len(r)-1]
 }
 
-// Has reports whether list holds code.
 func Has(list []string, code string) bool {
 	for _, c := range list {
 		if c == code {
@@ -190,7 +183,6 @@ func Has(list []string, code string) bool {
 	return false
 }
 
-// InEU reports whether code is a member state.
 func InEU(code string) bool { return Has(euMembers, code) }
 
 // Covers reports whether a list such as ["TN","EU"] includes country.

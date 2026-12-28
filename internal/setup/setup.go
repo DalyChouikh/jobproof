@@ -1,9 +1,5 @@
-// Package setup asks the user about themselves, one question at a time, like a
-// chat. Questions with ready-made answers are picked. Everything else is typed
-// freely; jobproof then says what it understood, and saves only after a yes.
-//
-// The terminal and the agents use the same questions, the same checks and the
-// same sentences, so what the user confirms is exactly what gets saved.
+// Package setup asks the user about themselves, one question at a time, and
+// saves an answer only after the user confirms what jobproof understood.
 package setup
 
 import (
@@ -14,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -21,29 +18,26 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/terms"
 )
 
-// Kind says how a question is answered.
 type Kind string
 
 const (
-	Choice Kind = "choice" // pick one
-	Multi  Kind = "multi"  // pick several
-	Text   Kind = "text"   // type freely, then confirm
+	Choice Kind = "choice"
+	Multi  Kind = "multi"
+	Text   Kind = "text"
 )
 
-// Option is one ready-made answer.
 type Option struct {
 	Value string `json:"value"`
 	Label string `json:"label"`
 }
 
-// Question is one step of the setup.
 type Question struct {
 	ID      string            `json:"id"`
 	Ask     string            `json:"ask"`
 	Kind    Kind              `json:"kind"`
 	Options []Option          `json:"options,omitempty"`
 	Example string            `json:"example,omitempty"`
-	Fields  map[string]string `json:"fields,omitempty"` // what an agent fills in from the user's words
+	Fields  map[string]string `json:"fields,omitempty"`
 
 	applies    func(p *profile.Profile) bool
 	newAnswer  func(q *Question, p *profile.Profile) answer
@@ -69,7 +63,6 @@ func (q *Question) start(p *profile.Profile) answer {
 
 func internship(p *profile.Profile) bool { return p.Looking == profile.Internship }
 
-// Questions in the order they are asked.
 func Questions() []*Question {
 	var areas []Option
 	for _, a := range terms.Areas {
@@ -170,7 +163,6 @@ type pending struct {
 	Values json.RawMessage `json:"values"`
 }
 
-// Session is a setup in progress. It survives closing the terminal.
 type Session struct {
 	dir   string
 	now   time.Time
@@ -210,7 +202,6 @@ func (s *Session) write() error {
 // Profile is what has been confirmed so far.
 func (s *Session) Profile() *profile.Profile { return s.p }
 
-// Dir is the user's folder.
 func (s *Session) Dir() string { return s.dir }
 
 func (s *Session) questions() []*Question {
@@ -224,12 +215,7 @@ func (s *Session) questions() []*Question {
 }
 
 func (s *Session) done(id string) bool {
-	for _, d := range s.state.Done {
-		if d == id {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(s.state.Done, id)
 }
 
 // Next returns the first question without a confirmed answer, with its place in
@@ -259,14 +245,12 @@ func (s *Session) question(id string) (*Question, error) {
 	return nil, fmt.Errorf("there is no question %q; the questions are %s", id, strings.Join(ids, ", "))
 }
 
-// Understood is what jobproof read in an answer.
 type Understood struct {
 	ID       string `json:"id"`
 	Sentence string `json:"understood"`
 	Saved    bool   `json:"saved"` // true for a picked option: the pick is the yes
 }
 
-// AnswerText reads what the user typed.
 func (s *Session) AnswerText(id, text string) (Understood, error) {
 	q, err := s.question(id)
 	if err != nil {
@@ -279,7 +263,6 @@ func (s *Session) AnswerText(id, text string) (Understood, error) {
 	return s.propose(q, a)
 }
 
-// AnswerValues takes the fields an agent filled in from the user's words.
 func (s *Session) AnswerValues(id string, values []byte) (Understood, error) {
 	q, err := s.question(id)
 	if err != nil {
@@ -383,7 +366,6 @@ func (s *Session) Redo(id string) error {
 	return s.write()
 }
 
-// Summary writes the profile back as the sentences the user confirmed.
 func Summary(p *profile.Profile) [][2]string {
 	var out [][2]string
 	add := func(id string, ok bool, a answer) {

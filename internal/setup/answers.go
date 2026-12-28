@@ -19,13 +19,12 @@ import (
 // answer is what one question produces. Agents fill the fields as JSON; in the
 // terminal, read fills them from what the user typed.
 type answer interface {
-	read(text string, now time.Time) error // from plain words
-	check() error                          // normalise, and say what is missing
-	sentence() string                      // what the user confirms
+	read(text string, now time.Time) error
+	check() error // normalise, and say what is missing
+	sentence() string
 	save(p *profile.Profile)
 }
 
-// choice is the answer to a question with ready-made options.
 type choice struct {
 	Choice  string   `json:"choice,omitempty"`
 	Choices []string `json:"choices,omitempty"`
@@ -122,7 +121,6 @@ func (a *choice) sentence() string {
 
 func (a *choice) save(p *profile.Profile) { a.q.saveChoice(p, a) }
 
-// home: where the user lives and may work.
 type home struct {
 	Country string   `json:"country"`
 	WorkIn  []string `json:"work_in"`
@@ -163,9 +161,6 @@ func (a *home) check() error {
 	if len(a.WorkIn) == 0 {
 		return errors.New("say in which countries you can already work without a permit")
 	}
-	if place.InEU(a.Country) && place.Has(a.WorkIn, a.Country) && !place.Has(a.WorkIn, place.EU) {
-		return nil // living in the EU doesn't mean being allowed to work in all of it
-	}
 	return nil
 }
 
@@ -195,7 +190,6 @@ func codes(in []string) ([]string, error) {
 	return out, nil
 }
 
-// study: where the user is enrolled.
 type study struct {
 	School  string `json:"school"`
 	Country string `json:"country"`
@@ -235,7 +229,7 @@ func school(text string) string {
 	}
 	s = strings.Trim(s, " ,.;")
 	if m := tail.FindStringSubmatch(s); m != nil && len(strings.Fields(m[2])) <= 3 && len(place.FindCountries(m[2])) > 0 {
-		s = m[1] // "… in Tunisia"
+		s = m[1]
 	}
 	return strings.Trim(s, " ,.;(")
 }
@@ -267,7 +261,6 @@ func (a *study) save(p *profile.Profile) {
 	p.Study = &profile.Study{School: a.School, Country: a.Country, Until: a.Until}
 }
 
-// timing: when the user can start and how long they can stay.
 type timing struct {
 	From       when.Month `json:"from"`
 	To         when.Month `json:"to"`
@@ -344,7 +337,6 @@ func (a *timing) save(p *profile.Profile) {
 	p.Length = profile.Length{Min: a.MinMonths, Max: a.MaxMonths}
 }
 
-// tongues: the languages the user speaks.
 type tongues struct {
 	Languages []profile.Language `json:"languages"`
 }
@@ -416,7 +408,6 @@ func (a *tongues) sentence() string {
 
 func (a *tongues) save(p *profile.Profile) { p.Languages = a.Languages }
 
-// places: where the user wants to work.
 type places struct {
 	Places []string `json:"places"`
 }
@@ -482,7 +473,8 @@ func (a *places) sentence() string {
 
 func (a *places) save(p *profile.Profile) { p.Places = a.Places }
 
-// skills: only what the user can defend in an interview.
+const longestSkillName = 40
+
 type skills struct {
 	Skills []string `json:"skills"`
 }
@@ -508,7 +500,7 @@ func (a *skills) read(text string, _ time.Time) error {
 		return nil
 	}
 	for _, x := range terms.SplitList(text) {
-		if len([]rune(x)) > 40 { // a sentence, not a skill
+		if len([]rune(x)) > longestSkillName {
 			a.Skills = append(a.Skills, terms.FindSkills(x)...)
 			continue
 		}
@@ -542,7 +534,6 @@ func (a *skills) sentence() string {
 
 func (a *skills) save(p *profile.Profile) { p.Skills = a.Skills }
 
-// resumes: the versions the user has, and what each is for.
 type resumes struct {
 	Resumes []profile.Resume `json:"resumes"`
 }
@@ -560,7 +551,7 @@ func (a *resumes) read(text string, _ time.Time) error {
 			area = "backend"
 		}
 		if m := regexp.MustCompile(`^(.+?)\s*\(([^)]*)\)$`).FindStringSubmatch(n); m != nil {
-			n = m[1] // "Go (backend)"
+			n = m[1]
 		}
 		a.Resumes = append(a.Resumes, profile.Resume{Name: n, Area: area})
 	}
@@ -604,7 +595,6 @@ func (a *resumes) sentence() string {
 
 func (a *resumes) save(p *profile.Profile) { p.Resumes = a.Resumes }
 
-// never: what the user doesn't want to see.
 type never struct {
 	Unpaid bool     `json:"unpaid"`
 	Words  []string `json:"words"`

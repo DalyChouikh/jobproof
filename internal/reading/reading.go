@@ -1,6 +1,5 @@
-// Package reading checks what an AI says about a posting. The AI must quote the
-// posting for every claim. Code then checks that the quote is really there and
-// that it holds the evidence. A claim that fails is dropped.
+// Package reading keeps only what an AI can prove about a posting: every claim
+// needs a quote that is in the text and holds the evidence.
 package reading
 
 import (
@@ -33,7 +32,6 @@ type Reading struct {
 	Fit         *Fit       `json:"fit,omitempty"`
 }
 
-// Claim is a yes with its proof.
 type Claim struct {
 	Quote string `json:"quote"`
 }
@@ -49,7 +47,7 @@ type Language struct {
 // Enrolment: need is any_school, specific_place, not_needed.
 type Enrolment struct {
 	Need    string   `json:"need"`
-	Places  []string `json:"places,omitempty"` // countries, for specific_place
+	Places  []string `json:"places,omitempty"`
 	Accepts string   `json:"accepts,omitempty"`
 	Quote   string   `json:"quote"`
 }
@@ -61,7 +59,6 @@ type Permit struct {
 	Quote string `json:"quote"`
 }
 
-// Start is when the job begins.
 type Start struct {
 	From     when.Month `json:"from,omitempty"`
 	To       when.Month `json:"to,omitempty"`
@@ -85,7 +82,6 @@ type Fit struct {
 	Why    string  `json:"why"`
 }
 
-// Form explains the reading to an AI, as an example it can copy.
 const Form = `{
   "languages": [{"name": "German", "level": "B1", "need": "required | plus | one_of | not_required | unclear", "quote": "exact words"}],
   "enrolment": {"need": "any_school | specific_place | not_needed", "places": ["Germany"], "quote": "exact words"},
@@ -97,7 +93,6 @@ const Form = `{
   "fit": {"skills": 0.7, "track": 1.0, "why": "one short sentence"}
 }`
 
-// Dropped is a claim that failed the check.
 type Dropped struct {
 	What  string `json:"what"`
 	Why   string `json:"why"`

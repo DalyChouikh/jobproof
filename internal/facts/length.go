@@ -1,0 +1,77 @@
+package facts
+
+import (
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+var (
+	number      = `(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|twelve|deux|trois|quatre|cinq|sept|huit|drei|vier|fünf|sechs|acht|zwölf)`
+	monthsRE    = regexp.MustCompile(`(?i)` + number + `\s*(?:months?\s*)?(?:(-|–|to|or|à|ou|bis|oder|/)\s*` + number + `)?[\s\-‑]*(?:\+\s*)?(?:months?|mois|monate?n?|meses)(?:$|[^\pL])`)
+	lengthTalk  = regexp.MustCompile(`(?i)(\bduration\b|\bdurée\b|\bdauer\b|\bduración\b|\blength\b|zeitraum|\bfor (?:a period|\d|` + `six|three|four|five)|internships?|\bstages?\b|praktik|intern\b|working student|commit|period of|full[- ]time role|minimum|at least|mindestens|au moins|contract|pfe\b|recommended)`)
+	notLength   = regexp.MustCompile(`(?i)(per month|a month|/ ?month|monthly|par mois|pro monat|/ ?monat|€|\beur\b|\bvacation|holiday|\bdays? off|\bleave\b|after \w+ months|once you|\bprobation|last \w+ months|past \w+ months|within (?:the )?(?:first |next )?\w+ months|months? ago|livrée?s? en|in (?:just |only )?\w+ months\b|over the (?:last|past)|every \w+ months|raised|experience|erfahrung|expérience|months? of (?:continuous )?(?:employment|work)|notice)`)
+	atLeast     = regexp.MustCompile(`(?i)(at least|minimum|\bmin\.?\b|mindestens|au moins|or (?:more|longer)|\+)`)
+	upTo        = regexp.MustCompile(`(?i)(up to|jusqu|bis zu|maximum|\bmax\.?\b|at most|hasta)`)
+	numberWords = map[string]int{"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "twelve": 12, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "sept": 7, "huit": 8, "drei": 3, "vier": 4, "fünf": 5, "sechs": 6, "acht": 8, "zwölf": 12}
+)
+
+var (
+	durationWord       = regexp.MustCompile(`(?i)(\bduration\b|\bdurée\b|\bdauer\b|\bduración\b|zeitraum)`)
+	internshipWord     = regexp.MustCompile(`(?i)(internship|\bstage\b|praktikum)`)
+	monthsOfInternship = regexp.MustCompile(`(?i)` + number + `[\s\-‑]*(?:months?|mois|monate?n?)[\s-]*(?:\(?\w+\)?\s+){0,3}(?:internship|stage|praktikum)`)
+)
+
+func toInt(s string) int {
+	if n, err := strconv.Atoi(s); err == nil {
+		return n
+	}
+	return numberWords[strings.ToLower(s)]
+}
+
+func findLength(list []string) *Length {
+	var best *Length
+	bestRank := 0
+	for i, s := range list {
+		if notLength.MatchString(s) && !durationWord.MatchString(s) {
+			// A long line can hold both: keep going only if the length stands apart.
+			if !monthsOfInternship.MatchString(s) {
+				continue
+			}
+		}
+		if i > 0 && !lengthTalk.MatchString(s) {
+			continue
+		}
+		m := monthsRE.FindStringSubmatchIndex(s)
+		if m == nil {
+			continue
+		}
+		a, b := toInt(s[m[2]:m[3]]), 0
+		if m[6] >= 0 {
+			b = toInt(s[m[6]:m[7]])
+		}
+		if a == 0 || a > 24 {
+			continue
+		}
+		l := &Length{Min: a, Max: a, Quote: s}
+		before := s[max(0, m[0]-25):m[1]]
+		switch {
+		case b > a:
+			l.Max = b
+		case atLeast.MatchString(before):
+			l.Max = 0
+		case upTo.MatchString(before):
+			l.Min = 1
+		}
+		rank := 1
+		if durationWord.MatchString(s) {
+			rank = 3
+		} else if i == 0 || internshipWord.MatchString(s) {
+			rank = 2
+		}
+		if rank > bestRank {
+			best, bestRank = l, rank
+		}
+	}
+	return best
+}
