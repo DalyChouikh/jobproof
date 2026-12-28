@@ -33,12 +33,13 @@ To change an answer later, send a new one for the same question. It works the sa
 
 ## Check a job
 
-1. `jobproof check "<link>" --json`
+1. `jobproof check "<link>" --json`. Don't add `--ai`: it starts a second AI on the user's account, and you read the ad yourself.
 2. If `next_step` is there, read its `text` and fill its `form`. Then: `jobproof judge <job> --reading - --json`, with the JSON on standard input.
    - Every claim needs a `quote`: exact words from the text, copied, not translated.
    - Leave a part out when the ad doesn't say it. Don't fill it with a guess.
    - "useful", "nice to have" and "is a plus" are not `required`. "German and/or English" is `one_of` for both.
    - Mention every language the ad asks for, also the ones the user speaks.
+   - Without `next_step` the answer is complete, for example because the same ad was read before.
 3. If `dropped` lists something, fix the quote once and run `judge` again.
 4. Tell the user the verdict first, then the rows that aren't "can_apply" with their quote, then the score, the resume to send, and the questions worth asking the employer. Pass on every warning. Don't change the verdict or soften it.
 

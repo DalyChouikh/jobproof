@@ -1,16 +1,19 @@
 package tui
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"strings"
 
 	"charm.land/bubbles/v2/key"
+	"charm.land/bubbles/v2/spinner"
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
 	"github.com/DalyChouikh/jobproof/internal/check"
-	"github.com/DalyChouikh/jobproof/internal/posting"
+	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/setup"
 	"github.com/DalyChouikh/jobproof/internal/store"
 	"github.com/DalyChouikh/jobproof/internal/verdict"
@@ -23,17 +26,36 @@ const (
 )
 
 type job struct {
-	env    Env
-	look   *look
-	id     int64
-	record *check.Record
-	page   viewport.Model
+	env         Env
+	look        *look
+	id          int64
+	record      *check.Record
+	ai          profile.AI
+	page        viewport.Model
+	justChecked bool
+	choosingAI  bool
+	reader      *reader
+	wait        spinner.Model
 }
 
-type recordMsg struct{ *check.Record }
+type reader struct {
+	name string
+	stop context.CancelFunc
+	done chan struct{}
+}
+
+type recordMsg struct {
+	*check.Record
+	ai profile.AI
+}
+
+type readMsg struct {
+	by  *reader
+	err error
+}
 
 func newJob(env Env, l *look, id int64) *job {
-	return &job{env: env, look: l, id: id, page: viewport.New()}
+	return &job{env: env, look: l, id: id, page: viewport.New(), wait: spinner.New(spinner.WithSpinner(spinner.MiniDot))}
 }
 
 func (j *job) start() tea.Cmd {
@@ -48,7 +70,11 @@ func (j *job) start() tea.Cmd {
 		if err != nil {
 			return fail(err)()
 		}
-		return recordMsg{r}
+		p, err := profile.Load(env.Dir)
+		if err != nil && !errors.Is(err, profile.ErrNone) {
+			return fail(err)()
+		}
+		return recordMsg{r, p.AI}
 	}
 }
 
@@ -56,37 +82,129 @@ func (j *job) update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case recordMsg:
 		if msg.Job.ID == j.id {
-			j.record = msg.Record
+			return j.show(msg)
 		}
+	case readMsg:
+		if msg.by == j.reader && j.reader != nil {
+			return j.finish(msg.err)
+		}
+	case spinner.TickMsg:
+		if j.reader == nil {
+			return nil
+		}
+		var tick tea.Cmd
+		j.wait, tick = j.wait.Update(msg)
+		return tick
 	case tea.KeyPressMsg:
-		switch msg.String() {
-		case "esc", "left", "q":
-			return leave("")
-		case "s":
-			if j.record != nil {
-				return open(newStatus(j.env, j.look, j.record.Job))
-			}
-		case "r":
-			if j.canRecheck() {
-				return open(newRecheck(j.env, j.look, j.record.Job.URL))
-			}
-		case "home":
-			j.page.GotoTop()
-		case "end":
-			j.page.GotoBottom()
-		default:
-			j.page, _ = j.page.Update(msg)
-		}
+		return j.press(msg)
 	}
 	return nil
 }
 
-func (j *job) canRecheck() bool { return j.record != nil && j.record.Job.URL != "" }
+func (j *job) press(msg tea.KeyPressMsg) tea.Cmd {
+	switch msg.String() {
+	case "esc", "left", "q":
+		if j.reader != nil {
+			j.stop()
+			return say("Stopped. The quick check stays.")
+		}
+		return leave("")
+	case "s":
+		if j.record != nil {
+			return open(newStatus(j.env, j.look, j.record.Job))
+		}
+	case "a":
+		if j.canRead() {
+			if j.ai.Use == "" {
+				j.choosingAI = true
+				return open(newChooser(j.env, j.look, j.ai))
+			}
+			return j.read()
+		}
+	case "r":
+		if j.canRecheck() {
+			j.justChecked = true
+			return open(newRecheck(j.env, j.look, j.record.Job.URL))
+		}
+	case "home":
+		j.page.GotoTop()
+	case "end":
+		j.page.GotoBottom()
+	default:
+		j.page, _ = j.page.Update(msg)
+	}
+	return nil
+}
+
+func (j *job) show(msg recordMsg) tea.Cmd {
+	j.record, j.ai = msg.Record, msg.ai
+	now := j.choosingAI || (j.justChecked && j.ai.Always)
+	j.choosingAI, j.justChecked = false, false
+	if now && j.ai.Use != "" && j.canRead() {
+		return j.read()
+	}
+	return nil
+}
+
+func (j *job) read() tea.Cmd {
+	by, err := check.Choose(j.env.Agents, j.ai.Use)
+	if err != nil {
+		return fail(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	r := &reader{by.Name(), cancel, make(chan struct{})}
+	j.reader = r
+	env, id := j.env, j.id
+	return tea.Batch(j.wait.Tick, func() tea.Msg {
+		defer close(r.done)
+		c, err := check.New(env.Dir, env.Reader, env.Now)
+		if err == nil {
+			_, err = c.Read(ctx, id, by)
+		}
+		return readMsg{r, err}
+	})
+}
+
+func (j *job) stop() {
+	j.reader.stop()
+	j.reader = nil
+}
+
+// quit waits, because an AI that outlives the app costs the user for nothing.
+func (j *job) quit() {
+	if r := j.reader; r != nil {
+		j.stop()
+		<-r.done
+	}
+}
+
+func (j *job) finish(err error) tea.Cmd {
+	name := j.reader.name
+	j.stop()
+	if err != nil {
+		return fail(err)
+	}
+	return tea.Batch(j.start(), say(name+" read the job, and the rules decided again."))
+}
+
+func (j *job) canRead() bool {
+	return j.reader == nil && j.record != nil && j.record.Checked && j.record.NeedsReading()
+}
+
+func (j *job) canRecheck() bool {
+	return j.reader == nil && j.record != nil && j.record.Job.URL != ""
+}
 
 func (j *job) keys() []key.Binding {
 	again := bind("r", "check again", "r")
 	again.SetEnabled(j.canRecheck())
-	return []key.Binding{bind("↑↓", "scroll", "up", "down"), bind("s", "change status", "s"), again, bind("esc", "back", "esc")}
+	full := bind("a", "full check with AI", "a")
+	full.SetEnabled(j.canRead())
+	leave := bind("esc", "back", "esc")
+	if j.reader != nil {
+		leave = bind("esc", "stop reading", "esc")
+	}
+	return []key.Binding{bind("↑↓", "scroll", "up", "down"), full, bind("s", "change status", "s"), again, leave}
 }
 
 func (j *job) view(width, height int) string {
@@ -113,6 +231,7 @@ func (j *job) content(width int) string {
 	if r.Checked {
 		parts = append(parts, j.proof(width))
 		parts = append(parts, j.warnings(width)...)
+		parts = append(parts, j.dropped(width)...)
 		parts = append(parts, j.questions(width)...)
 		parts = append(parts, j.resume(width)...)
 	}
@@ -132,8 +251,13 @@ func (j *job) decision() string {
 		return j.look.badge("") + "   " + r.Job.Status
 	}
 	line := j.look.badge(r.Verdict.Verdict) + "   " + j.look.bar(r.Score.Total, 100, scoreBarWidth) + fmt.Sprintf(" %d/100   ", r.Score.Total) + r.Job.Status
-	if r.Verdict.Quick && r.Posting.Status != posting.Closed {
-		line += "\n" + j.look.dim.Render("Quick check without AI: it can miss details in long sentences.")
+	switch {
+	case j.reader != nil:
+		line += "\n" + j.look.chosen.Render(j.wait.View()) + " " + j.reader.name + " is reading the job. This is the quick check meanwhile."
+	case r.NeedsReading():
+		line += "\n" + j.look.dim.Render("Quick check without AI: it can miss details. Press a for the full check.")
+	case !r.Verdict.Quick:
+		line += "\n" + j.look.dim.Render("Full check: an AI read the ad, and fixed rules decided.")
 	}
 	return line
 }
@@ -178,6 +302,17 @@ func (j *job) warnings(width int) []string {
 		return nil
 	}
 	return []string{strings.Join(out, "\n")}
+}
+
+func (j *job) dropped(width int) []string {
+	var out []string
+	for _, d := range j.record.Verdict.Dropped {
+		out = append(out, j.item("-", d.What+": "+d.Why, width))
+	}
+	if out == nil {
+		return nil
+	}
+	return []string{j.section("The AI also said this, but the ad doesn't prove it, so it doesn't count:", strings.Join(out, "\n"))}
 }
 
 func (j *job) questions(width int) []string {

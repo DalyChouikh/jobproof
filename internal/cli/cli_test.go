@@ -2,7 +2,9 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/source"
 )
 
@@ -177,6 +180,53 @@ func TestLaterChangeNeedsAYes(t *testing.T) {
 	r.data("", "setup", "--confirm", "home")
 	if p := r.data("", "setup", "--show"); p["country"] != "FR" {
 		t.Errorf("not changed after the yes: %v", p["country"])
+	}
+}
+
+type fakeAgent struct {
+	id     string
+	answer string
+	err    error
+	asked  int
+}
+
+func (f *fakeAgent) ID() string      { return f.id }
+func (f *fakeAgent) Name() string    { return strings.ToUpper(f.id) }
+func (f *fakeAgent) Caution() string { return "" }
+func (f *fakeAgent) Installed() bool { return true }
+func (f *fakeAgent) Ask(context.Context, string, string) ([]byte, error) {
+	f.asked++
+	return []byte(f.answer), f.err
+}
+
+func TestCheckWithAnAI(t *testing.T) {
+	r := start(t)
+	r.setup()
+	good := &fakeAgent{id: "good", answer: `{"languages":[{"name":"German","need":"required","quote":"Fluent German is a must."},{"name":"Dutch","need":"required","quote":"Dutch is needed"}]}`}
+	bad := &fakeAgent{id: "bad", err: errors.New("BAD hit its limit")}
+	r.app.Agents = []check.Agent{bad, good}
+	const link = "https://acme.example.com/jobs/1"
+
+	if out := r.do("", 0, "check", link); !strings.Contains(out, "add --ai") || good.asked+bad.asked > 0 {
+		t.Errorf("no AI may start without --ai:\n%s", out)
+	}
+	if out := r.do("", 1, "check", link, "--ai=other"); !strings.Contains(out, "use one of: bad, good") {
+		t.Error(out)
+	}
+	if out := r.do("", 1, "check", link, "--ai"); !strings.Contains(out, "ASK FIRST") || !strings.Contains(out, "BAD hit its limit. The quick check is saved as job 1") {
+		t.Error(out)
+	}
+	if out := r.do("", 1, "check", link, "--ai", "--json"); !strings.HasPrefix(out, `{"error":`) {
+		t.Error("agents get errors as data:", out)
+	}
+	out := r.do("", 0, "check", "--ai=good", link)
+	for _, want := range []string{"CAN'T APPLY", "“Fluent German is a must.”", "the ad doesn't prove it", "Dutch"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("%q is missing:\n%s", want, out)
+		}
+	}
+	if m := r.data("", "check", link, "--ai=good"); m["verdict"] != "cant_apply" || m["next_step"] != nil || good.asked != 1 {
+		t.Errorf("the same ad was read %d times: %v", good.asked, m)
 	}
 }
 

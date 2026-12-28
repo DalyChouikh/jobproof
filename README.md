@@ -42,6 +42,7 @@ Everything also works as a command, for scripts and AI agents:
 ```
 jobproof setup           # the same questions, like a chat
 jobproof check <link>
+jobproof check --ai <link>   # your own AI reads the ad too
 jobproof list
 jobproof skill install   # teaches your AI agent to use it
 ```
@@ -55,7 +56,21 @@ I understood: You can start from February to April 2027, for 4 to 6 months.
 Is that right? Say yes, or type it again:
 ```
 
-## With an AI agent
+## The full check, with your own AI
+
+Without an AI, jobproof reads the ad with fixed rules. That's quick, but sentences are hard for simple rules. If you already use Claude Code or Codex, it can read the ad too: press `a` on a job in the app, or add `--ai` to `jobproof check`.
+
+The verdict still comes from code, and the AI is checked:
+
+1. Every claim needs a quote. jobproof looks for the quote in the ad and refuses the claim if it isn't there.
+2. If jobproof's own rules found a sentence about languages, studies or permits that the AI didn't mention, you hear about it.
+3. If the two disagree on a date or a length, the answer is "ask first".
+
+jobproof starts the program on your computer, in an empty folder, with its web search and shell turned off. It works under your own account, and each full check counts toward your limits there. jobproof never sees your login, and no AI starts unless you ask for it.
+
+**If you use Claude Code with a Pro or Max plan:** Anthropic [asks programs made by others to use an API key](https://code.claude.com/docs/en/legal-and-compliance). Its rules don't clearly say if such a program may start the Claude Code on your own computer. The app tells you this before you choose.
+
+## From your AI agent
 
 After `jobproof skill install`, open your agent and talk to it:
 
@@ -63,15 +78,9 @@ After `jobproof skill install`, open your agent and talk to it:
 - "Can I apply to this one? https://…"
 - "I applied to Northwind yesterday."
 
-The agent reads the job ad, because sentences are hard for simple rules. jobproof checks the agent:
+Here the agent reads the ad itself, and jobproof checks it in the same way.
 
-1. Every claim needs a quote. jobproof looks for the quote in the ad and refuses the claim if it isn't there.
-2. If jobproof's own rules found a sentence about languages, studies or permits that the agent didn't mention, you hear about it.
-3. If the two disagree on a date or a length, the answer is "ask first".
-
-The verdict comes from code, not from the agent.
-
-You use your own agent with your own account. jobproof has no account, no server and no API key.
+jobproof has no account, no server and no API key.
 
 ## The three verdicts
 
@@ -98,13 +107,14 @@ For a page it can't read, paste the ad: `jobproof check <link> --text ad.txt --t
 
 Everything stays in one folder on your computer: `profile.yaml`, `facts.md` and `rules.yaml`, which you can edit, and `tracker.db` with your jobs. `jobproof setup --show` tells you where it is. Set `JOBPROOF_HOME` to use another folder. `jobproof export` writes all your jobs as JSON or CSV.
 
-jobproof itself connects only to the job page you give it. If you use an agent, the agent sees what jobproof prints, under that agent's terms.
+jobproof itself connects only to the job page you give it. For a full check, your AI gets the text of the ad, your skills and the kinds of work you want, under that AI's terms. An agent that runs jobproof sees what jobproof prints.
 
 ## What's not there yet
 
 - The rules are finished for internships. For other jobs it checks if the job is open, languages, start and the right to work.
 - It reads ads in English, German, French and Spanish.
 - It doesn't search for jobs yet. That's next.
+- Only Claude Code and Codex can do the full check from inside jobproof. Others can use the skill.
 - The skill uses the shared skill format, but it hasn't been tried in every agent. If it goes wrong in yours, please open an issue with the job link.
 
 It gives information, not legal advice. For a visa, ask the embassy or the company.

@@ -34,6 +34,8 @@ For agents:
 jobproof check --text ad.txt --title "Backend Intern" --company Acme --location Berlin
 
   --text <file> | -    read the job from a file or from standard input
+  --ai                 also have your own AI read the job: Claude Code or Codex
+  --ai=codex           choose which one
   --open               you saw yourself that the job still takes applications`,
 	"judge": `jobproof judge <job> --reading <file> | -     check an AI's reading of a job and decide`,
 	"list":  `jobproof list [--status applied] [--verdict can_apply|ask_first|cant_apply] [--min 70] [--search berlin]`,

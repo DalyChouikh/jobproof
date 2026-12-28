@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/source"
 )
 
@@ -28,6 +29,7 @@ type App struct {
 	Version  string
 	Now      func() time.Time
 	Reader   *source.Reader
+	Agents   []check.Agent
 	Screen   func() error // opens the full-screen app; nil outside a terminal
 	json     bool
 }

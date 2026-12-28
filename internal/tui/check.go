@@ -173,7 +173,9 @@ func (c *checking) finish(msg checkedMsg) tea.Cmd {
 		if c.again {
 			return leave("Checked again.")
 		}
-		return replace(newJob(c.env, c.look, msg.outcome.Job.ID))
+		j := newJob(c.env, c.look, msg.outcome.Job.ID)
+		j.justChecked = true
+		return replace(j)
 	}
 	var unreadable *check.UnreadableError
 	if errors.As(msg.err, &unreadable) || errors.Is(msg.err, source.ErrNeverOpened) {

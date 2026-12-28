@@ -189,6 +189,11 @@ type about struct {
 	list    scroll
 }
 
+type aboutRow struct {
+	name, ask, answer string
+	change            func() (screen, error)
+}
+
 func newProfile(env Env, l *look) *about { return &about{env: env, look: l} }
 
 func (a *about) start() tea.Cmd {
@@ -200,23 +205,40 @@ func (a *about) start() tea.Cmd {
 	return nil
 }
 
+func (a *about) rows() []aboutRow {
+	answers := map[string]string{}
+	for _, line := range setup.Summary(a.session.Profile()) {
+		answers[line[0]] = oneLine(line[1])
+	}
+	var out []aboutRow
+	for _, q := range a.session.Questions() {
+		answer := answers[q.ID]
+		if answer == "" {
+			answer = nothing
+		}
+		out = append(out, aboutRow{strings.ToUpper(q.ID[:1]) + q.ID[1:], q.Ask, answer, func() (screen, error) { return newChange(a.look, a.session, q.ID) }})
+	}
+	ai := a.session.Profile().AI
+	return append(out, aboutRow{"AI", "Which AI should read the jobs?", aiSentence(a.env.Agents, ai), func() (screen, error) { return newChooser(a.env, a.look, ai), nil }})
+}
+
 func (a *about) update(msg tea.Msg) tea.Cmd {
 	press, ok := msg.(tea.KeyPressMsg)
 	if !ok || a.session == nil {
 		return nil
 	}
-	questions := a.session.Questions()
+	rows := a.rows()
 	switch press.String() {
 	case "up", "k":
-		a.list.wrap(-1, len(questions))
+		a.list.wrap(-1, len(rows))
 	case "down", "j":
-		a.list.wrap(1, len(questions))
+		a.list.wrap(1, len(rows))
 	case "enter":
-		i, err := newChange(a.look, a.session, questions[a.list.at].ID)
+		s, err := rows[min(a.list.at, len(rows)-1)].change()
 		if err != nil {
 			return fail(err)
 		}
-		return open(i)
+		return open(s)
 	case "esc", "left", "q":
 		return leave("")
 	}
@@ -231,31 +253,19 @@ func (a *about) view(width, height int) string {
 	if a.session == nil {
 		return ""
 	}
-	answers := map[string]string{}
-	for _, line := range setup.Summary(a.session.Profile()) {
-		answers[line[0]] = oneLine(line[1])
-	}
+	rows := a.rows()
+	chosen := rows[min(a.list.at, len(rows)-1)]
 	head := a.look.title.Render("What you told me") + "\n"
-	questions := a.session.Questions()
-	chosen := questions[min(a.list.at, len(questions)-1)]
-	foot := "\n" + a.look.dim.Width(width).Render(chosen.Ask) + "\n" + lipgloss.NewStyle().Width(width).Render(orNothing(answers[chosen.ID])) +
+	foot := "\n" + a.look.dim.Width(width).Render(chosen.ask) + "\n" + lipgloss.NewStyle().Width(width).Render(chosen.answer) +
 		"\n\n" + a.look.dim.Width(width).Render("Your files: "+a.session.Dir())
-	from, to := a.list.window(len(questions), height-lipgloss.Height(head)-lipgloss.Height(foot))
-	var rows []string
+	from, to := a.list.window(len(rows), height-lipgloss.Height(head)-lipgloss.Height(foot))
+	var lines []string
 	for i := from; i < to; i++ {
-		id := questions[i].ID
-		name := fmt.Sprintf("%-*s", nameColumn, strings.ToUpper(id[:1])+id[1:])
+		name := fmt.Sprintf("%-*s", nameColumn, rows[i].name)
 		if i == a.list.at {
 			name = a.look.chosen.Render(name)
 		}
-		rows = append(rows, a.look.row(i == a.list.at, name+short(orNothing(answers[id]), width-nameColumn-margin)))
+		lines = append(lines, a.look.row(i == a.list.at, name+short(rows[i].answer, width-nameColumn-margin)))
 	}
-	return head + "\n" + strings.Join(rows, "\n") + "\n" + foot
-}
-
-func orNothing(s string) string {
-	if s == "" {
-		return nothing
-	}
-	return s
+	return head + "\n" + strings.Join(lines, "\n") + "\n" + foot
 }
