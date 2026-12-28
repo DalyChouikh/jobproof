@@ -8,13 +8,14 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/DalyChouikh/jobproof/internal/facts"
 	"github.com/DalyChouikh/jobproof/internal/place"
+	"github.com/DalyChouikh/jobproof/internal/quote"
 	"github.com/DalyChouikh/jobproof/internal/terms"
 	"github.com/DalyChouikh/jobproof/internal/when"
 )
@@ -22,14 +23,17 @@ import (
 // Reading is what the AI fills in. Every part is optional: leaving one out means
 // "the posting doesn't say".
 type Reading struct {
-	Languages   []Language `json:"languages,omitempty"`
-	Enrolment   *Enrolment `json:"enrolment,omitempty"`
-	RightToWork *Permit    `json:"right_to_work,omitempty"`
-	Start       *Start     `json:"start,omitempty"`
-	Length      *Length    `json:"length,omitempty"`
-	Unpaid      *Claim     `json:"unpaid,omitempty"`
-	Area        string     `json:"area,omitempty"`
-	Fit         *Fit       `json:"fit,omitempty"`
+	Languages   []Language  `json:"languages,omitempty"`
+	Enrolment   *Enrolment  `json:"enrolment,omitempty"`
+	RightToWork *Permit     `json:"right_to_work,omitempty"`
+	Start       *Start      `json:"start,omitempty"`
+	Length      *Length     `json:"length,omitempty"`
+	Unpaid      *Claim      `json:"unpaid,omitempty"`
+	Kind        *Kind       `json:"kind,omitempty"`
+	Experience  *Experience `json:"experience,omitempty"`
+	Degree      *Degree     `json:"degree,omitempty"`
+	Skills      []Skill     `json:"skills,omitempty"`
+	Area        *Area       `json:"area,omitempty"`
 }
 
 type Claim struct {
@@ -75,12 +79,44 @@ type Length struct {
 	Quote string `json:"quote"`
 }
 
-// Fit is the AI's opinion, used only for the score and never for the verdict.
-type Fit struct {
-	Skills float64 `json:"skills"` // 0 to 1
-	Track  float64 `json:"track"`  // 0 to 1
-	Why    string  `json:"why"`
+type Kind struct {
+	Is    facts.Kind `json:"is"`
+	Quote string     `json:"quote"`
 }
+
+type Experience struct {
+	Years int    `json:"years"`
+	Quote string `json:"quote"`
+}
+
+type Degree struct {
+	Lowest       string `json:"lowest"`
+	OrExperience bool   `json:"or_experience,omitempty"`
+	Quote        string `json:"quote"`
+}
+
+// Skill: need is required, plus or not_asked, for a skill that the ad only mentions.
+type Skill struct {
+	AnyOf []string `json:"any_of"`
+	Need  string   `json:"need"`
+	Quote string   `json:"quote"`
+}
+
+type Area struct {
+	Is    string `json:"is"`
+	Quote string `json:"quote"`
+}
+
+// UnmarshalJSON also reads the older form, a bare word, which proves nothing.
+func (a *Area) UnmarshalJSON(b []byte) error {
+	type plain Area
+	if json.Unmarshal(b, &a.Is) == nil {
+		return nil
+	}
+	return json.Unmarshal(b, (*plain)(a))
+}
+
+const notAsked = "not_asked"
 
 const Form = `{
   "languages": [{"name": "German", "level": "B1", "need": "required | plus | one_of | not_required | unclear", "quote": "exact words"}],
@@ -89,8 +125,11 @@ const Form = `{
   "start": {"from": "2027-02", "to": "2027-04", "onwards": false, "flexible": false, "soon": false, "quote": "exact words"},
   "length": {"min": 4, "max": 6, "quote": "exact words"},
   "unpaid": {"quote": "exact words"},
-  "area": "backend | frontend | fullstack | ai | data | cloud | mobile | security | general",
-  "fit": {"skills": 0.7, "track": 1.0, "why": "one short sentence"}
+  "kind": {"is": "internship | permanent | freelance", "quote": "exact words"},
+  "experience": {"years": 2, "quote": "exact words"},
+  "degree": {"lowest": "vocational | bachelor | master | phd", "or_experience": false, "quote": "exact words"},
+  "skills": [{"any_of": ["AWS", "Google Cloud"], "need": "required | plus | not_asked", "quote": "exact words"}],
+  "area": {"is": "backend | frontend | fullstack | ai | data | cloud | mobile | security", "quote": "exact words"}
 }`
 
 type Dropped struct {
@@ -128,17 +167,18 @@ func Parse(b []byte) (*Reading, error) {
 // Check removes every claim that the posting doesn't prove.
 func Check(r *Reading, text string, now time.Time) []Dropped {
 	var out []Dropped
-	page := plain(text)
-	ok := func(what, quote, wants string, evidence func(string) bool) bool {
-		switch q := plain(quote); {
+	page := quote.Plain(text)
+	fewest := 2
+	ok := func(what, words, wants string, evidence func(string) bool) bool {
+		switch q := quote.Plain(words); {
 		case q == "":
 			out = append(out, Dropped{what, "no quote", ""})
-		case len(strings.Fields(q)) < 2:
-			out = append(out, Dropped{what, "the quote is too short to prove it", quote})
+		case len(strings.Fields(q)) < fewest:
+			out = append(out, Dropped{what, "the quote is too short to prove it", words})
 		case !strings.Contains(page, q):
-			out = append(out, Dropped{what, "the quote isn't in the posting", quote})
-		case !evidence(quote):
-			out = append(out, Dropped{what, "the quote doesn't mention " + wants, quote})
+			out = append(out, Dropped{what, "the quote isn't in the posting", words})
+		case !evidence(words):
+			out = append(out, Dropped{what, "the quote doesn't mention " + wants, words})
 		default:
 			return true
 		}
@@ -242,25 +282,101 @@ func Check(r *Reading, text string, now time.Time) []Dropped {
 	if u := r.Unpaid; u != nil && !ok("unpaid", u.Quote, "pay", payWord.MatchString) {
 		r.Unpaid = nil
 	}
-	if r.Area != "" && terms.AreaLabel(r.Area) == r.Area {
-		out = append(out, Dropped{"area", "unknown area " + strconv.Quote(r.Area), ""})
-		r.Area = ""
+	if k := r.Kind; k != nil && !ok("kind of job", k.Quote, strconv.Quote(string(k.Is)), k.Is.Says) {
+		r.Kind = nil
 	}
-	if f := r.Fit; f != nil {
-		f.Skills, f.Track = min(1, max(0, f.Skills)), min(1, max(0, f.Track))
+	if e := r.Experience; e != nil && !ok("experience", e.Quote, "that number of years", func(q string) bool {
+		return e.Years > 0 && hasNumber(q, e.Years) && yearWord.MatchString(q)
+	}) {
+		r.Experience = nil
 	}
+	if d := r.Degree; d != nil && !ok("degree", d.Quote, "that degree", func(q string) bool {
+		return slices.Contains(terms.FindDegrees(q), d.Lowest)
+	}) {
+		r.Degree = nil
+	}
+	if a := r.Area; a != nil && !ok("area", a.Quote, "that kind of work", func(q string) bool {
+		return slices.Contains(terms.AreasIn(q), a.Is)
+	}) {
+		r.Area = nil
+	}
+
+	fewest = 1 // many ads list one skill on each line
+	r.Skills = slices.DeleteFunc(r.Skills, func(s Skill) bool {
+		what := "skill " + strings.Join(s.AnyOf, " or ")
+		if s.Need != string(facts.Required) && s.Need != string(facts.Plus) && s.Need != notAsked {
+			out = append(out, Dropped{what, "unknown need " + strconv.Quote(s.Need), s.Quote})
+			return true
+		}
+		return !ok(what, s.Quote, "every skill in it", func(q string) bool {
+			for i, name := range s.AnyOf {
+				s.AnyOf[i] = terms.Skill(name)
+				if !quote.Names(q, name) && !slices.Contains(terms.FindSkills(q), s.AnyOf[i]) {
+					return false
+				}
+			}
+			return len(s.AnyOf) > 0
+		})
+	})
 	return out
+}
+
+// Into adds what the AI proved to what the rules found. The rules' other facts
+// stay, because an AI can overlook a sentence.
+func (r *Reading) Into(f facts.Facts) facts.Facts {
+	if r == nil {
+		return f
+	}
+	if k := r.Kind; k != nil {
+		switch k.Is {
+		case facts.Intern:
+			f.Internship = f.Internship || !f.Senior && f.Permanent == ""
+		case facts.Permanent:
+			if f.Permanent == "" {
+				f.Permanent = k.Quote
+			}
+		case facts.Freelance:
+			f.Freelance = true
+		}
+	}
+	if e := r.Experience; e != nil {
+		f.Experience = &facts.Experience{Years: e.Years, Quote: e.Quote}
+	}
+	if d := r.Degree; d != nil {
+		f.Degree = &facts.Degree{Lowest: d.Lowest, Equal: d.OrExperience, Quote: d.Quote}
+	}
+	if a := r.Area; a != nil && len(f.Areas) == 0 {
+		f.Areas, f.AreaQuote = []string{a.Is}, a.Quote
+	}
+	var needs []facts.SkillNeed
+	named := map[string]bool{}
+	for _, s := range r.Skills {
+		for _, name := range s.AnyOf {
+			named[name] = true
+		}
+		if s.Need != notAsked {
+			needs = append(needs, facts.SkillNeed{AnyOf: s.AnyOf, Plus: s.Need == string(facts.Plus), Quote: s.Quote})
+		}
+	}
+	for _, n := range f.SkillNeeds {
+		if !slices.ContainsFunc(n.AnyOf, func(name string) bool { return named[name] }) {
+			needs = append(needs, n)
+		}
+	}
+	f.SkillNeeds = needs
+	return f
 }
 
 var (
 	schoolWord = regexp.MustCompile(`(?i)(enrol|immatrikul|eingeschrieben|matricul|inscrit|student|studi|étudi|universit|hochschule|school|école|degree|bachelor|master|stage de fin|pflichtpraktik|mandatory|compulsory|convention|curricul|internship|praktik)`)
 	permitWord = regexp.MustCompile(`(?i)(visa|permit|right to work|authori[sz]|eligible|citizen|passport|sponsor|relocat|reside|resident|living in|live in|based in|located in|arbeitserlaubnis|aufenthalt|séjour|travail|permiso|remote|anywhere|worldwide|any country|remoto|télétravail)`)
 	seasonWord = regexp.MustCompile(`(?i)(spring|summer|autumn|fall|winter|printemps|été|automne|hiver|frühjahr|sommer|herbst)`)
+	yearWord   = regexp.MustCompile(`(?i)(?:^|[^\pL])(years?|yrs?|ans?|années?|jahr\w*|años?)(?:$|[^\pL])`)
 	payWord    = regexp.MustCompile(`(?i)(paid|pay|rémunér|bezahl|vergüt|compensation|remunera|gratif)`)
 )
 
-func anyPlace(quote string, codes []string) bool {
-	found := append(place.Find(quote), facts.SchoolPlace(quote)...)
+func anyPlace(words string, codes []string) bool {
+	found := append(place.Find(words), facts.SchoolPlace(words)...)
 	for _, c := range codes {
 		if place.Has(found, c) {
 			return true
@@ -277,30 +393,4 @@ func hasNumber(q string, n int) bool {
 	}
 	w, ok := words[n]
 	return ok && regexp.MustCompile(`(?i)(?:^|[^\pL])(`+w+`)(?:$|[^\pL])`).MatchString(q)
-}
-
-// plain makes two copies of the same words equal: case, spaces, quote marks and
-// dashes don't count.
-func plain(s string) string {
-	var b strings.Builder
-	gap := false
-	for _, r := range strings.ToLower(s) {
-		switch {
-		case unicode.IsSpace(r) || r == '\u200b' || r == '*' || r == '_':
-			gap = true
-			continue
-		case r == '’' || r == '‘' || r == '`' || r == '´':
-			r = '\''
-		case r == '“' || r == '”' || r == '„' || r == '«' || r == '»':
-			r = '"'
-		case r == '–' || r == '—' || r == '‑' || r == '−':
-			r = '-'
-		}
-		if gap && b.Len() > 0 {
-			b.WriteByte(' ')
-		}
-		gap = false
-		b.WriteRune(r)
-	}
-	return strings.Trim(b.String(), " .…\"")
 }

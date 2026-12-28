@@ -340,41 +340,26 @@ func (j *job) resume(width int) []string {
 	if r.ResumeWhy != "" {
 		text += ", because " + r.ResumeWhy
 	}
-	return []string{j.section("Resume to send", lipgloss.NewStyle().Width(width).Render(oneLine(text)))}
+	lines := lipgloss.NewStyle().Width(width).Render(oneLine(text))
+	if r.ResumePath != "" {
+		lines += "\n" + j.look.dim.Width(width).Render(oneLine(r.ResumePath))
+	}
+	return []string{j.section("Resume to send", lines)}
 }
 
 func (j *job) score(width int) string {
 	s := j.record.Score
-	var points []string
+	var lines []string
 	for _, p := range s.Parts {
-		points = append(points, fmt.Sprintf("%s %d/%d", p.Name, p.Got, p.Of))
-	}
-	if s.AgeLoss > 0 {
-		points = append(points, fmt.Sprintf("Age -%d", s.AgeLoss))
-	}
-	lines := []string{strings.Join(points, " · ")}
-	if s.Cap != "" {
-		lines = append(lines, fmt.Sprintf("It can't go over %d, because %s.", s.Total+s.AgeLoss, s.Cap))
-	}
-	var needed, pluses []string
-	for _, n := range s.Unmet {
-		if skills := strings.Join(n.AnyOf, " or "); n.Plus {
-			pluses = append(pluses, skills)
-		} else {
-			needed = append(needed, skills)
+		points := fmt.Sprintf("%d/%d", p.Got, p.Of)
+		if p.Unknown {
+			points = "–"
 		}
+		row := fmt.Sprintf("%-10s%-7s", p.Name, points)
+		lines = append(lines, lipgloss.JoinHorizontal(lipgloss.Top, row, j.look.dim.Width(max(1, width-lipgloss.Width(row))).Render(oneLine(p.Why))))
 	}
-	if len(needed) > 0 {
-		lines = append(lines, "Needed, and not in your profile: "+strings.Join(needed, ", "))
-	}
-	if len(pluses) > 0 {
-		lines = append(lines, "Only a plus, so it costs nothing: "+strings.Join(pluses, ", "))
-	}
-	if s.Why != "" {
-		lines = append(lines, "The AI's opinion: "+s.Why)
-	}
-	for i, l := range lines {
-		lines[i] = lipgloss.NewStyle().Width(width).Render(oneLine(l))
+	for _, l := range s.Lines() {
+		lines = append(lines, lipgloss.NewStyle().Width(width).Render(oneLine(l)))
 	}
 	return strings.Join(lines, "\n")
 }

@@ -91,7 +91,7 @@ func newApp(env Env) (*app, error) {
 		return nil, err
 	}
 	if q, _, _ := s.Next(); q != nil {
-		interview, err := newInterview(a.look, s)
+		interview, err := newInterview(env, a.look, s)
 		if err != nil {
 			return nil, err
 		}

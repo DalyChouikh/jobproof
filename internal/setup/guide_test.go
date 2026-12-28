@@ -40,8 +40,10 @@ func TestGuideSaysWhatTheChatSays(t *testing.T) {
 		{"languages", "English B2, Arabic native", [][]string{{"English", "Arabic"}, {"B2"}, {"native"}}},
 		{"places", "Germany, or remote", [][]string{{"DE", "remote"}}},
 		{"skills", "Go, Fortran", [][]string{{"Go", "Fortran"}}},
-		{"resumes", "just one", [][]string{{"one"}}},
-		{"resumes", "Master, AI", [][]string{{"several"}, {"ai"}, {"Master"}, {"AI"}}},
+		{"career", "Backend intern at Northwind Labs, June to August 2026", [][]string{{"Backend intern at Northwind Labs"}, {"job"}, {"2026-06"}, {"2026-08"}, {}}},
+		{"links", "github.com/sami-exemple", [][]string{{"github.com/sami-exemple"}}},
+		{"files", "none", [][]string{{"none"}}},
+		{"files", "../document/testdata/latex.pdf", [][]string{{"give"}, {"../document/testdata/latex.pdf"}}},
 		{"never", "unpaid jobs, Acme", [][]string{{"unpaid", "Acme"}}},
 		{"never", "nothing", [][]string{{}}},
 	} {

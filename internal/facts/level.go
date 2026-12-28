@@ -1,0 +1,125 @@
+package facts
+
+import (
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/DalyChouikh/jobproof/internal/terms"
+)
+
+// Experience is the number of years the job asks for.
+type Experience struct {
+	Years int    `json:"years"`
+	Quote string `json:"quote"`
+}
+
+// Degree is the lowest one that is enough.
+type Degree struct {
+	Lowest string `json:"lowest"`
+	Equal  bool   `json:"equal,omitempty"` // the same experience is enough, too
+	Quote  string `json:"quote"`
+}
+
+// Graduation is the years in which the job wants people to finish their studies.
+type Graduation struct {
+	From  int    `json:"from"`
+	To    int    `json:"to,omitempty"` // 0 means "or later"
+	Quote string `json:"quote"`
+}
+
+type Kind string
+
+const (
+	Intern    Kind = "internship"
+	Permanent Kind = "permanent"
+	Freelance Kind = "freelance"
+)
+
+const (
+	mostYears     = 20 // more than that is the age of a company
+	longestSpan   = 6  // years between two graduation dates
+	countedNumber = `(\d{1,2}|two|three|four|five|six|seven|eight|ten|deux|trois|quatre|cinq|zwei|drei|vier|fünf|dos|tres|cinco)`
+)
+
+var (
+	yearsRE      = regexp.MustCompile(`(?i)(?:^|[^\pL\d.,/])` + countedNumber + `\s*\+?\s*(?:(?:-|–|—|to|or|à|ou|bis|oder|a|o)\s*\d{1,2}\s*\+?\s*)?(?:years?|yrs?|ans?|années?|jahren?|jahre|años?)(?:$|[^\pL])`)
+	workTalk     = regexp.MustCompile(`(?i)(experience|expérience|erfahrung|experiencia|expertise|track record|professional|in a similar role|hands-on)`)
+	aboutCompany = regexp.MustCompile(`(?i)\b(we|we're|our|us|founded|founders?|nous|notre|nos|wir|unser\w*|nuestr\w*|company|entreprise|unternehmen)\b`)
+	aboutYou     = regexp.MustCompile(`(?i)\b(you|your|you're|vous|votre|vos|tu|ton|sie|ihre?|du|deine?|tienes|tu|candidates?|must|required?|minimum|at least|au moins|mindestens)\b`)
+	notNeeded    = regexp.MustCompile(`(?i)(don['’]t need|do not need|not (?:need|required|necessary)|isn['’]t (?:needed|required)|no (?:prior |previous )?experience|contract of|\bcdd\b|years? (?:old|ago)|anniversary|warranty|vesting|visa)`)
+	preferred    = regexp.MustCompile(`(?i)(preferred|preferably|\bideal(?:ly)?\b|idéalement|idealerweise|desirable|would be (?:great|nice))`)
+	sameWorth    = regexp.MustCompile(`(?i)(or (?:an? )?(?:equivalent|equal|similar|comparable)|equivalent (?:practical |work |professional )?experience|ou (?:expérience )?équivalent|oder (?:eine )?(?:vergleichbar|gleichwertig|ähnlich)|o equivalente|or relevant experience)`)
+	graduates    = regexp.MustCompile(`(?i)(graduat|class of|diplômé|diplomation|absolvent|abschluss (?:im|in))`)
+	calendarYear = regexp.MustCompile(`\b20[2-4]\d\b`)
+	orLater      = regexp.MustCompile(`(?i)(or later|or beyond|and beyond|onwards?|or after|not? (?:earlier|before)|ou (?:après|plus tard)|oder später)`)
+	seniorTitle  = regexp.MustCompile(`(?i)(?:^|[^\pL(])(senior|sr\.?|lead|principal|staff|head of|director|vp|chief|confirmé\w*|expérimenté\w*|erfahrene\w*)(?:$|[^\pL)])`)
+	juniorTitle  = regexp.MustCompile(`(?i)\b(junior|graduate|entry[ -]level|débutant\w*|new grad)\b`)
+	permanentJob = regexp.MustCompile(`(?i)(?:^|[^\pL])(permanent|cdi|unbefristet\w*|festanstellung|indefinido|tempo indeterminato)(?:$|[^\pL])`)
+	permanentAd  = regexp.MustCompile(`(?i)(?:^|[^\pL])(permanent (?:contract|position|role|job|employment)|contrat à durée indéterminée|unbefristete\w* \pL+|contrato indefinido)(?:$|[^\pL])|\bCDI\b`)
+	freelanceJob = regexp.MustCompile(`(?i)\b(freelanc\w*|contractor|contract|indépendant\w*|freiberuf\w*)\b`)
+	internWord   = regexp.MustCompile(`(?i)(\binterns?\b|internship|\bstages?\b|stagiaire|praktik|\bpfe\b|alternan|apprenti|becari|prácticas|estágio|estagi|staż|stáž|tirocini|co-op|working student|werkstudent)`)
+)
+
+// Says tells whether these words speak of this kind of job.
+func (k Kind) Says(words string) bool {
+	switch k {
+	case Intern:
+		return internWord.MatchString(words)
+	case Permanent:
+		return permanentJob.MatchString(words)
+	case Freelance:
+		return freelanceJob.MatchString(words)
+	}
+	return false
+}
+
+// level finds what one sentence asks of the user's career so far. plus is true
+// under a heading such as "Nice to have".
+func (f *Facts) level(s string, plus bool) {
+	if plus || (plusWords.MatchString(s) || preferred.MatchString(s)) && !strings.Contains(strings.ToLower(s), "required") {
+		return
+	}
+	others := aboutCompany.MatchString(s) && !aboutYou.MatchString(s)
+	if y := years(s); y > 0 && !others && (f.Experience == nil || y > f.Experience.Years) {
+		f.Experience = &Experience{y, s}
+	}
+	if d := terms.FindDegrees(s); f.Degree == nil && len(d) > 0 && d[0] != "school" && !others {
+		f.Degree = &Degree{d[0], sameWorth.MatchString(s), s}
+	}
+	if f.Graduation == nil && graduates.MatchString(s) {
+		var found []int
+		for _, y := range calendarYear.FindAllString(s, -1) {
+			n, _ := strconv.Atoi(y)
+			found = append(found, n)
+		}
+		if len(found) > 0 && slices.Max(found)-slices.Min(found) <= longestSpan {
+			f.Graduation = &Graduation{slices.Min(found), slices.Max(found), s}
+			if orLater.MatchString(s) {
+				f.Graduation.To = 0
+			}
+		}
+	}
+}
+
+// years takes the smallest number: "a Master's with 5 years, or a PhD with 3".
+func years(s string) int {
+	if !workTalk.MatchString(s) || notNeeded.MatchString(s) {
+		return 0
+	}
+	least := 0
+	for _, m := range yearsRE.FindAllStringSubmatch(s, -1) {
+		if n := countOf(m[1]); n > 0 && n <= mostYears && (least == 0 || n < least) {
+			least = n
+		}
+	}
+	return least
+}
+
+func countOf(s string) int {
+	if n := toInt(s); n > 0 {
+		return n
+	}
+	return map[string]int{"zwei": 2, "dos": 2, "tres": 3, "cinco": 5}[strings.ToLower(s)]
+}

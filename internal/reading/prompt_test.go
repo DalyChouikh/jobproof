@@ -83,7 +83,7 @@ func TestSchemaIsTheForm(t *testing.T) {
 }
 
 func TestAnEmptyReadingIsAnAnswer(t *testing.T) {
-	r, err := Parse([]byte(`{"languages":[],"enrolment":null,"right_to_work":null,"start":null,"length":null,"unpaid":null,"area":null,"fit":null}`))
+	r, err := Parse([]byte(`{"languages":[],"enrolment":null,"right_to_work":null,"start":null,"length":null,"unpaid":null,"kind":null,"experience":null,"degree":null,"skills":[],"area":null}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,8 +94,8 @@ func TestAnEmptyReadingIsAnAnswer(t *testing.T) {
 
 func TestPrompt(t *testing.T) {
 	long := strings.Repeat("é", longestForAI+5)
-	p := Prompt(long, Reader{Skills: []string{"Go", "Docker"}}, now)
-	for _, want := range []string{"Go, Docker", "wants: not said", "2026-12-28"} {
+	p := Prompt(long, now)
+	for _, want := range []string{"2026-12-28", "Never guess"} {
 		if !strings.Contains(p, want) {
 			t.Errorf("%q is missing", want)
 		}

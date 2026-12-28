@@ -3,14 +3,13 @@ package setup
 import (
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/DalyChouikh/jobproof/internal/document"
 	"github.com/DalyChouikh/jobproof/internal/place"
 	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/terms"
@@ -480,21 +479,12 @@ type skills struct {
 }
 
 func (a *skills) read(text string, _ time.Time) error {
-	path := strings.Trim(strings.TrimSpace(text), `"'`)
-	if strings.HasPrefix(path, "~/") {
-		if h, err := os.UserHomeDir(); err == nil {
-			path = filepath.Join(h, path[2:])
-		}
-	}
-	if ext := strings.ToLower(filepath.Ext(path)); !strings.ContainsAny(path, "\n") && (ext == ".pdf" || ext == ".docx" || ext == ".txt" || ext == ".md") {
-		if ext == ".pdf" || ext == ".docx" {
-			return errors.New("I can't read PDF or Word files here. Paste the skills as text, or do the setup inside your agent, which can read the file")
-		}
-		b, err := os.ReadFile(path)
+	if !strings.Contains(text, "\n") && document.Reads(text) {
+		d, err := document.Read(text)
 		if err != nil {
-			return fmt.Errorf("I can't open %s", path)
+			return err
 		}
-		if a.Skills = terms.FindSkills(string(b)); len(a.Skills) == 0 {
+		if a.Skills = terms.FindSkills(d.Text); len(a.Skills) == 0 {
 			return errors.New("I found no known skill in that file. Type them instead")
 		}
 		return nil
@@ -533,67 +523,6 @@ func (a *skills) sentence() string {
 }
 
 func (a *skills) save(p *profile.Profile) { p.Skills = a.Skills }
-
-type resumes struct {
-	Resumes []profile.Resume `json:"resumes"`
-}
-
-func (a *resumes) read(text string, _ time.Time) error {
-	if regexp.MustCompile(`(?i)^\s*(no|none|one|just one|only one|1|non|un seul)\b`).MatchString(text) {
-		a.Resumes = []profile.Resume{{Name: "My resume", Area: "general"}}
-		return nil
-	}
-	for _, n := range terms.SplitList(text) {
-		area := "general"
-		if f := terms.AreasIn(n); len(f) > 0 {
-			area = f[0]
-		} else if strings.EqualFold(terms.Skill(n), "Go") {
-			area = "backend"
-		}
-		if m := regexp.MustCompile(`^(.+?)\s*\(([^)]*)\)$`).FindStringSubmatch(n); m != nil {
-			n = m[1]
-		}
-		a.Resumes = append(a.Resumes, profile.Resume{Name: n, Area: area})
-	}
-	return nil
-}
-
-func (a *resumes) check() error {
-	if len(a.Resumes) == 0 {
-		return errors.New("name your resumes, or say just one")
-	}
-	general := false
-	for i, r := range a.Resumes {
-		if strings.TrimSpace(r.Name) == "" {
-			return errors.New("a resume has no name")
-		}
-		if terms.AreaLabel(r.Area) == r.Area {
-			return fmt.Errorf("%q isn't a kind of work I know for the resume %q", r.Area, r.Name)
-		}
-		general = general || a.Resumes[i].Area == "general"
-	}
-	if !general {
-		return errors.New("which of these is the general one, for titles like Software Engineer?")
-	}
-	return nil
-}
-
-func (a *resumes) sentence() string {
-	if len(a.Resumes) == 1 {
-		return "You have one resume, used for every job."
-	}
-	var l []string
-	for _, r := range a.Resumes {
-		if r.Area == "general" {
-			l = append(l, r.Name+" for general titles")
-			continue
-		}
-		l = append(l, r.Name+" for "+terms.AreaLabel(r.Area))
-	}
-	return "Your resumes: " + strings.Join(l, ", ") + "."
-}
-
-func (a *resumes) save(p *profile.Profile) { p.Resumes = a.Resumes }
 
 type never struct {
 	Unpaid bool     `json:"unpaid"`

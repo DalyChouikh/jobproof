@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/DalyChouikh/jobproof/internal/document"
 	"github.com/DalyChouikh/jobproof/internal/facts"
 	"github.com/DalyChouikh/jobproof/internal/place"
 	"github.com/DalyChouikh/jobproof/internal/posting"
@@ -19,7 +20,6 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/score"
 	"github.com/DalyChouikh/jobproof/internal/source"
 	"github.com/DalyChouikh/jobproof/internal/store"
-	"github.com/DalyChouikh/jobproof/internal/terms"
 	"github.com/DalyChouikh/jobproof/internal/verdict"
 )
 
@@ -51,12 +51,13 @@ func New(dir string, reader *source.Reader, now func() time.Time) (*Checker, err
 // Assessment is what jobproof thinks of one posting. The tracker stores it as
 // JSON, so renaming a field here loses it for jobs that are already tracked.
 type Assessment struct {
-	Posting   *posting.Posting `json:"posting"`
-	Reading   *reading.Reading `json:"reading,omitempty"`
-	Verdict   verdict.Result   `json:"verdict"`
-	Score     score.Score      `json:"score"`
-	Resume    string           `json:"resume,omitempty"`
-	ResumeWhy string           `json:"resume_why,omitempty"`
+	Posting    *posting.Posting `json:"posting"`
+	Reading    *reading.Reading `json:"reading,omitempty"`
+	Verdict    verdict.Result   `json:"verdict"`
+	Score      score.Score      `json:"score"`
+	Resume     string           `json:"resume,omitempty"`
+	ResumePath string           `json:"resume_path,omitempty"`
+	ResumeWhy  string           `json:"resume_why,omitempty"`
 }
 
 func (a Assessment) NeedsReading() bool {
@@ -145,11 +146,7 @@ func (c *Checker) Read(ctx context.Context, id int64, by Agent) (*Outcome, error
 	if err != nil {
 		return nil, err
 	}
-	knows := reading.Reader{Skills: c.profile.Skills}
-	for _, a := range c.profile.Areas {
-		knows.Areas = append(knows.Areas, terms.AreaLabel(a))
-	}
-	answer, err := by.Ask(ctx, reading.Prompt(text, knows, c.now()), reading.Schema)
+	answer, err := by.Ask(ctx, reading.Prompt(text, c.now()), reading.Schema)
 	if err != nil {
 		return nil, err
 	}
@@ -269,10 +266,29 @@ func assess(p *posting.Posting, ai *reading.Reading, dropped []reading.Dropped, 
 	if p.Deadline != "" && p.Deadline < now.Format(dateLayout) && p.Status != posting.Closed {
 		p.Status, p.StatusProof = posting.Closed, "the deadline was "+p.Deadline
 	}
+	f = ai.Into(f)
 	a := Assessment{Posting: p, Reading: ai, Verdict: verdict.Decide(p, f, ai, dropped, u, now)}
-	a.Score = score.Of(p, f, ai, a.Verdict, u, now)
-	a.Resume, a.ResumeWhy = score.Resume(p, f, ai, u)
+	a.Score = score.Of(p, f, a.Verdict, u, now)
+	if r, why := score.Resume(f, u); r != nil {
+		a.Resume, a.ResumePath, a.ResumeWhy = r.Name, r.Path, why
+		if note := outdated(r); note != "" && a.Verdict.Verdict != verdict.Cant {
+			a.Verdict.Warnings = append(a.Verdict.Warnings, note)
+		}
+	}
 	return a
+}
+
+func outdated(r *profile.Resume) string {
+	if r.Path == "" {
+		return ""
+	}
+	switch d, err := document.Date(r.Path); {
+	case err != nil:
+		return "I can't find your resume at " + r.Path + " any more. Choose the file again in your profile"
+	case r.Date != "" && d.Format(time.RFC3339) != r.Date:
+		return "Your resume " + r.Name + " changed after I read it. Choose it again in your profile, so that I know what is in it"
+	}
+	return ""
 }
 
 func track(st *store.Store, a Assessment) (*Outcome, error) {

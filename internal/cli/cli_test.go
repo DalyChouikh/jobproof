@@ -62,16 +62,19 @@ func (r *run) data(in string, args ...string) map[string]any {
 }
 
 var answers = [][2]string{
+	{"files", `{"paths":["../document/testdata/word.docx"]}`},
 	{"looking", `{"choice":"internship"}`},
 	{"home", `{"country":"Tunisia","work_in":["Tunisia"]}`},
 	{"study", `{"school":"ISSAT Sousse","country":"Tunisia","until":"2027"}`},
 	{"mandatory", `{"choice":"yes"}`},
 	{"timing", `{"from":"2027-02","to":"2027-04","min_months":4,"max_months":6}`},
 	{"languages", `{"languages":[{"name":"English","level":"B2"},{"name":"French","level":"B1"}]}`},
+	{"degree", `{"choice":"master"}`},
 	{"areas", `{"choices":["backend","ai"]}`},
 	{"places", `{"places":["Germany","France"]}`},
 	{"skills", `{"skills":["Go","Docker"]}`},
-	{"resumes", `{"resumes":[{"name":"Master","area":"general"},{"name":"Go","area":"backend"}]}`},
+	{"career", `{"entries":[{"kind":"project","title":"Queue Watcher","from":"2026-01","to":"now","lines":["A command-line tool in Go"]}]}`},
+	{"links", `{"links":["https://github.com/sami-exemple"]}`},
 	{"never", `{"unpaid":true,"words":["on-site sales"]}`},
 }
 
@@ -123,8 +126,8 @@ func TestAgentChecksAJob(t *testing.T) {
 	if bad["dropped"] == nil || bad["verdict"] == "can_apply" {
 		t.Fatalf("%v", bad)
 	}
-	good := r.data(`{"languages":[{"name":"German","need":"required","quote":"Fluent German is a must."},{"name":"English","need":"required","quote":"Good English skills."}],"fit":{"skills":0.9,"track":1,"why":"Go and Docker"}}`, "judge", "1", "--reading", "-")
-	if good["verdict"] != "cant_apply" || good["dropped"] != nil || good["resume"] != "Go" {
+	good := r.data(`{"languages":[{"name":"German","need":"required","quote":"Fluent German is a must."},{"name":"English","need":"required","quote":"Good English skills."}],"skills":[{"any_of":["Go"],"need":"required","quote":"Go"}]}`, "judge", "1", "--reading", "-")
+	if good["verdict"] != "cant_apply" || good["dropped"] != nil || good["resume"] != "word.docx" || !strings.HasSuffix(good["resume_path"].(string), "word.docx") {
 		t.Fatalf("%v", good)
 	}
 	if out := r.do("", 0, "show", "1"); !strings.Contains(out, "CAN'T APPLY") || !strings.Contains(out, "“Fluent German is a must.”") {
@@ -136,7 +139,7 @@ func TestPersonChecksAndTracksAJob(t *testing.T) {
 	r := start(t)
 	r.setup()
 	out := r.do("", 0, "https://acme.example.com/jobs/1")
-	for _, want := range []string{"Backend Intern · Acme · Berlin, Germany", "ASK FIRST", "send: Go", "Saved as job 1", "Quick check without AI"} {
+	for _, want := range []string{"Backend Intern · Acme · Berlin, Germany", "ASK FIRST", "send: word.docx", "You can prove: Go (Queue Watcher)", "Dates     15/15  your dates fit", "The file: ", "Saved as job 1", "Quick check without AI"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("%q is missing:\n%s", want, out)
 		}

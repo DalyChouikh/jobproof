@@ -11,6 +11,7 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/place"
 	"github.com/DalyChouikh/jobproof/internal/posting"
 	"github.com/DalyChouikh/jobproof/internal/profile"
+	"github.com/DalyChouikh/jobproof/internal/quote"
 	"github.com/DalyChouikh/jobproof/internal/reading"
 	"github.com/DalyChouikh/jobproof/internal/terms"
 	"github.com/DalyChouikh/jobproof/internal/when"
@@ -67,6 +68,10 @@ func Decide(p *posting.Posting, f facts.Facts, ai *reading.Reading, dropped []re
 	}
 	intern := u.Looking == profile.Internship
 	if strings.TrimSpace(p.Text) != "" {
+		r.kind(p, f, u)
+		r.experience(f, u, now)
+		r.degree(f, u)
+		r.graduation(f, u)
 		if intern {
 			r.enrolment(p, f, ai, u)
 		}
@@ -306,6 +311,8 @@ func (r *Result) languages(p *posting.Posting, f facts.Facts, ai *reading.Readin
 	}
 }
 
+var levelNames = []string{"unknown", "A1", "A2", "B1", "B2", "C1", "C2", "native"}
+
 func (r *Result) language(l facts.Language, gap, have int, quick bool) {
 	level := "" // a level that comes from a word like "fluent" isn't shown as C1
 	if l.Exact && l.Level != "" {
@@ -313,15 +320,15 @@ func (r *Result) language(l facts.Language, gap, have int, quick bool) {
 	}
 	switch {
 	case gap == 0:
-		r.row("Language", Can, l.Quote, "It asks for %s%s, and you have it", l.Name, level)
+		r.row("Language", Can, l.Quote, "It asks for %s%s; yours is %s", l.Name, level, levelNames[have])
 	case quick:
 		r.row("Language", Ask, l.Quote, "It seems to require %s%s", l.Name, level)
 	case gap == 1:
-		r.row("Language", Ask, l.Quote, "It asks for %s%s; you are one level below", l.Name, level)
+		r.row("Language", Ask, l.Quote, "It asks for %s%s; yours is %s, one level below", l.Name, level, levelNames[have])
 	case have == 0:
 		r.row("Language", Cant, l.Quote, "It requires %s, which isn't in your profile", l.Name)
 	default:
-		r.row("Language", Cant, l.Quote, "It requires %s%s, and your level is lower", l.Name, level)
+		r.row("Language", Cant, l.Quote, "It requires %s%s; yours is %s", l.Name, level, levelNames[have])
 	}
 }
 
@@ -448,19 +455,19 @@ func span(lo, hi int) string {
 }
 
 func (r *Result) warn(p *posting.Posting, f facts.Facts, ai *reading.Reading, u *profile.Profile, now time.Time) {
-	quote := f.UnpaidQuote
+	unpaid := f.UnpaidQuote
 	if ai != nil && ai.Unpaid != nil {
-		quote = ai.Unpaid.Quote
+		unpaid = ai.Unpaid.Quote
 	}
-	if quote != "" {
+	if unpaid != "" {
 		w := "It's unpaid"
 		if u.Rules.NeverUnpaid {
 			w = "It's unpaid, and you don't want unpaid jobs"
 		}
-		r.Warnings = append(r.Warnings, fmt.Sprintf("%s: %q", w, quote))
+		r.Warnings = append(r.Warnings, fmt.Sprintf("%s: %q", w, unpaid))
 	}
 	for _, w := range u.Rules.Never {
-		if low := strings.ToLower(w); strings.Contains(strings.ToLower(p.Company+"\n"+p.Title+"\n"+p.Text), low) {
+		if quote.Names(p.Company+"\n"+p.Title+"\n"+p.Text, w) {
 			r.Warnings = append(r.Warnings, fmt.Sprintf("It mentions %q, which you don't want", w))
 		}
 	}

@@ -33,7 +33,7 @@ func (f *fakeAgent) Ask(_ context.Context, prompt, schema string) ([]byte, error
 const answer = `{"languages":[{"name":"German","level":null,"need":"required","quote":"Fluent German is a must"},
 	{"name":"English","level":null,"need":"required","quote":"Good English skills"},
 	{"name":"Dutch","level":null,"need":"required","quote":"Fluent Dutch is a must"}],
-	"enrolment":null,"right_to_work":null,"start":null,"length":null,"unpaid":null,"area":"backend","fit":null}`
+	"enrolment":null,"right_to_work":null,"start":null,"length":null,"unpaid":null,"kind":null,"experience":null,"degree":null,"skills":[],"area":null}`
 
 func TestReadWithAnAgent(t *testing.T) {
 	c, _ := checker(t)
@@ -55,11 +55,8 @@ func TestReadWithAnAgent(t *testing.T) {
 	if len(full.Verdict.Dropped) != 1 || !strings.Contains(full.Verdict.Dropped[0].What, "Dutch") {
 		t.Errorf("the ad says nothing about Dutch: %+v", full.Verdict.Dropped)
 	}
-	if !strings.Contains(by.prompt, "Fluent German is a must.") || !strings.Contains(by.prompt, "knows: Go\n") {
+	if !strings.Contains(by.prompt, "Fluent German is a must.") {
 		t.Errorf("the prompt misses something:\n%s", by.prompt)
-	}
-	if strings.Contains(by.prompt, "Tunisia") {
-		t.Error("the AI doesn't need to know where the user lives")
 	}
 
 	again, err := c.Text(Pasted{Text: ad, Company: "Acme", Location: "Berlin, Germany"})

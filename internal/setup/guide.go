@@ -2,7 +2,6 @@ package setup
 
 import (
 	"errors"
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,8 +18,7 @@ const (
 	longestLength      = 24
 	studyYearsOffered  = 8
 	monthsPerYear      = 12
-	oneResume          = "one"
-	manyResumes        = "several"
+	noDegree           = "none"
 	generalArea        = "general"
 	unpaidJobs         = "unpaid"
 )
@@ -39,7 +37,7 @@ type Field struct {
 	alias func(string) string
 }
 
-func (f *Field) Typed() bool { return len(f.Options) == 0 }
+func (f *Field) Typed() bool { return len(f.Options) == 0 && !f.Many }
 
 // Matching puts an option known by another name first ("USA", "k8s"), then the
 // labels that start with the query, then those that contain it.
@@ -107,7 +105,7 @@ func (s *Session) Guide(id string) (*Guide, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Guide{question: q, plan: planOf(q, s.p, s.now)}, nil
+	return &Guide{question: q, plan: planOf(q, s.draft(), s.now)}, nil
 }
 
 func (g *Guide) Question() *Question { return g.question }
@@ -185,6 +183,8 @@ func (s *Session) Save(g *Guide) error {
 
 func planOf(q *Question, p *profile.Profile, now time.Time) plan {
 	switch q.ID {
+	case "files":
+		return filesPlan(p)
 	case "home":
 		return homePlan(p)
 	case "study":
@@ -197,6 +197,10 @@ func planOf(q *Question, p *profile.Profile, now time.Time) plan {
 		return placesPlan(p)
 	case "skills":
 		return skillsPlan(p)
+	case "career":
+		return historyPlan(p, now)
+	case "links":
+		return linksPlan(p)
 	case "resumes":
 		return resumesPlan(p)
 	case "never":
@@ -223,7 +227,7 @@ func filled(values ...string) []string {
 }
 
 func choicePlan(q *Question, p *profile.Profile) plan {
-	saved := map[string][]string{"looking": filled(p.Looking), "mandatory": filled(p.Mandatory), "areas": p.Areas}
+	saved := map[string][]string{"looking": filled(p.Looking), "mandatory": filled(p.Mandatory), "areas": p.Areas, "degree": filled(p.Degree)}
 	return plan{
 		field: only(&Field{Ask: q.Ask, Options: q.Options, Many: q.Kind == Multi, Picked: saved[q.ID]}),
 		answer: func(got [][]string) answer {
@@ -402,70 +406,6 @@ func skillsPlan(p *profile.Profile) plan {
 			Options: named(terms.Skills()), Many: true, Add: true, Picked: p.Skills, alias: terms.Skill,
 		}),
 		answer: func(got [][]string) answer { return &skills{slices.Clone(got[0])} },
-	}
-}
-
-func resumesPlan(p *profile.Profile) plan {
-	names := map[string]string{}
-	var special []string
-	for _, r := range p.Resumes {
-		if names[r.Area] != "" {
-			continue
-		}
-		names[r.Area] = r.Name
-		if r.Area != generalArea {
-			special = append(special, r.Area)
-		}
-	}
-	var amount []string
-	if len(p.Resumes) > 0 {
-		amount = []string{oneResume}
-	}
-	if len(special) > 0 {
-		amount = []string{manyResumes}
-	}
-	var areas []Option
-	for _, a := range terms.Areas {
-		if a.ID != generalArea {
-			areas = append(areas, Option{a.ID, a.Label})
-		}
-	}
-	nameFor := func(ask, area, usual string) *Field {
-		name := names[area]
-		if name == "" {
-			name = usual
-		}
-		return &Field{Ask: ask, Hint: "I use this name when I tell you which one to send.", Picked: []string{name}}
-	}
-	return plan{
-		field: func(got [][]string) *Field {
-			switch {
-			case len(got) == 0:
-				return &Field{Ask: "How many resumes do you have?", Options: []Option{{oneResume, "One, for every job"}, {manyResumes, "Several, for different kinds of work"}}, Picked: amount}
-			case got[0][0] == oneResume:
-				return nil
-			case len(got) == 1:
-				return &Field{Ask: "Which kinds of work have their own resume?", Hint: "Besides your general one.", Options: areas, Many: true, Picked: special}
-			case len(got) == 2:
-				return nameFor("What do you call your general resume?", generalArea, "General")
-			}
-			if i := len(got) - 3; i < len(got[1]) {
-				label := terms.AreaLabel(got[1][i])
-				usual, _, _ := strings.Cut(label, " and ")
-				return nameFor(fmt.Sprintf("What do you call the one for %s?", label), got[1][i], usual)
-			}
-			return nil
-		},
-		answer: func(got [][]string) answer {
-			if got[0][0] == oneResume {
-				return &resumes{[]profile.Resume{{Name: "My resume", Area: generalArea}}}
-			}
-			a := &resumes{[]profile.Resume{{Name: got[2][0], Area: generalArea}}}
-			for i, area := range got[1] {
-				a.Resumes = append(a.Resumes, profile.Resume{Name: got[i+3][0], Area: area})
-			}
-			return a
-		},
 	}
 }
 

@@ -1,9 +1,11 @@
 package score
 
 import (
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/DalyChouikh/jobproof/internal/career"
 	"github.com/DalyChouikh/jobproof/internal/facts"
 	"github.com/DalyChouikh/jobproof/internal/posting"
 	"github.com/DalyChouikh/jobproof/internal/profile"
@@ -17,11 +19,13 @@ func user() *profile.Profile {
 		Resumes: []profile.Resume{{Name: "Master", Area: "general"}, {Name: "AI", Area: "ai"}, {Name: "Go", Area: "backend"}}, Rules: profile.DefaultRules()}
 }
 
-func score(p *posting.Posting) Score {
+func scoreFor(u *profile.Profile, p *posting.Posting) Score {
 	p.Status = posting.Open
-	u, f := user(), facts.Find(p, now)
-	return Of(p, f, nil, verdict.Decide(p, f, nil, nil, u, now), u, now)
+	f := facts.Find(p, now)
+	return Of(p, f, verdict.Decide(p, f, nil, nil, u, now), u, now)
 }
+
+func score(p *posting.Posting) Score { return scoreFor(user(), p) }
 
 func TestOldPostingsLosePoints(t *testing.T) {
 	text := "You write Go services with Docker and PostgreSQL. Good English skills."
@@ -36,51 +40,162 @@ func TestOldPostingsLosePoints(t *testing.T) {
 	}
 }
 
-func TestPartsAddUp(t *testing.T) {
-	s := score(&posting.Posting{Title: "Backend Intern", Text: "Go, Kubernetes. Good English skills.", Countries: []string{"DE"}})
+func TestOnlyWhatIsStatedCounts(t *testing.T) {
+	s := score(&posting.Posting{Title: "Backend Engineer", Text: "Go, Kubernetes. Good English skills.", Countries: []string{"DE"}})
 	sum, of := 0, 0
 	for _, p := range s.Parts {
-		sum += p.Got
-		of += p.Of
+		if p.Why == "" {
+			t.Errorf("%s has no reason", p.Name)
+		}
+		if p.Unknown {
+			if p.Got != 0 || p.Name != "Dates" {
+				t.Errorf("%+v", p)
+			}
+			continue
+		}
+		sum, of = sum+p.Got, of+p.Of
 	}
-	if of != 100 || sum-s.AgeLoss != s.Total && s.Cap == "" {
-		t.Errorf("%+v", s)
+	if of != 85 || s.Checked != of || s.Total != 76 || sum != 65 {
+		t.Errorf("%d of %d: %+v", sum, of, s)
 	}
 	if len(s.Missing) != 1 || s.Missing[0] != "Kubernetes" {
 		t.Errorf("missing: %v", s.Missing)
 	}
 }
 
-func TestResume(t *testing.T) {
-	for title, want := range map[string]string{"AI Engineer Intern": "AI", "Backend Engineer Intern": "Go", "Software Engineer Intern": "Master", "Intern": "Master"} {
-		p := &posting.Posting{Title: title, Text: "You use React, Python and LLMs all day."}
-		if got, why := Resume(p, facts.Find(p, now), nil, user()); got != want || why == "" {
-			t.Errorf("%s: %s (%s), want %s", title, got, why, want)
-		}
+func TestTooLittleToCompare(t *testing.T) {
+	s := score(&posting.Posting{Title: "Intern", Text: "You learn a lot.", Countries: []string{"DE"}})
+	if s.Checked != 10 || s.Total != 50 || s.Cap != "there is too little to compare" {
+		t.Errorf("%+v", s)
+	}
+	if s := score(&posting.Posting{Title: "Intern", Text: "You learn a lot."}); s.Total != 0 || s.Checked != 0 {
+		t.Errorf("points from nothing: %+v", s)
 	}
 }
 
-func TestSkillPoints(t *testing.T) {
-	points := func(text string) int {
-		return score(&posting.Posting{Title: "Intern", Text: text, Countries: []string{"DE"}}).Parts[0].Got
+func TestAnEmptyProfileGetsNoPointsAndLosesNone(t *testing.T) {
+	s := scoreFor(&profile.Profile{Rules: profile.DefaultRules()}, &posting.Posting{Title: "Backend Engineer", Text: "Go and Docker.", Countries: []string{"DE"}})
+	if s.Checked != 0 || s.Total != 0 {
+		t.Errorf("%+v", s)
 	}
+}
+
+func TestSkillShare(t *testing.T) {
+	skills := func(text string) (Part, Score) {
+		s := score(&posting.Posting{Title: "Intern", Text: text, Countries: []string{"DE"}})
+		return s.Parts[0], s
+	}
+	const none = -1
 	for text, want := range map[string]int{
 		"You use Docker.": 40,
 		"You use Docker. Kubernetes, Terraform and Helm are a plus.": 40,
 		"You use Docker. PostgreSQL, MySQL or MongoDB.":              40,
-		"You use Docker and Kubernetes.":                             25,
-		"You use Docker and Kubernetes. PostgreSQL is a plus.":       38,
+		"You use Docker and Kubernetes.":                             20,
+		"You use Docker and Kubernetes. PostgreSQL is a plus.":       20,
+		"You use Docker, PostgreSQL and Kubernetes.":                 27,
 		"You use Kubernetes.":                                        0,
-		"Kubernetes is a plus.":                                      20,
-		"Docker is a plus.":                                          40,
-		"You learn a lot.":                                           20,
+		"Kubernetes is a plus.":                                      none,
+		"Docker is a plus.":                                          none,
+		"You learn a lot.":                                           none,
 	} {
-		if got := points(text); got != want {
-			t.Errorf("%s %d points, want %d", text, got, want)
+		if p, _ := skills(text); p.Unknown != (want == none) || !p.Unknown && p.Got != want {
+			t.Errorf("%s %+v, want %d", text, p, want)
 		}
 	}
-	s := score(&posting.Posting{Title: "Intern", Text: "Python or Java. Docker. Helm is a plus."})
+	_, s := skills("Python or Java. Docker. Helm is a plus.")
 	if len(s.Unmet) != 2 || len(s.Unmet[1].AnyOf) != 2 || !s.Unmet[0].Plus {
 		t.Errorf("unmet: %+v", s.Unmet)
+	}
+}
+
+func TestSkillsShowTheirProof(t *testing.T) {
+	u := user()
+	u.Career = []career.Entry{
+		{Kind: career.Project, Title: "Queue Watcher | Go, Redis", Lines: []string{"A command-line tool for distributed systems"}},
+		{Kind: career.Job, Title: "Backend intern", Lines: []string{"Wrote services in Go"}},
+	}
+	f := facts.Facts{SkillNeeds: []facts.SkillNeed{{AnyOf: []string{"Go"}}, {AnyOf: []string{"Docker"}}, {AnyOf: []string{"Redis"}}, {AnyOf: []string{"distributed systems"}}, {AnyOf: []string{"formal proofs"}}}}
+	s := Of(&posting.Posting{}, f, verdict.Result{}, u, now)
+	text := strings.Join(s.Lines(), "\n")
+	for _, want := range []string{
+		"You can prove: Go (Queue Watcher and 1 more), distributed systems (Queue Watcher)",
+		"Only in your skills list, with no job or project that names it: Docker",
+		"Needed, and not in your profile: Redis",
+		"Also asked, but I can't compare it: formal proofs",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("%q isn't in\n%s", want, text)
+		}
+	}
+	if s.Parts[0].Why != "you have 3 of the 4 it needs" {
+		t.Errorf("%+v", s.Parts[0])
+	}
+}
+
+func TestArea(t *testing.T) {
+	for _, x := range []struct {
+		mine []string
+		ad   []string
+		want share
+	}{
+		{[]string{"backend"}, []string{"backend"}, known(1, "")},
+		{[]string{"backend"}, []string{"data", "backend"}, known(1, "")},
+		{[]string{"backend"}, []string{"fullstack"}, known(0.5, "")},
+		{[]string{"fullstack"}, []string{"frontend"}, known(0.5, "")},
+		{[]string{"backend"}, []string{"mobile"}, known(0, "")},
+		{[]string{"backend"}, nil, unknown("")},
+		{[]string{"general"}, []string{"mobile"}, known(1, "")},
+		{nil, []string{"mobile"}, unknown("")},
+	} {
+		if got := area(facts.Facts{Areas: x.ad}, &profile.Profile{Areas: x.mine}); got.part != x.want.part || got.known != x.want.known || got.why == "" {
+			t.Errorf("%v for %v: %+v", x.ad, x.mine, got)
+		}
+	}
+}
+
+func TestLimits(t *testing.T) {
+	for _, x := range []struct {
+		title, text string
+		most        int
+	}{
+		{"Backend Engineer", "Go, Docker and PostgreSQL. English. 5 years of experience.", 60},
+		{"Backend Engineer", "Go, Docker and PostgreSQL. English. Bachelor's degree required.", 70},
+		{"Backend Engineer", "Go, Docker and PostgreSQL. English. Fluent German is a must.", 65},
+		{"Backend Engineer", "Go, Docker and PostgreSQL. English.", 100},
+	} {
+		if s := score(&posting.Posting{Title: x.title, Text: x.text, Countries: []string{"DE"}}); s.Total != x.most {
+			t.Errorf("%s: %+v, want %d", x.text, s, x.most)
+		}
+	}
+}
+
+func TestResume(t *testing.T) {
+	pick := func(u *profile.Profile, title, text string) (string, string) {
+		r, why := Resume(facts.Find(&posting.Posting{Title: title, Text: text}, now), u)
+		if r == nil {
+			return "", why
+		}
+		return r.Name, why
+	}
+	for title, want := range map[string]string{"AI Engineer Intern": "AI", "Backend Engineer Intern": "Go", "Software Engineer Intern": "Master", "Mobile Intern": "Master"} {
+		if got, why := pick(user(), title, "You use React, Python and LLMs all day."); got != want || why == "" {
+			t.Errorf("%s: %s (%s), want %s", title, got, why, want)
+		}
+	}
+	u := user()
+	u.Resumes = []profile.Resume{{Name: "One", Area: "general", Skills: []string{"Python"}}, {Name: "Two", Area: "general", Skills: []string{"Go", "Docker"}}}
+	if got, why := pick(u, "Software Engineer", "You use Go, Docker and Redis."); got != "Two" || !strings.Contains(why, "names the most of what it needs (2 of 3)") {
+		t.Errorf("%s, because %s", got, why)
+	}
+	if got, why := pick(u, "Software Engineer", "You learn."); got != "One" || why != "the title is general" {
+		t.Errorf("%s, because %s", got, why)
+	}
+	u.Resumes = u.Resumes[:1]
+	if got, why := pick(u, "Mobile Engineer", "Swift"); got != "One" || why != "" {
+		t.Errorf("%s, because %s", got, why)
+	}
+	u.Resumes = nil
+	if got, _ := pick(u, "Mobile Engineer", "Swift"); got != "" {
+		t.Error(got)
 	}
 }

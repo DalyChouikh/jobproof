@@ -64,6 +64,14 @@ type Facts struct {
 	Skills         []string    `json:"skills,omitempty"`
 	SkillNeeds     []SkillNeed `json:"skill_needs,omitempty"`
 	Areas          []string    `json:"areas,omitempty"`
+	AreaQuote      string      `json:"area_quote,omitempty"` // when the duties name the area and the title doesn't
+	Experience     *Experience `json:"experience,omitempty"`
+	Degree         *Degree     `json:"degree,omitempty"`
+	Graduation     *Graduation `json:"graduation,omitempty"`
+	Senior         bool        `json:"senior,omitempty"`
+	Permanent      string      `json:"permanent,omitempty"` // the words that say so
+	Freelance      bool        `json:"freelance,omitempty"`
+	InternQuote    string      `json:"intern_quote,omitempty"` // names an internship, when the title doesn't
 	OrdersToAI     []string    `json:"orders_to_ai,omitempty"`
 }
 
@@ -86,8 +94,26 @@ func Find(p *posting.Posting, now time.Time) Facts {
 	f := Facts{WrittenIn: writtenIn(p.Text), Areas: terms.TitleAreas(p.Title), Skills: terms.FindSkills(p.Title + "\n" + p.Text), SkillNeeds: skillNeeds(p.Title, p.Text)}
 	f.WorkingStudent = workStudent.MatchString(p.Title) || workStudent.MatchString(p.Employment)
 	f.Internship = internTitle.MatchString(p.Title) || internTitle.MatchString(p.Employment)
+	f.Senior = seniorTitle.MatchString(p.Title) && !juniorTitle.MatchString(p.Title)
+	f.Freelance = freelanceJob.MatchString(p.Title + "\n" + p.Employment)
+	for _, s := range []string{p.Employment, p.Title} {
+		if f.Permanent == "" && permanentJob.MatchString(s) {
+			f.Permanent = s
+		}
+	}
 	list := append([]string{p.Title}, posting.Sentences(p.Text)...)
+	optional := false
 	for i, s := range list {
+		if i > 0 {
+			optional = underPlus(s, optional)
+			f.level(s, optional)
+		}
+		if f.Permanent == "" && permanentAd.MatchString(s) {
+			f.Permanent = s
+		}
+		if f.InternQuote == "" && !f.Internship && internWord.MatchString(s) {
+			f.InternQuote = s
+		}
 		f.languages(s)
 		if i > 0 && enrolTalk.MatchString(s) && !notEnrol.MatchString(s) {
 			f.Enrolment = appendNew(f.Enrolment, s)

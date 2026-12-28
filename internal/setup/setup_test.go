@@ -41,14 +41,21 @@ func TestUnderstandsPlainWords(t *testing.T) {
 		{"places", "anywhere", "You want to work in any country."},
 		{"places", "remote only", "You want to work remotely."},
 		{"skills", "golang, ts and k8s", "3 skills you can talk about in an interview: Go, TypeScript, Kubernetes."},
-		{"resumes", "Master, AI, Backend, Full-stack, Cloud", "Your resumes: Master for general titles, AI for AI and machine learning, Backend for Backend, Full-stack for Full-stack, Cloud for Cloud and DevOps."},
-		{"resumes", "just one", "You have one resume, used for every job."},
+		{"files", "none", "You have no resume file."},
+		{"files", "../document/testdata/latex.pdf", "Your resume: latex.pdf."},
+		{"files", "../document/testdata/latex.pdf, ../document/testdata/word.docx, ../document/testdata/latex.pdf", "Your resume: latex.pdf, word.docx."},
+		{"resumes", "general, AI", "You send Master.pdf for any job and AI.pdf for AI and machine learning."},
+		{"career", "Backend intern at Northwind Labs, June to August 2026; Chat app project, 2025; BSc at Invented University, 2023 - 2026", "Jobs: Backend intern at Northwind Labs (June 2026 to August 2026).\nProjects: Chat app project (2025).\nStudies: BSc at Invented University (2023 to 2026)."},
+		{"career", "none", "No job, project or studies to show."},
+		{"links", "github.com/sami-exemple, https://sami.example.org", "You show https://github.com/sami-exemple and https://sami.example.org."},
+		{"links", "none", "No links to show."},
 		{"never", "nothing", "Nothing is hidden."},
 		{"never", "unpaid jobs, Acme", `I'll warn you about unpaid jobs and jobs that mention "Acme".`},
 	} {
 		t.Run(tt.id+"/"+tt.typed, func(t *testing.T) {
 			s := open(t)
 			s.p.Looking, s.p.Country = profile.Internship, "TN"
+			s.p.Resumes = []profile.Resume{{Name: "Master.pdf", Area: "general"}, {Name: "AI.pdf", Area: "general"}}
 			u, err := s.AnswerText(tt.id, tt.typed)
 			if err != nil {
 				t.Fatal(err)
@@ -56,8 +63,8 @@ func TestUnderstandsPlainWords(t *testing.T) {
 			if u.Sentence != tt.want {
 				t.Errorf("\n got %s\nwant %s", u.Sentence, tt.want)
 			}
-			if u.Saved {
-				t.Error("typed answers must wait for a yes")
+			if u.Saved != (tt.id == "files") {
+				t.Error("typed answers must wait for a yes, and what is found in a file waits by itself")
 			}
 		})
 	}
@@ -70,7 +77,10 @@ func TestAsksForWhatIsMissing(t *testing.T) {
 		{"timing", "February 2027", "how long"},
 		{"timing", "6 months", "didn't find a month"},
 		{"languages", "english and french", "how well do you speak English and French"},
-		{"resumes", "AI, Cloud", "general one"},
+		{"files", "", "path of your resume"},
+		{"files", "../document/testdata/latex.pdf, ../document/testdata/scan.pdf", "is a scan"},
+		{"files", "/nowhere/cv.pdf", "no file"},
+		{"links", "my github", "isn't a link"},
 		{"looking", "9", "Type its number"},
 	} {
 		t.Run(tt.id+"/"+tt.typed, func(t *testing.T) {
@@ -118,7 +128,11 @@ func TestNothingIsSavedBeforeYes(t *testing.T) {
 func TestAgentValuesAreChecked(t *testing.T) {
 	s := open(t)
 	s.p.Looking = profile.Internship
+	s.p.Resumes = []profile.Resume{{Name: "latex.pdf", Path: "../document/testdata/latex.pdf"}, {Name: "two.pdf"}}
 	for id, v := range map[string]string{
+		"career":    `{"entries":[{"kind":"job","title":"Senior Engineer at a famous company","file":"latex.pdf"}]}`,
+		"resumes":   `{"resumes":[{"name":"three.pdf","area":"general"}]}`,
+		"degree":    `{"choice":"genius"}`,
 		"home":      `{"country":"Atlantis","work_in":["TN"]}`,
 		"timing":    `{"from":"2027-13","to":"2027-14","min_months":4}`,
 		"languages": `{"languages":[{"name":"French","level":"so-so"}]}`,
@@ -134,6 +148,7 @@ func TestAgentValuesAreChecked(t *testing.T) {
 func TestWholeChat(t *testing.T) {
 	s := open(t)
 	in := strings.Join([]string{
+		"none",
 		"1",
 		"tunisia", "yes",
 		"ISSAT Sousse", "ISSAT Sousse until 2027", "y",
@@ -141,10 +156,12 @@ func TestWholeChat(t *testing.T) {
 		"feb to april 2027, 4 to 6 months", "no", "march to april 2027, 4 to 6 months", "yes",
 		"english B2, french B1", "ok",
 		"back", "english B2, french B1, arabic native", "yes",
+		"master",
 		"1, 3, 4",
 		"germany, eu, remote", "yes",
 		"Go, TypeScript, React", "yes",
-		"just one", "yes",
+		"Backend intern at Northwind Labs, June to August 2026", "yes",
+		"github.com/sami-exemple", "yes",
 		"nothing", "yes",
 	}, "\n") + "\n"
 	var out bytes.Buffer
@@ -159,18 +176,18 @@ func TestWholeChat(t *testing.T) {
 	if p.Looking != "internship" || p.Country != "TN" || p.Study.School != "ISSAT Sousse" || p.Mandatory != "yes" ||
 		p.Start.From != "2027-03" || p.Start.To != "2027-04" || p.Length.Min != 4 || p.Length.Max != 6 ||
 		len(p.Languages) != 3 || strings.Join(p.Areas, ",") != "backend,fullstack,ai" || strings.Join(p.Places, ",") != "DE,EU,remote" ||
-		strings.Join(p.Skills, ",") != "Go,TypeScript,React" || len(p.Resumes) != 1 {
+		strings.Join(p.Skills, ",") != "Go,TypeScript,React" || len(p.Resumes) != 0 || p.Degree != "master" || len(p.Career) != 1 || len(p.Links) != 1 {
 		t.Errorf("wrong profile: %+v", p)
 	}
 }
 
 func TestStopAndContinue(t *testing.T) {
 	s := open(t)
-	if done, err := s.Chat(strings.NewReader("1\ntunisia\nyes\nquit\n"), &bytes.Buffer{}, Style{}); done || err != nil {
+	if done, err := s.Chat(strings.NewReader("none\n1\ntunisia\nyes\nquit\n"), &bytes.Buffer{}, Style{}); done || err != nil {
 		t.Fatal(done, err)
 	}
 	again, _ := Open(s.dir, now)
-	if q, step, _ := again.Next(); q == nil || q.ID != "study" || step != 3 {
+	if q, step, _ := again.Next(); q == nil || q.ID != "study" || step != 4 {
 		t.Errorf("continues at the wrong question: %+v step %d", q, step)
 	}
 }
