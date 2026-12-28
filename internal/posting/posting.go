@@ -36,10 +36,12 @@ type Posting struct {
 }
 
 var spaces = regexp.MustCompile(`[ \t\x{00a0}\x{200b}]+`)
+var control = regexp.MustCompile(`[^\P{Cc}\n\t]`)
 var blankLines = regexp.MustCompile(`\n{3,}`)
 
+// Tidy also drops control characters, because a terminal would obey them.
 func Tidy(s string) string {
-	s = strings.ReplaceAll(s, "\r", "\n")
+	s = control.ReplaceAllString(strings.ReplaceAll(s, "\r", "\n"), "")
 	lines := strings.Split(spaces.ReplaceAllString(s, " "), "\n")
 	for i := range lines {
 		lines[i] = strings.TrimSpace(lines[i])
