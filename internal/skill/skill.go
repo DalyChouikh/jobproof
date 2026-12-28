@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 //go:embed SKILL.md
@@ -20,7 +21,7 @@ func Install(root string) ([]string, error) {
 			return out, err
 		}
 		f := filepath.Join(dir, "SKILL.md")
-		if err := os.WriteFile(f, []byte(Text), 0o644); err != nil {
+		if err := os.WriteFile(f, []byte(strings.ReplaceAll(Text, "\r", "")), 0o644); err != nil {
 			return out, err
 		}
 		out = append(out, f)

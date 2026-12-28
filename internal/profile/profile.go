@@ -4,6 +4,7 @@ package profile
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -115,13 +116,12 @@ var ErrNone = errors.New("no profile yet: run \"jobproof setup\" first")
 func Load(dir string) (*Profile, error) {
 	p := &Profile{Rules: DefaultRules()}
 	if b, err := os.ReadFile(filepath.Join(dir, "rules.yaml")); err == nil {
-		if err := yaml.Unmarshal(b, &p.Rules); err != nil {
+		if err := yaml.Unmarshal(clean(b), &p.Rules); err != nil {
 			return p, fmt.Errorf("rules.yaml can't be read: %w", err)
 		}
 	}
-	if f, err := os.Open(filepath.Join(dir, "facts.md")); err == nil {
-		p.Skills = readSkills(bufio.NewScanner(f))
-		f.Close()
+	if b, err := os.ReadFile(filepath.Join(dir, "facts.md")); err == nil {
+		p.Skills = readSkills(bufio.NewScanner(bytes.NewReader(clean(b))))
 	}
 	b, err := os.ReadFile(filepath.Join(dir, "profile.yaml"))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -130,7 +130,7 @@ func Load(dir string) (*Profile, error) {
 	if err != nil {
 		return p, err
 	}
-	if err := yaml.Unmarshal(b, p); err != nil {
+	if err := yaml.Unmarshal(clean(b), p); err != nil {
 		return p, fmt.Errorf("profile.yaml can't be read: %w", err)
 	}
 	return p, nil
@@ -164,6 +164,12 @@ func (p *Profile) Save(dir string) error {
 		return err
 	}
 	return saveSkills(filepath.Join(dir, "facts.md"), p.Skills)
+}
+
+// clean removes what some editors on Windows add: a mark at the start of the file
+// and a second sign at the end of each line.
+func clean(b []byte) []byte {
+	return bytes.ReplaceAll(bytes.TrimPrefix(b, []byte("\ufeff")), []byte("\r"), nil)
 }
 
 // write replaces a file in one step, so a crash never leaves half a file.
@@ -206,7 +212,7 @@ func saveSkills(path string, skills []string) error {
 	}
 	var before, after []string
 	state := 0
-	for _, line := range strings.Split(string(old), "\n") {
+	for _, line := range strings.Split(string(clean(old)), "\n") {
 		head := strings.HasPrefix(line, "#")
 		switch {
 		case state == 0 && head && strings.EqualFold(strings.TrimSpace(strings.TrimLeft(line, "#")), "skills"):

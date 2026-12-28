@@ -17,7 +17,7 @@ var skillsTXT string
 var skillByAlias = map[string]string{}
 
 func init() {
-	for _, line := range strings.Split(strings.TrimSpace(skillsTXT), "\n") {
+	for _, line := range strings.Split(strings.TrimSpace(strings.ReplaceAll(skillsTXT, "\r", "")), "\n") {
 		f := strings.Split(line, "|")
 		for _, a := range f {
 			skillByAlias[strings.ToLower(a)] = f[0]

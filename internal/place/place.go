@@ -30,7 +30,7 @@ var names = map[string]string{
 var cities = map[string]string{}
 
 func init() {
-	for _, line := range strings.Split(strings.TrimSpace(countriesTSV), "\n") {
+	for _, line := range strings.Split(strings.TrimSpace(strings.ReplaceAll(countriesTSV, "\r", "")), "\n") {
 		f := strings.Split(line, "\t")
 		english[f[0]] = f[1]
 		for _, n := range f[1:] {
