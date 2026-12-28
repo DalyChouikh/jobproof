@@ -1,0 +1,125 @@
+Go|golang
+TypeScript|ts
+JavaScript|js|es6
+Python
+Java
+Kotlin
+Swift
+C++|cpp
+C#|csharp
+.NET|dotnet|asp.net
+Rust
+Ruby|ruby on rails|rails
+PHP
+Laravel
+Symfony
+Scala
+Elixir
+R
+MATLAB
+SQL
+Bash|shell scripting
+React|react.js|reactjs
+Next.js|nextjs
+Vue|vue.js|vuejs|nuxt
+Angular
+Svelte
+React Native
+Flutter
+Android
+iOS
+HTML
+CSS
+Tailwind CSS|tailwind|tailwindcss
+shadcn/ui|shadcn
+TanStack|react query|tanstack query
+Vite
+Zod
+Redux
+Figma
+Design systems|design system
+Node.js|node|nodejs
+NestJS|nest.js
+Express|express.js
+Gin
+Flask
+FastAPI
+Django
+Spring Boot|spring|springboot
+REST APIs|rest api|restful|rest
+GraphQL
+gRPC
+OpenAPI|swagger
+WebSockets|websocket
+Microservices|microservice
+PostgreSQL|postgres
+MySQL
+MongoDB
+Redis
+SQLite
+Elasticsearch|opensearch
+Kafka
+RabbitMQ
+Snowflake
+BigQuery
+dbt
+Airflow
+Spark|pyspark|apache spark
+Databricks
+Pandas
+NumPy
+Docker
+Kubernetes|k8s
+Terraform
+Ansible
+Helm
+AWS|amazon web services
+Google Cloud|gcp|google cloud platform
+Azure|microsoft azure
+CI/CD|ci/cd|continuous integration|github actions|gitlab ci|jenkins
+Linux
+Git
+Prometheus
+Grafana
+OpenTelemetry
+Nginx
+Machine learning|ml
+Deep learning
+PyTorch
+TensorFlow
+scikit-learn|sklearn
+Hugging Face|huggingface
+Computer vision
+NLP|natural language processing
+LLMs|llm|large language models|large language model
+RAG|retrieval-augmented generation|retrieval augmented generation
+AI agents|agentic|ai agent|agentic workflows|agentic ai
+Prompt engineering|prompting
+Tool calling|function calling
+MCP|model context protocol
+LangChain
+LangGraph
+LlamaIndex
+Vector databases|vector database|pgvector|pinecone|weaviate|qdrant
+Fine-tuning|fine tuning|finetuning
+MLOps
+Claude Code
+Cursor
+GitHub Copilot|copilot
+n8n
+Zapier
+Playwright
+Cypress
+Selenium
+Jest
+Test automation|automated testing|automated tests
+Unity
+Unreal Engine
+Embedded systems|embedded
+ROS
+PLC
+Power BI
+Tableau
+Excel
+Jira
+Agile|scrum|kanban

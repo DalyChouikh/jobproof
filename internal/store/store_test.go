@@ -1,0 +1,155 @@
+package store
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+var now = func() time.Time { return time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC) }
+
+func same2(l string) (string, error) { return l, nil }
+
+func open(t *testing.T, dir string) *Store {
+	t.Helper()
+	s, err := Open(dir, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	return s
+}
+
+func TestOneJobIsOneRow(t *testing.T) {
+	// A folder name with signs that mean something in a file: address.
+	s := open(t, filepath.Join(t.TempDir(), "a b#c%20"))
+	first := &Job{URL: "https://a.com/1", Company: "Acme", Title: "Backend Intern (m/f/d)", Verdict: "ask_first", Score: 50}
+	if isNew, err := s.Check(first); err != nil || !isNew {
+		t.Fatal(isNew, err)
+	}
+	if _, err := s.SetStatus(first.ID, "Applied", "sent the PDF"); err != nil {
+		t.Fatal(err)
+	}
+	// The same job, seen on another site.
+	again := &Job{URL: "https://b.com/9", Company: "ACME", Title: "Backend Intern", Verdict: "can_apply", Score: 70}
+	if isNew, err := s.Check(again); err != nil || isNew || again.ID != first.ID {
+		t.Fatalf("new %v, id %d, %v", isNew, again.ID, err)
+	}
+	j, err := s.Get(first.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j.Status != "Applied" || j.AppliedOn != "2026-12-28" || j.Score != 70 || !strings.Contains(j.Notes, "sent the PDF") {
+		t.Errorf("a new check must keep the user's own data: %+v", j)
+	}
+	if l, _ := s.Links(j.ID); len(l) != 2 {
+		t.Errorf("links: %v", l)
+	}
+	if a, _ := s.Applied("acme", 0); len(a) != 1 {
+		t.Errorf("applied before: %v", a)
+	}
+	if a, _ := s.Applied("acme", j.ID); len(a) != 0 {
+		t.Errorf("the job itself isn't an earlier application: %v", a)
+	}
+}
+
+func TestSameJob(t *testing.T) {
+	s := open(t, t.TempDir())
+	if _, err := s.Check(&Job{URL: "https://a.com/1", Company: "Acme GmbH", Title: "Working Student (m/w/d)", Location: "München"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name, link, company, title, location string
+		found                                bool
+	}{
+		{"other site", "https://b.com/1", "ACME", "Working Student", "Munich, Germany", true},
+		{"other site, no city", "https://b.com/1", "Acme", "Working student", "", true},
+		{"other city", "https://b.com/1", "Acme", "Working Student", "Berlin", false},
+		{"two links on one site", "https://a.com/2", "Acme", "Working Student", "Munich", false},
+		{"other title", "https://b.com/1", "Acme", "Working Student Backend", "Munich", false},
+		{"no title", "https://b.com/1", "Acme", "", "", false},
+	} {
+		j, err := s.Find(tt.link, tt.company, tt.title, tt.location)
+		if err != nil || (j != nil) != tt.found {
+			t.Errorf("%s: %v %v", tt.name, j, err)
+		}
+	}
+}
+
+func TestStatus(t *testing.T) {
+	for in, want := range map[string]string{"applied": "Applied", "test": "Technical test", "technical-test": "Technical test", "TO_APPLY": "To apply", "reject": "Rejected", "nope": ""} {
+		if got, _ := Status(in); got != want {
+			t.Errorf("%s: %q, want %q", in, got, want)
+		}
+	}
+}
+
+const backup = `{"exportedAt":"x","facts":[],"jobs":[
+ {"id":"a","company":"Acme","role":"Intern","status":"Interview","url":"https://a.com/1","otherLinks":["https://b.com/1"],"cvTrack":"ai","score":70.5,"appliedOn":"2026-11-01","createdAt":"2026-10-30T10:00:00Z","notes":"call on Monday","breakdown":null,
+  "history":[{"at":"2026-11-20T09:00:00Z","from":"Applied","to":"Interview","note":"invited"},{"at":"2026-11-01T09:00:00Z","from":"","to":"Applied","note":""}]},
+ {"id":"b","company":"Beta","role":"Intern","status":"Weird","url":"","breakdown":{"skills":0.5,"track":1,"start":0,"language":0,"location":1}},
+ {"id":"c"}]}`
+
+func TestImport(t *testing.T) {
+	s := open(t, t.TempDir())
+	r, err := s.Import([]byte(backup), same2)
+	if err != nil || r.Added != 2 || r.Skipped != 0 || len(r.Problems) != 2 {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if r, _ = s.Import([]byte(backup), same2); r.Added != 0 || r.Skipped != 2 {
+		t.Errorf("second import: %+v", r)
+	}
+	j, err := s.Find("https://b.com/1", "", "", "")
+	if err != nil || j == nil {
+		t.Fatal("not found by its other link", err)
+	}
+	if j.Status != "Interview" || j.AppliedOn != "2026-11-01" || j.AddedOn != "2026-10-30" || j.Resume != "ai" || j.Score != 70 {
+		t.Errorf("%+v", j)
+	}
+	if b, _ := s.Find("", "Beta", "Intern", ""); b == nil || b.Score != 50 {
+		t.Errorf("score from the parts: %+v", b)
+	}
+	h, _ := s.History(j.ID)
+	if len(h) != 3 || h[0].Detail != "Applied" || h[1].Detail != "Applied → Interview: invited" || h[2].What != "imported" {
+		t.Errorf("history: %+v", h)
+	}
+}
+
+// What export writes, import can read, with nothing lost.
+func TestExportComesBack(t *testing.T) {
+	a := open(t, t.TempDir())
+	if _, err := a.Import([]byte(backup), same2); err != nil {
+		t.Fatal(err)
+	}
+	jobs, _ := a.List(Filter{})
+	for _, j := range jobs {
+		j.History, _ = a.History(j.ID)
+	}
+	b, _ := json.Marshal(map[string]any{"jobs": jobs})
+	c := open(t, t.TempDir())
+	if r, err := c.Import(b, same2); err != nil || r.Added != 2 || len(r.Problems) != 0 {
+		t.Fatalf("%+v %v", r, err)
+	}
+	j, _ := c.Find("https://a.com/1", "", "", "")
+	if h, _ := c.History(j.ID); len(h) != 4 || j.Notes != "call on Monday" {
+		t.Errorf("%+v %+v", h, j)
+	}
+}
+
+func TestNewerFileIsRefused(t *testing.T) {
+	dir := t.TempDir()
+	s := open(t, dir)
+	if _, err := s.db.Exec("PRAGMA user_version = 9"); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	if _, err := Open(dir, now); err == nil || !strings.Contains(err.Error(), "update jobproof") {
+		t.Error(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "tracker.db")); err != nil {
+		t.Error(err)
+	}
+}

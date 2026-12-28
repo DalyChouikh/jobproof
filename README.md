@@ -1,0 +1,103 @@
+# jobproof
+
+Give it a link to a job. It tells you if you can really apply, and shows the sentence that proves it.
+
+```
+$ jobproof check https://jobs.example.com/northwind/backend-intern
+
+Backend Engineering Intern · Northwind Labs · Hamburg, Germany
+ASK FIRST   65/100   send: Go
+
+  ✓ Open           The page still shows the job
+  ✓ Studies        It wants a student, with no place given
+  ✓ Language       It asks for English, and you have it
+  ? Language       It isn't clear if German is required or only useful
+                   “German (B1), useful for calls with the people on site”
+  ✓ Start          It starts in March 2027
+  ✓ Length         It lasts 6 months
+```
+
+Many job tools score how well your skills match. jobproof first checks what stops people before anyone reads their skills: the job is closed, it wants a student of another country, it needs fluent German, it lasts twelve months and you have six.
+
+It never applies for you and never sends anything.
+
+## Install
+
+```
+go install github.com/DalyChouikh/jobproof/cmd/jobproof@latest
+```
+
+Or download it for Windows, macOS or Linux from [Releases](https://github.com/DalyChouikh/jobproof/releases). It's one file.
+
+## Start
+
+```
+jobproof setup           # eleven questions, like a chat
+jobproof check <link>
+jobproof skill install   # teaches your AI agent to use it
+```
+
+Setup asks one question at a time. Some have options you pick. For the others you type what you want, jobproof tells you what it understood, and saves it only after your yes:
+
+```
+When can you start, and how long can it last?
+> february to april 2027, 4 to 6 months
+I understood: You can start from February to April 2027, for 4 to 6 months.
+Is that right? Say yes, or type it again:
+```
+
+## With an AI agent
+
+After `jobproof skill install`, open your agent and talk to it:
+
+- "Set up jobproof with me. My resume is in this folder."
+- "Can I apply to this one? https://…"
+- "I applied to Northwind yesterday."
+
+The agent reads the job ad, because sentences are hard for simple rules. jobproof checks the agent:
+
+1. Every claim needs a quote. jobproof looks for the quote in the ad and refuses the claim if it isn't there.
+2. If jobproof's own rules found a sentence about languages, studies or permits that the agent didn't mention, you hear about it.
+3. If the two disagree on a date or a length, the answer is "ask first".
+
+The verdict comes from code, not from the agent.
+
+You use your own agent with your own account. jobproof has no account, no server and no API key.
+
+## The three verdicts
+
+| Verdict | Meaning |
+| --- | --- |
+| Can apply | Nothing in the ad stops you |
+| Ask first | Something isn't clear. You get the question to send |
+| Can't apply | Something stops you, and here is the proof |
+
+When an ad doesn't mention something, that's a note, not a verdict. The score from 0 to 100 only sorts your list. It never changes a verdict.
+
+## Which links work
+
+| Site | How |
+| --- | --- |
+| Germany, France and Spain Dev Jobs | Their text version |
+| Ashby, Lever, Personio | The company's own job feed |
+| Other career pages | The page itself, if it works without a browser |
+| LinkedIn | Never opened. Paste the text instead |
+
+For a page it can't read, paste the ad: `jobproof check <link> --text ad.txt --title "…" --company "…"`
+
+## Your data
+
+Everything stays in one folder on your computer: `profile.yaml`, `facts.md` and `rules.yaml`, which you can edit, and `tracker.db` with your jobs. `jobproof setup --show` tells you where it is. Set `JOBPROOF_HOME` to use another folder. `jobproof export` writes all your jobs as JSON or CSV.
+
+jobproof itself connects only to the job page you give it. If you use an agent, the agent sees what jobproof prints, under that agent's terms.
+
+## What's not there yet
+
+- The rules are finished for internships. For other jobs it checks if the job is open, languages, start and the right to work.
+- It reads ads in English, German, French and Spanish.
+- It doesn't search for jobs yet. That's next.
+- The skill uses the shared skill format, but it hasn't been tried in every agent. If it goes wrong in yours, please open an issue with the job link.
+
+It gives information, not legal advice. For a visa, ask the embassy or the company.
+
+MIT License. Country names come from Unicode CLDR, see [NOTICE](NOTICE).
