@@ -48,22 +48,23 @@ type Length struct {
 }
 
 type Facts struct {
-	WrittenIn      string     `json:"written_in"`
-	Languages      []Language `json:"languages,omitempty"`
-	Start          *Start     `json:"start,omitempty"`
-	Length         *Length    `json:"length,omitempty"`
-	Deadline       string     `json:"deadline,omitempty"`
-	DeadlineQuote  string     `json:"deadline_quote,omitempty"`
-	Enrolment      []string   `json:"enrolment,omitempty"`
-	Permit         []string   `json:"permit,omitempty"`
-	VisaHelp       string     `json:"visa_help,omitempty"`
-	MandatoryQuote string     `json:"mandatory_quote,omitempty"`
-	WorkingStudent bool       `json:"working_student,omitempty"`
-	Internship     bool       `json:"internship,omitempty"`
-	UnpaidQuote    string     `json:"unpaid_quote,omitempty"`
-	Skills         []string   `json:"skills,omitempty"`
-	Areas          []string   `json:"areas,omitempty"`
-	OrdersToAI     []string   `json:"orders_to_ai,omitempty"`
+	WrittenIn      string      `json:"written_in"`
+	Languages      []Language  `json:"languages,omitempty"`
+	Start          *Start      `json:"start,omitempty"`
+	Length         *Length     `json:"length,omitempty"`
+	Deadline       string      `json:"deadline,omitempty"`
+	DeadlineQuote  string      `json:"deadline_quote,omitempty"`
+	Enrolment      []string    `json:"enrolment,omitempty"`
+	Permit         []string    `json:"permit,omitempty"`
+	VisaHelp       string      `json:"visa_help,omitempty"`
+	MandatoryQuote string      `json:"mandatory_quote,omitempty"`
+	WorkingStudent bool        `json:"working_student,omitempty"`
+	Internship     bool        `json:"internship,omitempty"`
+	UnpaidQuote    string      `json:"unpaid_quote,omitempty"`
+	Skills         []string    `json:"skills,omitempty"`
+	SkillNeeds     []SkillNeed `json:"skill_needs,omitempty"`
+	Areas          []string    `json:"areas,omitempty"`
+	OrdersToAI     []string    `json:"orders_to_ai,omitempty"`
 }
 
 var (
@@ -82,7 +83,7 @@ var (
 )
 
 func Find(p *posting.Posting, now time.Time) Facts {
-	f := Facts{WrittenIn: writtenIn(p.Text), Areas: terms.TitleAreas(p.Title), Skills: terms.FindSkills(p.Title + "\n" + p.Text)}
+	f := Facts{WrittenIn: writtenIn(p.Text), Areas: terms.TitleAreas(p.Title), Skills: terms.FindSkills(p.Title + "\n" + p.Text), SkillNeeds: skillNeeds(p.Title, p.Text)}
 	f.WorkingStudent = workStudent.MatchString(p.Title) || workStudent.MatchString(p.Employment)
 	f.Internship = internTitle.MatchString(p.Title) || internTitle.MatchString(p.Employment)
 	list := append([]string{p.Title}, posting.Sentences(p.Text)...)

@@ -4,6 +4,7 @@ package score
 import (
 	"fmt"
 	"math"
+	"slices"
 	"time"
 
 	"github.com/DalyChouikh/jobproof/internal/facts"
@@ -22,18 +23,20 @@ type Part struct {
 }
 
 type Score struct {
-	Total   int      `json:"total"`
-	Parts   []Part   `json:"parts"`
-	AgeLoss int      `json:"age_loss,omitempty"`
-	Cap     string   `json:"cap,omitempty"`
-	Missing []string `json:"missing_skills,omitempty"`
-	Why     string   `json:"why,omitempty"`
+	Total   int               `json:"total"`
+	Parts   []Part            `json:"parts"`
+	AgeLoss int               `json:"age_loss,omitempty"`
+	Cap     string            `json:"cap,omitempty"`
+	Missing []string          `json:"missing_skills,omitempty"`
+	Unmet   []facts.SkillNeed `json:"unmet_needs,omitempty"`
+	Why     string            `json:"why,omitempty"`
 }
 
 func Of(p *posting.Posting, f facts.Facts, ai *reading.Reading, r verdict.Result, u *profile.Profile, now time.Time) Score {
 	var s Score
-	skills, missing := overlap(f.Skills, u.Skills)
-	s.Missing = missing
+	s.Missing = missing(f.Skills, u.Skills)
+	skills, unmet := known(f.SkillNeeds, u.Skills)
+	s.Unmet = unmet
 	track := track(p, f, ai, u)
 	if ai != nil && ai.Fit != nil {
 		skills, track, s.Why = ai.Fit.Skills, ai.Fit.Track, ai.Fit.Why
@@ -58,26 +61,36 @@ func Of(p *posting.Posting, f facts.Facts, ai *reading.Reading, r verdict.Result
 	return s
 }
 
-// overlap: a job that names six skills, four of them known, scores 4/6. From 80%
-// on it is full, because nobody has everything.
-func overlap(job, mine []string) (float64, []string) {
-	if len(job) == 0 {
-		return 0.5, nil
-	}
-	have := map[string]bool{}
-	for _, m := range mine {
-		have[m] = true
-	}
-	n := 0
-	var missing []string
-	for _, j := range job {
-		if have[j] {
-			n++
+const (
+	enough    = 0.8 // of the needed skills, because nobody has everything
+	plusSkill = 0.5
+)
+
+// known compares what the job needs with what the user knows. A plus that the user
+// lacks costs nothing.
+func known(needs []facts.SkillNeed, mine []string) (share float64, unmet []facts.SkillNeed) {
+	got, of := 0.0, 0.0
+	for _, n := range needs {
+		worth := 1.0
+		if n.Plus {
+			worth = plusSkill
 		} else {
-			missing = append(missing, j)
+			of++
+		}
+		if slices.ContainsFunc(n.AnyOf, func(s string) bool { return slices.Contains(mine, s) }) {
+			got += worth
+		} else {
+			unmet = append(unmet, n)
 		}
 	}
-	return math.Min(1, float64(n)/float64(len(job))/0.8), missing
+	if of == 0 {
+		return min(1, 0.5+got), unmet
+	}
+	return min(1, got/of/enough), unmet
+}
+
+func missing(job, mine []string) []string {
+	return slices.DeleteFunc(slices.Clone(job), func(s string) bool { return slices.Contains(mine, s) })
 }
 
 func track(p *posting.Posting, f facts.Facts, ai *reading.Reading, u *profile.Profile) float64 {
