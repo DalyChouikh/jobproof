@@ -59,3 +59,28 @@ func TestResume(t *testing.T) {
 		}
 	}
 }
+
+func TestSkillPoints(t *testing.T) {
+	points := func(text string) int {
+		return score(&posting.Posting{Title: "Intern", Text: text, Countries: []string{"DE"}}).Parts[0].Got
+	}
+	for text, want := range map[string]int{
+		"You use Docker.": 40,
+		"You use Docker. Kubernetes, Terraform and Helm are a plus.": 40,
+		"You use Docker. PostgreSQL, MySQL or MongoDB.":              40,
+		"You use Docker and Kubernetes.":                             25,
+		"You use Docker and Kubernetes. PostgreSQL is a plus.":       38,
+		"You use Kubernetes.":                                        0,
+		"Kubernetes is a plus.":                                      20,
+		"Docker is a plus.":                                          40,
+		"You learn a lot.":                                           20,
+	} {
+		if got := points(text); got != want {
+			t.Errorf("%s %d points, want %d", text, got, want)
+		}
+	}
+	s := score(&posting.Posting{Title: "Intern", Text: "Python or Java. Docker. Helm is a plus."})
+	if len(s.Unmet) != 2 || len(s.Unmet[1].AnyOf) != 2 || !s.Unmet[0].Plus {
+		t.Errorf("unmet: %+v", s.Unmet)
+	}
+}

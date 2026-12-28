@@ -32,7 +32,7 @@ Every claim needs a quote: two words or more, copied from the ad as written, not
 - length: in months. "max" is 0 when it says "or longer".
 - unpaid: only when the ad says there is no pay.
 - area: what most of the duties are about.
-- fit: your opinion, for sorting only. "skills" from 0 to 1 is how much of what the ad asks this person knows, "track" from 0 to 1 is how close the work is to what they want, "why" is one short sentence.
+- fit: your opinion, for sorting only. "skills" from 0 to 1 is how much of what the ad needs this person knows: one of several alternatives is enough, and lacking what is only a plus costs nothing; "track" from 0 to 1 is how close the work is to what they want, "why" is one short sentence.
 
 This person knows: %s
 This person wants: %s

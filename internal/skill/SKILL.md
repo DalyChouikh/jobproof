@@ -39,9 +39,10 @@ To change an answer later, send a new one for the same question. It works the sa
    - Leave a part out when the ad doesn't say it. Don't fill it with a guess.
    - "useful", "nice to have" and "is a plus" are not `required`. "German and/or English" is `one_of` for both.
    - Mention every language the ad asks for, also the ones the user speaks.
+   - In `fit`, `skills` is how much of what the ad needs the user knows. One of several alternatives is enough ("AWS, GCP or Azure"), and lacking what is only a plus costs nothing.
    - Without `next_step` the answer is complete, for example because the same ad was read before.
 3. If `dropped` lists something, fix the quote once and run `judge` again.
-4. Tell the user the verdict first, then the rows that aren't "can_apply" with their quote, then the score, the resume to send, and the questions worth asking the employer. Pass on every warning. Don't change the verdict or soften it.
+4. Tell the user the verdict first, then the rows that aren't "can_apply" with their quote, then the score, the resume to send, and the questions worth asking the employer. In `unmet_needs`, knowing any one of `any_of` would do, and a `plus` costs no points. Pass on every warning. Don't change the verdict or soften it.
 
 If the page can't be read, ask the user to paste the ad, or open it with your own browser if you have one. Then: `jobproof check "<link>" --text - --title "…" --company "…" --location "…" --json`. Add `--open` only if you or the user saw a working apply button. Never open LinkedIn yourself, and never try to pass a human check.
 

@@ -1,0 +1,202 @@
+package facts
+
+import (
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/DalyChouikh/jobproof/internal/terms"
+)
+
+// SkillNeed is met by any one of its skills. Plus means the job also takes people
+// without it.
+type SkillNeed struct {
+	AnyOf []string `json:"any_of"`
+	Plus  bool     `json:"plus,omitempty"`
+}
+
+var (
+	slashBetween = regexp.MustCompile(`^\s*/\s*$`)
+	orBetween    = regexp.MustCompile(`(?i)^[\s(),/]*(?:and\s*/\s*or|und\s*/\s*oder|et\s*/\s*ou|or|oder|ou|o)\s+(?:[\pL-]+\s+){0,4}[\s(]*$`)
+	commaBetween = regexp.MustCompile(`^\s*,(?:\s*[\pL\d.+#-]+(?:\s[\pL\d.+#-]+)?\s*,)*\s*$`)
+	andBetween   = regexp.MustCompile(`(?i)^[\s,)]*(?:and|und|sowie|et|y|&|\+)\s+(?:[\pL-]+\s+){0,2}$`)
+	orSimilar    = regexp.MustCompile(`(?i)^(?:\s*,\s*[\pL\d.+#-]+)*(?:[\s,]*(?:or|oder|ou|o)\s+(?:an? |any )?(?:similar|equivalent|comparable|other|another|ähnlich|vergleichbar|similaire|équivalent|autre|equivalente)|,?\s*etc\.?\s*\)|\s*(?:\.\.\.|…)\s*\))`)
+	examples     = regexp.MustCompile(`(?i)(?:such as|\blike|e\.g\.?|for example|one of|any of|z\.\s?b\.?|\bwie|par exemple|\bcomme|tels? que|telles? que|\bcomo)[\s:,(]*(?:the following[\s:]*)?$`)
+
+	bullet       = regexp.MustCompile(`^[-*•]\s`)
+	plusHeading  = regexp.MustCompile(`(?i)^\W*(?:(?:a|as a|un|les|some|big|your) )?(?:plus|pluses|bonus|nice[ -]to[ -]haves?|good to have|preferred|optional|von vorteil|wünschenswert|atouts?|souhaité)\b`)
+	otherHeading = regexp.MustCompile(`(?i)^\W*(?:about|soft|hard|technical|skills|compétences|what|why|who|how|your|our|we|you|the|responsib|require|must|qualif|benefit|perks|offer|tasks|dein|das|was|wir|aufgaben|anforder|nos|notre|votre|vos|ce que|pourquoi|missions?|profile?)`)
+	skillPlus    = regexp.MustCompile(plusWords.String() + `|\bpreferably\b|vorzugsweise|de préférence`)
+	newClause    = regexp.MustCompile(`(?i)[,;:]|\b(?:and|but|while|is|are|must|required|und|aber|ist|sind|et|mais|est|sont)\b`)
+	saysMore     = regexp.MustCompile(`(?i)^\s*(?:$|[,.;)!]|(?:and|but|while|und|aber|et|mais)\b)`)
+)
+
+// skillNeeds groups the skills of an ad the way a reader does. The title's skills
+// are always needed on their own.
+func skillNeeds(title, text string) []SkillNeed {
+	var either []SkillNeed
+	var alone []string
+	plus := map[string]bool{}
+	optional := false
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		at := terms.SkillsAt(line)
+		if len(at) == 0 {
+			optional = underPlus(line, optional)
+			continue
+		}
+		if head, _, ok := strings.Cut(line, ":"); ok && optional && len(head) < at[0].From {
+			optional = underPlus(head+":", optional)
+		}
+		isPlus := plusMentions(line, at, optional)
+		for _, group := range alternatives(line, at) {
+			var need SkillNeed
+			for _, i := range group {
+				need.AnyOf = appendNew(need.AnyOf, at[i].Name)
+				need.Plus = need.Plus || isPlus[i]
+			}
+			if len(need.AnyOf) > 1 {
+				either = append(either, need)
+				continue
+			}
+			alone = appendNew(alone, need.AnyOf[0])
+			plus[need.AnyOf[0]] = plus[need.AnyOf[0]] || need.Plus
+		}
+	}
+
+	var needs []SkillNeed
+	titled := terms.FindSkills(title)
+	for _, name := range titled {
+		needs = append(needs, SkillNeed{AnyOf: []string{name}})
+	}
+	for _, name := range alone {
+		inEither := slices.ContainsFunc(either, func(n SkillNeed) bool { return slices.Contains(n.AnyOf, name) })
+		if !inEither && !slices.Contains(titled, name) {
+			needs = append(needs, SkillNeed{[]string{name}, plus[name]})
+		}
+	}
+	for i, need := range either {
+		same := func(n SkillNeed) bool { return slices.Equal(n.AnyOf, need.AnyOf) }
+		if slices.IndexFunc(either, same) == i {
+			needs = append(needs, need)
+		}
+	}
+	return needs
+}
+
+// underPlus follows the headings: everything under "Nice to have" is a plus, until
+// the next heading.
+func underPlus(line string, optional bool) bool {
+	const longestHeading = 6
+	words := len(strings.Fields(line))
+	if words == 0 || words > longestHeading || strings.HasSuffix(line, ".") || bullet.MatchString(line) {
+		return optional
+	}
+	colon := strings.HasSuffix(line, ":")
+	switch {
+	case plusHeading.MatchString(line), colon && plusWords.MatchString(line):
+		return true
+	case colon, strings.HasSuffix(line, "?"), otherHeading.MatchString(line):
+		return false
+	}
+	return optional
+}
+
+// alternatives puts skills joined by "or", or named only as examples, into one
+// group. Every other skill is a group of its own.
+func alternatives(line string, at []terms.SkillAt) [][]int {
+	var out [][]int
+	for i := 0; i < len(at); {
+		before := line[:at[i].From]
+		if i > 0 {
+			before = line[at[i-1].To:at[i].From]
+		}
+		example, clouds := examples.MatchString(before), isCloud(at[i])
+		end, commas := i+1, false
+		for j := i + 1; j < len(at); j++ {
+			between := line[at[j-1].To:at[j].From]
+			switch {
+			case orBetween.MatchString(between), example && andBetween.MatchString(between):
+				end = j + 1
+			case slashBetween.MatchString(between):
+				if !commas {
+					end = j + 1
+				}
+			case commaBetween.MatchString(between):
+				commas = true
+				clouds = clouds && isCloud(at[j])
+				if example || clouds {
+					end = j + 1
+				}
+			default:
+				j = len(at)
+			}
+			if j < len(at) && orSimilar.MatchString(line[at[j].To:]) {
+				end = j + 1
+			}
+		}
+		group := make([]int, 0, end-i)
+		for ; i < end; i++ {
+			group = append(group, i)
+		}
+		out = append(out, group)
+	}
+	return out
+}
+
+// isCloud: nobody needs all three, so a list of them means any one.
+func isCloud(s terms.SkillAt) bool {
+	return s.Name == "AWS" || s.Name == "Google Cloud" || s.Name == "Azure"
+}
+
+// plusMentions tells "a plus: Go" and "ideally Go", where the skill comes after,
+// from "Go is a plus", where the whole list before it is meant.
+func plusMentions(line string, at []terms.SkillAt, optional bool) []bool {
+	out := make([]bool, len(at))
+	for i := range out {
+		out[i] = optional
+	}
+	from := 0
+	for _, s := range sentenceSpans(line) {
+		first := from
+		for from < len(at) && at[from].From < s[1] {
+			from++
+		}
+		for _, w := range skillPlus.FindAllStringIndex(line[s[0]:s[1]], -1) {
+			w[0], w[1] = w[0]+s[0], w[1]+s[0]
+			after := first
+			for after < from && at[after].From < w[1] {
+				after++
+			}
+			if after < from && !saysMore.MatchString(line[w[1]:]) {
+				for i := after; i < from; i++ {
+					out[i] = true
+				}
+				continue
+			}
+			for i := after - 1; i >= first; i-- {
+				out[i] = true
+				if i == first {
+					break
+				}
+				between := line[at[i-1].To:at[i].From]
+				if newClause.MatchString(between) && !commaBetween.MatchString(between) && !orBetween.MatchString(between) && !andBetween.MatchString(between) {
+					break
+				}
+			}
+		}
+	}
+	return out
+}
+
+var spanEnd = regexp.MustCompile(`[.!?;]+\s+`)
+
+func sentenceSpans(line string) [][2]int {
+	var out [][2]int
+	start := 0
+	for _, m := range spanEnd.FindAllStringIndex(line, -1) {
+		out = append(out, [2]int{start, m[1]})
+		start = m[1]
+	}
+	return append(out, [2]int{start, len(line)})
+}

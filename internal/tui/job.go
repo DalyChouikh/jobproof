@@ -356,8 +356,19 @@ func (j *job) score(width int) string {
 	if s.Cap != "" {
 		lines = append(lines, fmt.Sprintf("It can't go over %d, because %s.", s.Total+s.AgeLoss, s.Cap))
 	}
-	if len(s.Missing) > 0 {
-		lines = append(lines, "Skills in the ad that aren't in your profile: "+strings.Join(s.Missing, ", "))
+	var needed, pluses []string
+	for _, n := range s.Unmet {
+		if skills := strings.Join(n.AnyOf, " or "); n.Plus {
+			pluses = append(pluses, skills)
+		} else {
+			needed = append(needed, skills)
+		}
+	}
+	if len(needed) > 0 {
+		lines = append(lines, "Needed, and not in your profile: "+strings.Join(needed, ", "))
+	}
+	if len(pluses) > 0 {
+		lines = append(lines, "Only a plus, so it costs nothing: "+strings.Join(pluses, ", "))
 	}
 	if s.Why != "" {
 		lines = append(lines, "The AI's opinion: "+s.Why)

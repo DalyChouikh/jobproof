@@ -5,6 +5,7 @@ package terms
 import (
 	_ "embed"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -43,13 +44,14 @@ func Skill(s string) string {
 var ambiguous = map[string]string{"go": "Go", "r": "R", "rust": "Rust", "swift": "Swift", "spring": "Spring", "node": "Node", "rest": "REST", "express": "Express",
 	"gin": "Gin", "flask": "Flask", "excel": "Excel", "cursor": "Cursor", "spark": "Spark", "helm": "Helm", "unity": "Unity", "ml": "ML", "ts": "TS", "js": "JS", "rails": "Rails", "vite": "Vite", "scala": "Scala", "embedded": "Embedded", "react": "React", "jest": "Jest", "git": "Git", "airflow": "Airflow", "shell scripting": "shell scripting"}
 
-func FindSkills(text string) []string {
-	type hit struct {
-		at   int
-		name string
-	}
+type SkillAt struct {
+	Name     string
+	From, To int
+}
+
+func mentions(text string) []SkillAt {
 	low := strings.ToLower(text)
-	best := map[string]int{}
+	var out []SkillAt
 	for alias, name := range skillByAlias {
 		for from := 0; ; {
 			i := strings.Index(low[from:], alias)
@@ -61,32 +63,45 @@ func FindSkills(text string) []string {
 			if !edges(low, i, from) {
 				continue
 			}
-			if want, ok := ambiguous[alias]; ok && (len(text) != len(low) || text[i:from] != want || (alias == "go" && !goContext(text, i, from))) {
+			if want, ok := ambiguous[alias]; ok && (len(text) != len(low) || text[i:from] != want || (alias == "go" && !goContext(text, i, from)) || strings.HasPrefix(text[i:], "R&D")) {
 				continue
 			}
-			if at, ok := best[name]; !ok || i < at {
-				best[name] = i
-			}
-			break
+			out = append(out, SkillAt{name, i, from})
 		}
 	}
-	hits := make([]hit, 0, len(best))
-	for n, at := range best {
-		hits = append(hits, hit{at, n})
-	}
-	sort.Slice(hits, func(a, b int) bool {
-		return hits[a].at < hits[b].at || (hits[a].at == hits[b].at && hits[a].name < hits[b].name)
+	sort.Slice(out, func(a, b int) bool {
+		x, y := out[a], out[b]
+		return x.From < y.From || (x.From == y.From && (x.To > y.To || (x.To == y.To && x.Name < y.Name)))
 	})
-	out := make([]string, len(hits))
-	for i, h := range hits {
-		out[i] = h.name
+	return out
+}
+
+func FindSkills(text string) []string {
+	out := []string{}
+	for _, m := range mentions(text) {
+		if !slices.Contains(out, m.Name) {
+			out = append(out, m.Name)
+		}
+	}
+	return out
+}
+
+// SkillsAt finds every mention, but no "React" inside "React Native".
+func SkillsAt(text string) []SkillAt {
+	var out []SkillAt
+	end := 0
+	for _, m := range mentions(text) {
+		if m.From >= end {
+			out = append(out, m)
+			end = m.To
+		}
 	}
 	return out
 }
 
 var (
 	beforeGo = regexp.MustCompile(`(?i)(,|/|\(|\bin|\bwith|\band|\bor|languages?:?|•)\s*$`)
-	afterGo  = regexp.MustCompile(`^\s+(and|or|developer|engineer|backend|services?|microservices?|code)\b`)
+	afterGo  = regexp.MustCompile(`^\s+(and|or|[Dd]eveloper|[Ee]ngineer|[Bb]ackend|services?|microservices?|code)\b`)
 )
 
 // goContext tells the language from the verb: "Go, Python" and "in Go." count,

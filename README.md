@@ -90,7 +90,7 @@ jobproof has no account, no server and no API key.
 | Ask first | Something isn't clear. You get the question to send |
 | Can't apply | Something stops you, and here is the proof |
 
-When an ad doesn't mention something, that's a note, not a verdict. The score from 0 to 100 only sorts your list. It never changes a verdict.
+When an ad doesn't mention something, that's a note, not a verdict. The score from 0 to 100 only sorts your list. It never changes a verdict. When an ad asks for "AWS, GCP or Azure", one of them is enough, and lacking a skill that is only a plus costs nothing.
 
 ## Which links work
 
