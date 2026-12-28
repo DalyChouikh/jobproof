@@ -54,6 +54,23 @@ func TestFilesEditedOnWindows(t *testing.T) {
 	}
 }
 
+func TestLanguagesWrittenByHand(t *testing.T) {
+	for in, want := range map[Language]Language{
+		{"english", "c1"}: {"English", "C1"}, {" Anglais ", "Fluent"}: {"English", "C1"}, {"English", "C1/C2"}: {"English", "C1"},
+		{"Arabic", "Native"}: {"Arabic", "native"}, {"French", "so-so"}: {"French", "so-so"}, {"Klingon", "B2"}: {"Klingon", "B2"},
+	} {
+		dir := t.TempDir()
+		p := sample()
+		p.Languages = []Language{in}
+		if err := p.Save(dir); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := Load(dir); err != nil || got.Languages[0] != want {
+			t.Errorf("%+v: got %+v, %v, want %+v", in, got.Languages, err, want)
+		}
+	}
+}
+
 func TestSkillsKeepTheRestOfFacts(t *testing.T) {
 	dir := t.TempDir()
 	mine := "# Facts about me\r\n\r\nMy own words.\r\n\r\n## Skills\r\n\r\n- Go\r\n\r\n## Projects\r\n\r\n- A thing I built\r\n"

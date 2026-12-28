@@ -75,6 +75,41 @@ func TestVerdicts(t *testing.T) {
 	}
 }
 
+// A gap in the profile says nothing about the user, so it can't refuse a job.
+func TestAnIncompleteProfileNeverMeansCant(t *testing.T) {
+	now := time.Date(2026, 12, 28, 0, 0, 0, 0, time.UTC)
+	const text = "English for written work. You are enrolled at a university in Berlin. Start date: 1 March 2027. 6-month internship."
+	full := func() *profile.Profile {
+		return &profile.Profile{Looking: profile.Internship, Country: "DE", WorkIn: []string{"DE"}, Study: &profile.Study{Country: "DE"},
+			Start: profile.Start{From: "2027-02", To: "2027-04"}, Length: profile.Length{Min: 4, Max: 6}, Languages: []profile.Language{{Name: "English", Level: "B2"}}, Rules: profile.DefaultRules()}
+	}
+	for name, tt := range map[string]struct {
+		change func(*profile.Profile)
+		want   Level
+	}{
+		"complete":          {func(*profile.Profile) {}, Can},
+		"no languages":      {func(u *profile.Profile) { u.Languages = nil }, Ask},
+		"English forgotten": {func(u *profile.Profile) { u.Languages = []profile.Language{{Name: "French", Level: "B1"}} }, Ask},
+		"no level":          {func(u *profile.Profile) { u.Languages[0].Level = "" }, Ask},
+		"no school":         {func(u *profile.Profile) { u.Study = nil }, Ask},
+		"no last start":     {func(u *profile.Profile) { u.Start.To = "" }, Can},
+		"no longest stay":   {func(u *profile.Profile) { u.Length.Max = 0 }, Can},
+	} {
+		u := full()
+		tt.change(u)
+		p := &posting.Posting{Title: "Intern", Status: posting.Open, Location: "Berlin", Countries: []string{"DE"}, Text: text}
+		ai := &reading.Reading{
+			Languages: []reading.Language{{Name: "English", Need: facts.Required, Quote: "English for written work."}},
+			Enrolment: &reading.Enrolment{Need: "specific_place", Places: []string{"DE"}, Quote: "enrolled at a university in Berlin"},
+			Start:     &reading.Start{From: "2027-03", To: "2027-03", Quote: "Start date: 1 March 2027"},
+			Length:    &reading.Length{Min: 6, Max: 6, Quote: "6-month internship"},
+		}
+		if r := Decide(p, facts.Find(p, now), ai, nil, u, now); r.Verdict != tt.want {
+			t.Errorf("%s: got %s, want %s: %+v", name, r.Verdict, tt.want, r.Rows)
+		}
+	}
+}
+
 func TestCantAlwaysHasProof(t *testing.T) {
 	r := decide(t, "Intern", "Berlin, Germany", "Fluent German is a must. 12-month internship.", `{"languages":[{"name":"German","need":"required","quote":"Fluent German is a must"}]}`)
 	for _, x := range r.Rows {

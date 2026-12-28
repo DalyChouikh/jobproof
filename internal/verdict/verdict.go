@@ -120,6 +120,9 @@ func (r *Result) enrolment(p *posting.Posting, f facts.Facts, ai *reading.Readin
 	if ai != nil {
 		e := ai.Enrolment
 		switch {
+		case e != nil && e.Need == "specific_place" && home == "":
+			r.row("Studies", Ask, e.Quote, "It wants students of a school in %s; your profile doesn't say where you study", place.Names(e.Places))
+			return
 		case e != nil && e.Need == "specific_place" && !fits(e.Places):
 			r.row("Studies", Cant, e.Quote, "It wants students of a school in %s; yours is in %s", place.Names(e.Places), place.Name(home))
 			return
@@ -225,9 +228,9 @@ func needed(level string, exact bool) int {
 }
 
 func (r *Result) languages(p *posting.Posting, f facts.Facts, ai *reading.Reading, u *profile.Profile) {
-	have := map[string]int{}
+	have, listed := map[string]int{}, map[string]bool{}
 	for _, l := range u.Languages {
-		have[l.Name] = terms.Rank(l.Level)
+		have[l.Name], listed[l.Name] = terms.Rank(l.Level), true
 	}
 	var list []facts.Language
 	if ai == nil {
@@ -268,7 +271,15 @@ func (r *Result) languages(p *posting.Posting, f facts.Facts, ai *reading.Readin
 				r.note(l.Name, "Is "+l.Name+" required for this job, or only useful?")
 			}
 		case facts.Required:
-			r.language(l, gap, have[l.Name], ai == nil)
+			switch {
+			case listed[l.Name] && have[l.Name] == 0:
+				r.row("Language", Ask, l.Quote, "It requires %s; your profile doesn't say how well you speak it", l.Name)
+			case l.Name == terms.English && !listed[l.Name]:
+				// Whoever uses this app reads English, so the profile is more likely incomplete.
+				r.row("Language", Ask, l.Quote, "It requires English, which isn't in your profile. If you speak it, add it there")
+			default:
+				r.language(l, gap, have[l.Name], ai == nil)
+			}
 		}
 	}
 	if len(one) > 0 {
@@ -308,7 +319,7 @@ func (r *Result) language(l facts.Language, gap, have int, quick bool) {
 	case gap == 1:
 		r.row("Language", Ask, l.Quote, "It asks for %s%s; you are one level below", l.Name, level)
 	case have == 0:
-		r.row("Language", Cant, l.Quote, "It requires %s, which you don't speak", l.Name)
+		r.row("Language", Cant, l.Quote, "It requires %s, which isn't in your profile", l.Name)
 	default:
 		r.row("Language", Cant, l.Quote, "It requires %s%s, and your level is lower", l.Name, level)
 	}
@@ -347,9 +358,13 @@ func (r *Result) start(f facts.Facts, ai *reading.Reading, u *profile.Profile) {
 	if s.Onwards {
 		to = 1 << 20
 	}
+	latest := u.Start.To.Index()
+	if u.Start.To == "" {
+		latest = 1 << 20
+	}
 	away := 0
-	if from > u.Start.To.Index() {
-		away = from - u.Start.To.Index()
+	if from > latest {
+		away = from - latest
 	} else if to < u.Start.From.Index() {
 		away = u.Start.From.Index() - to
 	}
@@ -389,9 +404,13 @@ func (r *Result) length(f facts.Facts, ai *reading.Reading, u *profile.Profile) 
 	if hi == 0 {
 		hi = 99
 	}
+	longest := u.Length.Max
+	if longest == 0 {
+		longest = 99
+	}
 	away := 0
-	if l.Min > u.Length.Max {
-		away = l.Min - u.Length.Max
+	if l.Min > longest {
+		away = l.Min - longest
 	} else if hi < u.Length.Min {
 		away = u.Length.Min - hi
 	}

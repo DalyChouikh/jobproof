@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/DalyChouikh/jobproof/internal/terms"
 	"github.com/DalyChouikh/jobproof/internal/when"
 	"github.com/goccy/go-yaml"
 )
@@ -61,6 +62,23 @@ type Length struct {
 type Language struct {
 	Name  string `yaml:"name" json:"name"`
 	Level string `yaml:"level" json:"level"`
+}
+
+// Tidy understands what people write in the file by hand, such as "anglais" and "Fluent".
+func (l Language) Tidy() Language {
+	l.Name, l.Level = strings.TrimSpace(l.Name), strings.TrimSpace(l.Level)
+	if name := terms.Language(l.Name); name != "" {
+		l.Name = name
+	}
+	switch level, _ := terms.Level(l.Level); {
+	case strings.EqualFold(l.Level, "native"):
+		l.Level = "native"
+	case terms.Rank(l.Level) > 0:
+		l.Level = strings.ToUpper(l.Level)
+	case level != "":
+		l.Level = level
+	}
+	return l
 }
 
 type Resume struct {
@@ -128,6 +146,9 @@ func Load(dir string) (*Profile, error) {
 	}
 	if err := yaml.Unmarshal(clean(b), p); err != nil {
 		return p, fmt.Errorf("profile.yaml can't be read: %w", err)
+	}
+	for i, l := range p.Languages {
+		p.Languages[i] = l.Tidy()
 	}
 	return p, nil
 }
