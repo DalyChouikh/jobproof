@@ -232,6 +232,9 @@ var languages = []struct {
 	{"Greek", regexp.MustCompile(`(?i)(?:^|[^\pL])(greek|griechisch)(?:$|[^\pL])`)},
 }
 
+// English is the language of the app itself.
+const English = "English"
+
 func Languages() []string {
 	out := make([]string, len(languages))
 	for i, l := range languages {

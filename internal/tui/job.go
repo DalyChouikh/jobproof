@@ -138,6 +138,9 @@ func (j *job) press(msg tea.KeyPressMsg) tea.Cmd {
 
 func (j *job) show(msg recordMsg) tea.Cmd {
 	j.record, j.ai = msg.Record, msg.ai
+	if j.justChecked {
+		j.page.GotoTop()
+	}
 	now := j.choosingAI || (j.justChecked && j.ai.Always)
 	j.choosingAI, j.justChecked = false, false
 	if now && j.ai.Use != "" && j.canRead() {
@@ -184,6 +187,7 @@ func (j *job) finish(err error) tea.Cmd {
 	if err != nil {
 		return fail(err)
 	}
+	j.page.GotoTop()
 	return tea.Batch(j.start(), say(name+" read the job, and the rules decided again."))
 }
 
@@ -234,6 +238,7 @@ func (j *job) content(width int) string {
 		parts = append(parts, j.dropped(width)...)
 		parts = append(parts, j.questions(width)...)
 		parts = append(parts, j.resume(width)...)
+		parts = append(parts, j.section("Score", j.score(width)))
 	}
 	parts = append(parts, j.facts(width))
 	if r.Job.Notes != "" {
@@ -338,6 +343,31 @@ func (j *job) resume(width int) []string {
 	return []string{j.section("Resume to send", lipgloss.NewStyle().Width(width).Render(oneLine(text)))}
 }
 
+func (j *job) score(width int) string {
+	s := j.record.Score
+	var points []string
+	for _, p := range s.Parts {
+		points = append(points, fmt.Sprintf("%s %d/%d", p.Name, p.Got, p.Of))
+	}
+	if s.AgeLoss > 0 {
+		points = append(points, fmt.Sprintf("Age -%d", s.AgeLoss))
+	}
+	lines := []string{strings.Join(points, " · ")}
+	if s.Cap != "" {
+		lines = append(lines, fmt.Sprintf("It can't go over %d, because %s.", s.Total+s.AgeLoss, s.Cap))
+	}
+	if len(s.Missing) > 0 {
+		lines = append(lines, "Skills in the ad that aren't in your profile: "+strings.Join(s.Missing, ", "))
+	}
+	if s.Why != "" {
+		lines = append(lines, "The AI's opinion: "+s.Why)
+	}
+	for i, l := range lines {
+		lines[i] = lipgloss.NewStyle().Width(width).Render(oneLine(l))
+	}
+	return strings.Join(lines, "\n")
+}
+
 func (j *job) facts(width int) string {
 	x := j.record.Job
 	var out []string
@@ -356,11 +386,13 @@ func (j *job) facts(width int) string {
 	return strings.Join(out, "\n")
 }
 
+var spelled = strings.NewReplacer("cant_apply", "can't apply", "_", " ")
+
 func (j *job) history(width int) string {
 	var out []string
 	for _, e := range j.record.History {
 		day := e.At[:min(len(e.At), dateLength)]
-		text := oneLine(e.What + "  " + strings.ReplaceAll(e.Detail, "_", " "))
+		text := oneLine(e.What + "  " + spelled.Replace(e.Detail))
 		out = append(out, j.look.dim.Render(day)+"  "+short(text, width-dateLength-margin))
 	}
 	return strings.Join(out, "\n")

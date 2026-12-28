@@ -17,6 +17,7 @@ type fakeAgent struct {
 	missing      bool
 	err          error
 	whileReading func(context.Context)
+	answer       string
 	asked        int
 }
 
@@ -28,6 +29,9 @@ func (f *fakeAgent) Ask(ctx context.Context, _, _ string) ([]byte, error) {
 	f.asked++
 	if f.whileReading != nil {
 		f.whileReading(ctx)
+	}
+	if f.answer != "" {
+		return []byte(f.answer), f.err
 	}
 	return []byte(`{"languages":[{"name":"German","need":"required","quote":"Fluent German is a must."},{"name":"Dutch","need":"required","quote":"Dutch is needed"}]}`), f.err
 }
@@ -161,6 +165,29 @@ func TestChooseTheAIInTheProfile(t *testing.T) {
 	p.sees("Nobody, only quick checks.")
 	if got := p.profile().AI; got != (profile.AI{}) {
 		t.Errorf("%+v", got)
+	}
+}
+
+func TestForgettingEnglishDoesNotRefuseTheJob(t *testing.T) {
+	ai := &fakeAgent{id: "one", name: "First AI", answer: `{"languages":[{"name":"English","need":"required","quote":"Good English skills."},{"name":"German","need":"plus","quote":"Fluent German is a must."}]}`}
+	p := withAgents(t, ai)
+	u := p.profile()
+	u.AI, u.Languages = profile.AI{Use: "one"}, []profile.Language{{Name: "French", Level: "B1"}}
+	if err := u.Save(p.env.Dir); err != nil {
+		t.Fatal(err)
+	}
+	p.do("c", link, "enter", "a")
+	p.sees("ASK FIRST", "English, which isn't in your profile", "add it there")
+	p.do("end")
+	p.sees("Score", "Language 8/15", "It can't go over 65, because the language isn't settled.", "checked ask first")
+	p.do("esc", "p", "down", "down", "down", "down", "down")
+	p.sees("English isn't in this list.")
+	p.do("enter", "english", "enter", "enter", "enter", "down", "down", "down", "enter", "enter")
+	p.sees("You speak French (B1) and English")
+	p.do("esc", "enter", "r")
+	p.sees("CAN APPLY", "It asks for English, and you have it", "Full check")
+	if ai.asked != 1 {
+		t.Errorf("asked the AI %d times", ai.asked)
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -378,26 +379,14 @@ func (a *tongues) check() error {
 	}
 	var missing []string
 	for i, l := range a.Languages {
-		n := terms.Language(l.Name)
-		if n == "" {
-			n = strings.TrimSpace(l.Name)
-		}
-		if n == "" {
+		l = l.Tidy()
+		if l.Name == "" {
 			return errors.New("a language has no name")
 		}
-		a.Languages[i].Name = n
 		if terms.Rank(l.Level) == 0 {
-			if lv, _ := terms.Level(l.Level); lv != "" {
-				a.Languages[i].Level = lv
-				continue
-			}
-			missing = append(missing, n)
-			continue
+			missing = append(missing, l.Name)
 		}
-		a.Languages[i].Level = strings.ToUpper(l.Level)
-		if a.Languages[i].Level == "NATIVE" {
-			a.Languages[i].Level = "native"
-		}
+		a.Languages[i] = l
 	}
 	if len(missing) > 0 {
 		return fmt.Errorf("how well do you speak %s? Use A1 to C2, or words like basic, good, fluent, native", place.Join(missing, "and"))
@@ -410,7 +399,11 @@ func (a *tongues) sentence() string {
 	for _, x := range a.Languages {
 		l = append(l, x.Name+" ("+x.Level+")")
 	}
-	return "You speak " + place.Join(l, "and") + "."
+	s := "You speak " + place.Join(l, "and") + "."
+	if !slices.ContainsFunc(a.Languages, func(x profile.Language) bool { return x.Name == terms.English }) {
+		s += " English isn't in this list."
+	}
+	return s
 }
 
 func (a *tongues) save(p *profile.Profile) { p.Languages = a.Languages }
