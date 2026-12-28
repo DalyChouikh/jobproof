@@ -327,9 +327,16 @@ func (a *timing) sentence() string {
 	case a.MinMonths == 0:
 		return s + "."
 	case a.MinMonths == a.MaxMonths:
-		return fmt.Sprintf("%s, for %d months.", s, a.MinMonths)
+		return fmt.Sprintf("%s, for %s.", s, monthCount(a.MinMonths))
 	}
 	return fmt.Sprintf("%s, for %d to %d months.", s, a.MinMonths, a.MaxMonths)
+}
+
+func monthCount(n int) string {
+	if n == 1 {
+		return "1 month"
+	}
+	return strconv.Itoa(n) + " months"
 }
 
 func (a *timing) save(p *profile.Profile) {

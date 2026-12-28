@@ -90,14 +90,6 @@ func (a *App) printList(jobs []*store.Job) {
 	fmt.Fprintf(a.Out, "%s\n", a.paint(dim, fmt.Sprintf("%d jobs. Details: jobproof show <number>", len(jobs))))
 }
 
-type jobDetail struct {
-	job      *store.Job
-	links    []string
-	history  []store.Event
-	assessed check.Assessment
-	checked  bool
-}
-
 func (a *App) show(args []string) error {
 	if len(args) != 1 {
 		return usageError{errors.New("which job? Try: jobproof show 12")}
@@ -106,70 +98,59 @@ func (a *App) show(args []string) error {
 	if err != nil {
 		return err
 	}
-	d, err := a.detail(id)
+	d, err := a.record(id)
 	if err != nil {
 		return err
 	}
 	if a.json {
-		return a.write(d.data())
+		return a.write(recordData(d))
 	}
 	a.printDetail(d)
 	return nil
 }
 
-func (a *App) detail(id int64) (*jobDetail, error) {
+func (a *App) record(id int64) (*check.Record, error) {
 	st, err := a.tracker()
 	if err != nil {
 		return nil, err
 	}
 	defer st.Close()
-	var d jobDetail
-	if d.job, err = st.Get(id); err != nil {
-		return nil, err
-	}
-	if d.history, err = st.History(id); err != nil {
-		return nil, err
-	}
-	if d.links, err = st.Links(id); err != nil {
-		return nil, err
-	}
-	d.assessed, d.checked = check.Stored(d.job)
-	return &d, nil
+	return check.ReadRecord(st, id)
 }
 
-func (d *jobDetail) data() map[string]any {
-	j := d.job
+func recordData(d *check.Record) map[string]any {
+	j := d.Job
 	out := map[string]any{
 		"job": j.ID, "title": j.Title, "company": j.Company, "location": j.Location, "status": j.Status,
-		"applied_on": j.AppliedOn, "links": d.links, "notes": j.Notes, "posted_on": j.PostedOn,
-		"deadline": j.Deadline, "checked_on": j.CheckedOn, "history": d.history,
+		"applied_on": j.AppliedOn, "links": d.Links, "notes": j.Notes, "posted_on": j.PostedOn,
+		"deadline": j.Deadline, "checked_on": j.CheckedOn, "history": d.History,
 	}
-	if d.checked {
-		v := d.assessed.Verdict
+	if d.Checked {
+		v := d.Assessment.Verdict
 		out["verdict"], out["rows"], out["ask_employer"], out["quick"] = v.Verdict, v.Rows, v.Notes, v.Quick
-		out["score"], out["resume"] = d.assessed.Score, d.assessed.Resume
+		out["score"], out["resume"] = d.Assessment.Score, d.Assessment.Resume
 	}
 	return out
 }
 
-func (a *App) printDetail(d *jobDetail) {
-	if d.checked {
-		a.print(&check.Outcome{Assessment: d.assessed, Job: d.job})
+func (a *App) printDetail(d *check.Record) {
+	if d.Checked {
+		a.print(&check.Outcome{Assessment: d.Assessment, Job: d.Job})
 	} else {
-		head := d.job.Title + " · " + d.job.Company
-		if d.job.Location != "" {
-			head += " · " + d.job.Location
+		head := d.Job.Title + " · " + d.Job.Company
+		if d.Job.Location != "" {
+			head += " · " + d.Job.Location
 		}
-		fmt.Fprintf(a.Out, "\n%s\n%s, not checked by jobproof yet\n", head, d.job.Status)
+		fmt.Fprintf(a.Out, "\n%s\n%s, not checked by jobproof yet\n", head, d.Job.Status)
 	}
-	for _, l := range d.links {
+	for _, l := range d.Links {
 		fmt.Fprintf(a.Out, "\n%s", l)
 	}
-	if d.job.Notes != "" {
-		fmt.Fprintf(a.Out, "\n\nNotes:\n%s", d.job.Notes)
+	if d.Job.Notes != "" {
+		fmt.Fprintf(a.Out, "\n\nNotes:\n%s", d.Job.Notes)
 	}
 	fmt.Fprint(a.Out, "\n\nHistory:\n")
-	for _, e := range d.history {
+	for _, e := range d.History {
 		fmt.Fprintf(a.Out, "  %s  %s  %s\n", e.At[:min(len(e.At), len("2006-01-02"))], e.What, strings.ReplaceAll(e.Detail, "_", " "))
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/reading"
+	"github.com/DalyChouikh/jobproof/internal/source"
 	"github.com/DalyChouikh/jobproof/internal/store"
 )
 
@@ -68,6 +69,9 @@ func (a *App) checkLink(c *check.Checker, link string) error {
 	var unreadable *check.UnreadableError
 	if errors.As(err, &unreadable) {
 		return fmt.Errorf("%w. Copy its text into a file and run: jobproof check %s --text <file> --title \"…\" --company \"…\" --location \"…\"", err, unreadable.URL)
+	}
+	if errors.Is(err, source.ErrNeverOpened) {
+		return fmt.Errorf("%w. Copy the text of the job and use --text", err)
 	}
 	if err != nil {
 		return err

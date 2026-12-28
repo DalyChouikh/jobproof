@@ -28,6 +28,7 @@ type App struct {
 	Version  string
 	Now      func() time.Time
 	Reader   *source.Reader
+	Screen   func() error // opens the full-screen app; nil outside a terminal
 	json     bool
 }
 
@@ -57,6 +58,9 @@ func (a *App) Run(args []string) int {
 
 func (a *App) run(args []string) error {
 	if len(args) == 0 {
+		if a.Screen != nil && !a.json {
+			return a.Screen()
+		}
 		return a.help(nil)
 	}
 	name, rest := args[0], args[1:]

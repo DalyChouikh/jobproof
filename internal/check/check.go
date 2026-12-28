@@ -161,6 +161,35 @@ func Stored(j *store.Job) (Assessment, bool) {
 	return a, true
 }
 
+// Record is everything the tracker knows about one job.
+type Record struct {
+	Assessment
+	Checked     bool // false for imported jobs, which have no Assessment
+	Job         *store.Job
+	Links       []string
+	History     []store.Event
+	AppliedHere []*store.Job
+}
+
+func ReadRecord(st *store.Store, id int64) (*Record, error) {
+	var r Record
+	var err error
+	if r.Job, err = st.Get(id); err != nil {
+		return nil, err
+	}
+	if r.Links, err = st.Links(id); err != nil {
+		return nil, err
+	}
+	if r.History, err = st.History(id); err != nil {
+		return nil, err
+	}
+	if r.AppliedHere, err = st.Applied(r.Job.Company, id); err != nil {
+		return nil, err
+	}
+	r.Assessment, r.Checked = Stored(r.Job)
+	return &r, nil
+}
+
 func (c *Checker) quick(p *posting.Posting) (*Outcome, error) {
 	a := assess(p, nil, nil, c.profile, c.now())
 	st, err := store.Open(c.dir, c.now)

@@ -60,6 +60,18 @@ func init() {
 	}
 }
 
+// Countries returns every country code, sorted by English name.
+func Countries() []string {
+	var out []string
+	for code := range english {
+		if code != EU {
+			out = append(out, code)
+		}
+	}
+	sort.Slice(out, func(a, b int) bool { return english[out[a]] < english[out[b]] })
+	return out
+}
+
 func Name(code string) string {
 	if n, ok := english[code]; ok {
 		return n

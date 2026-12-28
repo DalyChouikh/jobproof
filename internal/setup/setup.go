@@ -204,7 +204,8 @@ func (s *Session) Profile() *profile.Profile { return s.p }
 
 func (s *Session) Dir() string { return s.dir }
 
-func (s *Session) questions() []*Question {
+// Questions are the ones that fit what the user is looking for.
+func (s *Session) Questions() []*Question {
 	var out []*Question
 	for _, q := range Questions() {
 		if q.applies == nil || q.applies(s.p) {
@@ -221,7 +222,7 @@ func (s *Session) done(id string) bool {
 // Next returns the first question without a confirmed answer, with its place in
 // the list. It returns nil when the setup is finished.
 func (s *Session) Next() (q *Question, step, of int) {
-	list := s.questions()
+	list := s.Questions()
 	for i, q := range list {
 		if !s.done(q.ID) {
 			of = len(list)
@@ -236,7 +237,7 @@ func (s *Session) Next() (q *Question, step, of int) {
 
 func (s *Session) question(id string) (*Question, error) {
 	var ids []string
-	for _, q := range s.questions() {
+	for _, q := range s.Questions() {
 		if q.ID == id {
 			return q, nil
 		}
@@ -364,6 +365,14 @@ func (s *Session) Redo(id string) error {
 	s.state.Done = left
 	s.drop(id)
 	return s.write()
+}
+
+// Limits says what the rules don't cover yet for this user, if anything.
+func Limits(p *profile.Profile) string {
+	if internship(p) {
+		return ""
+	}
+	return "the rules are finished for internships. For other jobs I check if it's open, languages, start and the right to work."
 }
 
 func Summary(p *profile.Profile) [][2]string {
