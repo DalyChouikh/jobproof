@@ -1,6 +1,6 @@
 module github.com/DalyChouikh/jobproof
 
-go 1.26.0
+go 1.27.3
 
 require (
 	charm.land/bubbles/v2 v2.2.2
@@ -8,6 +8,7 @@ require (
 	charm.land/lipgloss/v2 v2.1.1
 	github.com/charmbracelet/x/ansi v0.12.0
 	github.com/charmbracelet/x/term v0.2.2
+	github.com/giraffesyo/pdf v0.10.0
 	github.com/goccy/go-yaml v1.19.2
 	github.com/ncruces/go-sqlite3 v0.39.1
 	golang.org/x/net v0.65.0
