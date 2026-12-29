@@ -15,8 +15,8 @@ h2{font-size:1.05em;font-weight:600;margin:1em 0 .35em;border-bottom:1px solid #
 h3{font-size:1em;font-weight:600;margin-top:.45em;break-after:avoid}
 p.headline{font-size:1.1em;margin-bottom:.15em}
 p.detail{color:#333;break-after:avoid}
-ul{padding-left:1.2em;list-style:"•\00a0\00a0"}
-li{break-inside:avoid}
+ul{padding-left:.95em;list-style:"•\00a0"}
+li{padding-left:.25em;break-inside:avoid}
 p.contact{margin-bottom:%s}
 p.text{margin-bottom:%s;white-space:pre-line}
 b{font-weight:600}

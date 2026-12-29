@@ -1,11 +1,13 @@
 package tui
 
 import (
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/DalyChouikh/jobproof/internal/application"
 	"github.com/DalyChouikh/jobproof/internal/profile"
@@ -119,14 +121,23 @@ const (
 )
 
 // folder asks where letters and resumes go.
+// folderLabel keeps the end of a long path, because that is where two folders differ.
+func folderLabel(name, path string) string {
+	const column, room = 16, 58
+	if hidden := ansi.StringWidth(path) - room; hidden > 0 {
+		path = ansi.TruncateLeft(path, hidden+1, "…")
+	}
+	return fmt.Sprintf("%-*s%s", column, name, path)
+}
+
 func folder(env Env, l *look, now string) []question {
 	picked := usualFolder
 	return []question{
 		{
 			ask: func() asker {
-				f := &setup.Field{Ask: "Where do your letters and resumes go?", Hint: "If Windows blocks a folder, choose another one here, or allow jobproof under “Controlled folder access” in Windows Security.", Options: []setup.Option{{Value: usualFolder, Label: env.Desk.Files + "  the usual one"}}}
+				f := &setup.Field{Ask: "Where do your letters and resumes go?", Hint: "If Windows blocks a folder, choose another one here, or allow jobproof under “Controlled folder access” in Windows Security.", Options: []setup.Option{{Value: usualFolder, Label: folderLabel("The usual one", env.Desk.Files)}}}
 				if env.Desk.Spare != "" && env.Desk.Spare != env.Desk.Files {
-					f.Options = append(f.Options, setup.Option{Value: spareFolder, Label: env.Desk.Spare})
+					f.Options = append(f.Options, setup.Option{Value: spareFolder, Label: folderLabel("In your home", env.Desk.Spare)})
 				}
 				label := "Another folder"
 				switch now {
@@ -134,7 +145,7 @@ func folder(env Env, l *look, now string) []question {
 				case env.Desk.Spare:
 					picked = spareFolder
 				default:
-					picked, label = ownFolder, "Another folder  now "+now
+					picked, label = ownFolder, folderLabel(label, now)
 				}
 				f.Options = append(f.Options, setup.Option{Value: ownFolder, Label: label})
 				f.Picked = []string{picked}
