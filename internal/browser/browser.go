@@ -116,7 +116,8 @@ func shortened(s string) string {
 	return s
 }
 
-func (b *Browser) open(ctx context.Context, path, link string) (address, content string, err error) {
+// start opens an empty tab in a new browser. Stop closes both.
+func (b *Browser) start(ctx context.Context, path string) (tab context.Context, stop func()) {
 	options := append(chromedp.DefaultExecAllocatorOptions[:],
 		chromedp.ExecPath(path),
 		chromedp.StartTimeout(b.patience.untilStarted),
@@ -125,11 +126,18 @@ func (b *Browser) open(ctx context.Context, path, link string) (address, content
 		chromedp.Flag("blink-settings", "imagesEnabled=false"),
 		chromedp.Flag("host-rules", "MAP linkedin.com ~NOTFOUND, MAP *.linkedin.com ~NOTFOUND, MAP lnkd.in ~NOTFOUND"),
 	)
-	ctx, stop := chromedp.NewExecAllocator(ctx, append(options, b.options...)...)
-	defer stop()
+	ctx, closeBrowser := chromedp.NewExecAllocator(ctx, append(options, b.options...)...)
 	silent := func(string, ...any) {}
 	ctx, closeTab := chromedp.NewContext(ctx, chromedp.WithLogf(silent), chromedp.WithErrorf(silent))
-	defer closeTab()
+	return ctx, func() {
+		closeTab()
+		closeBrowser()
+	}
+}
+
+func (b *Browser) open(ctx context.Context, path, link string) (address, content string, err error) {
+	ctx, stop := b.start(ctx, path)
+	defer stop()
 
 	if err := prepare(ctx); err != nil {
 		return "", "", fmt.Errorf("%w: %w", errStart, err)
