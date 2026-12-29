@@ -6,18 +6,18 @@ Give it a link to a job. It tells you if you can really apply, and shows the sen
 $ jobproof check https://jobs.example.com/northwind/backend-intern
 
 Backend Engineering Intern · Northwind Labs · Hamburg, Germany
-ASK FIRST   65/100   send: Go
+ASK FIRST   65/100   send: CV Backend.pdf
 
   ✓ Open           The page still shows the job
   ✓ Studies        It wants a student, with no place given
-  ✓ Language       It asks for English, and you have it
+  ✓ Language       It asks for English B2; yours is B2
   ? Language       It isn't clear if German is required or only useful
                    “German (B1), useful for calls with the people on site”
   ✓ Start          It starts in March 2027
   ✓ Length         It lasts 6 months
 ```
 
-Many job tools score how well your skills match. jobproof first checks what stops people before anyone reads their skills: the job is closed, it wants a student of another country, it needs fluent German, it lasts twelve months and you have six.
+Many job tools score how well your skills match. jobproof first checks what stops people before anyone reads their skills: the job is closed, it wants a student of another country, it needs fluent German, it asks for five years of experience, it lasts twelve months and you have six.
 
 It never applies for you and never sends anything.
 
@@ -35,12 +35,20 @@ Or download it for Windows, macOS or Linux from [Releases](https://github.com/Da
 jobproof
 ```
 
-That opens the app. It first asks a few questions about you: you pick countries, dates, languages and skills from lists, and type only what can't be listed. Then paste a link to a job and read the proof. The app also keeps your list of jobs, with their status and history. Every key you can press is shown at the bottom.
+That opens the app. It starts with your resume:
+
+1. Let it look for the file by name in Desktop, Documents and Downloads, or give the path. It reads PDF, Word (.docx), OpenDocument and text, and you can pick several.
+2. Check one page with everything it found: jobs, projects, studies, degree, skills, languages and links. Change what is wrong. Nothing is saved before your yes.
+3. Answer what a resume rarely says: what you look for, when you can start, where you want to work, where you already may, and what you never want. You pick from lists and type only what can't be listed.
+
+No resume? Pick your skills from a list and add your projects by hand.
+
+Then paste a link to a job and read the proof. For each job you also see which of your projects proves which skill, what is missing, and which of your resumes to send. The app keeps your list of jobs, with their status and history. Every key you can press is shown at the bottom.
 
 Everything also works as a command, for scripts and AI agents:
 
 ```
-jobproof setup           # the same questions, like a chat
+jobproof setup           # the same setup, like a chat
 jobproof check <link>
 jobproof check --ai <link>   # your own AI reads the ad too
 jobproof list
@@ -55,6 +63,15 @@ When can you start, and how long can it last?
 I understood: You can start from February to April 2027, for 4 to 6 months.
 Is that right? Say yes, or type it again:
 ```
+
+## Nothing invented
+
+jobproof keeps only what it can show you:
+
+- What it says about you is in your file, in your words, or in what you picked. If you let an AI read your resume too, every job, project and skill it names must be in the file, or it's dropped.
+- Every "can't apply" comes with the sentence that proves it, or with a page that shows the job is closed.
+- The score counts only what the ad states and your profile answers. The rest is shown as "–" and counts neither for nor against you.
+- When something isn't clear, the answer is "ask first", never "can't apply".
 
 ## The full check, with your own AI
 
@@ -90,7 +107,19 @@ jobproof has no account, no server and no API key.
 | Ask first | Something isn't clear. You get the question to send |
 | Can't apply | Something stops you, and here is the proof |
 
-When an ad doesn't mention something, that's a note, not a verdict. The score from 0 to 100 only sorts your list. It never changes a verdict. When an ad asks for "AWS, GCP or Azure", one of them is enough, and lacking a skill that is only a plus costs nothing.
+When an ad doesn't mention something, that's a note, not a verdict. Years of experience and a degree never lead to "can't apply" on their own, because companies often take people with less.
+
+The score from 0 to 100 only sorts your list, and never changes a verdict. It's the share of the points that could be checked, and each part says why:
+
+```
+Skills    27/40  you have 2 of the 3 it asks for
+Area      20/20  Backend is what you look for
+Dates     –      the ad gives no dates
+Language  15/15  you speak what it asks for
+Location  10/10  you picked Germany
+```
+
+When an ad asks for "AWS, GCP or Azure", one of them is enough. Lacking a skill that is only a plus costs nothing, and a skill that the ad only mentions, such as a customer's name, isn't counted.
 
 ## Which links work
 
@@ -105,13 +134,17 @@ For a page it can't read, paste the ad: `jobproof check <link> --text ad.txt --t
 
 ## Your data
 
-Everything stays in one folder on your computer: `profile.yaml`, `facts.md` and `rules.yaml`, which you can edit, and `tracker.db` with your jobs. `jobproof setup --show` tells you where it is. Set `JOBPROOF_HOME` to use another folder. `jobproof export` writes all your jobs as JSON or CSV.
+Everything stays in one folder on your computer: `profile.yaml`, `career.yaml`, `facts.md` and `rules.yaml`, which you can edit, and `tracker.db` with your jobs. `jobproof setup --show` tells you where it is. Set `JOBPROOF_HOME` to use another folder. `jobproof export` writes all your jobs as JSON or CSV.
 
-jobproof itself connects only to the job page you give it. For a full check, your AI gets the text of the ad, your skills and the kinds of work you want, under that AI's terms. An agent that runs jobproof sees what jobproof prints.
+Your resume stays where it is. jobproof remembers its path and what you confirmed, and leaves out your phone number, address, birth date, nationality and photo.
+
+jobproof itself connects only to the job page you give it. For a full check, your AI gets the text of the ad and nothing about you. It gets your resume only if you ask for that in the setup, and then the whole text, under that AI's terms. An agent that runs jobproof sees what jobproof prints.
 
 ## What's not there yet
 
-- The rules are finished for internships. For other jobs it checks if the job is open, languages, start and the right to work.
+- Internships are checked most closely. For other jobs it doesn't look at your notice period, salary or driving licence.
+- It doesn't write a resume or a letter for you.
+- It can't read a scanned resume or an old `.doc` file. Export it as PDF or `.docx`.
 - It reads ads in English, German, French and Spanish.
 - It doesn't search for jobs yet. That's next.
 - Only Claude Code and Codex can do the full check from inside jobproof. Others can use the skill.

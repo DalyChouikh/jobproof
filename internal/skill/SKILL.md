@@ -15,6 +15,11 @@ If `jobproof` isn't found, tell the user how to install it from https://github.c
 
 Run `jobproof setup --next --json`. It gives one question. Repeat until `"done": true`.
 
+**When `kind` is `file`:** ask where the user's resume is, or look for it only if they say you may. Then:
+1. Send the full path of each file: `jobproof setup --answer files --values '{"paths":["/home/sami/CV.pdf"]}' --json`. Without a resume send `{"paths":[]}`.
+2. jobproof reads the files on this computer. `waiting` lists what it found; nothing of it is saved yet. Show every `understood` sentence as it is, ask which ones are right, and run `after_yes` with only those.
+3. If something is wrong or missing, read the file yourself and send a better answer for that question, as for `text` below. jobproof refuses a job or project whose words aren't in its file.
+
 **When `kind` is `choice` or `multi`:** offer the options with your question tool if you have one, otherwise as a short numbered list. Send the pick; it is saved at once:
 `jobproof setup --answer looking --values '{"choice":"internship"}' --json`
 For `multi` use `{"choices":["backend","ai"]}`.
@@ -27,7 +32,9 @@ For `multi` use `{"choices":["backend","ai"]}`.
 
 Never confirm for the user. If they answer several questions in one message, send each answer, show all the sentences together, and confirm the ones they accept.
 
-For `skills`, the user can give you a resume file. Read it yourself and send only skills that are in it. For values that are long or hard to quote in the shell, use `--values -` and pass the JSON on standard input.
+For `career`, give each entry the name of the `file` it comes from, and copy its title and lines exactly. Leave `file` out only for what the user told you in this chat. Never add a skill, a number or a date that isn't in the file or in the user's words, and never save a birth date, a photo, a nationality, a marital status, a phone number or a street address.
+
+For values that are long or hard to quote in the shell, use `--values -` and pass the JSON on standard input.
 
 To change an answer later, send a new one for the same question. It works the same way, with the same yes.
 
@@ -39,10 +46,12 @@ To change an answer later, send a new one for the same question. It works the sa
    - Leave a part out when the ad doesn't say it. Don't fill it with a guess.
    - "useful", "nice to have" and "is a plus" are not `required`. "German and/or English" is `one_of` for both.
    - Mention every language the ad asks for, also the ones the user speaks.
-   - In `fit`, `skills` is how much of what the ad needs the user knows. One of several alternatives is enough ("AWS, GCP or Azure"), and lacking what is only a plus costs nothing.
+   - `kind`, `experience` and `degree` are what the job is and asks for, not what the user has. Leave them out when they are only a plus.
+   - In `skills`, put alternatives together in one `any_of` ("AWS, GCP or Azure"). Use `not_asked` for a skill the ad only mentions, such as a customer or the team's own tools. The quote must name every skill in `any_of`.
+   - Give no opinion on how well the user fits. jobproof compares the ad with the profile itself.
    - Without `next_step` the answer is complete, for example because the same ad was read before.
 3. If `dropped` lists something, fix the quote once and run `judge` again.
-4. Tell the user the verdict first, then the rows that aren't "can_apply" with their quote, then the score, the resume to send, and the questions worth asking the employer. In `unmet_needs`, knowing any one of `any_of` would do, and a `plus` costs no points. Pass on every warning. Don't change the verdict or soften it.
+4. Tell the user the verdict first, then the rows that aren't "can_apply" with their quote, then the score, the resume to send with its `resume_path`, and the questions worth asking the employer. In the score, a part that is `unknown` wasn't stated in the ad or the profile, so it doesn't count. `met_needs` says in which job or project the user can prove a skill; without `in` they only listed it. In `unmet_needs`, knowing any one of `any_of` would do, and a `plus` costs no points. Pass on every warning. Don't change the verdict or soften it.
 
 If the page can't be read, ask the user to paste the ad, or open it with your own browser if you have one. Then: `jobproof check "<link>" --text - --title "…" --company "…" --location "…" --json`. Add `--open` only if you or the user saw a working apply button. Never open LinkedIn yourself, and never try to pass a human check.
 
