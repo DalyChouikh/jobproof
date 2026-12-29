@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -29,12 +28,6 @@ type job struct {
 	choosingAI  bool
 	reader      *reader
 	wait        spinner.Model
-}
-
-type reader struct {
-	name string
-	stop context.CancelFunc
-	done chan struct{}
 }
 
 type recordMsg struct {
@@ -131,6 +124,10 @@ func (j *job) press(msg tea.KeyPressMsg) tea.Cmd {
 		if j.record != nil {
 			return j.env.visit(j.record.Job.URL)
 		}
+	case "w":
+		if j.canWrite() {
+			return open(newTexts(j.env, j.look, j.id))
+		}
 	default:
 		j.scroll(msg)
 	}
@@ -155,8 +152,7 @@ func (j *job) read() tea.Cmd {
 	if err != nil {
 		return fail(err)
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	r := &reader{by.Name(), cancel, make(chan struct{})}
+	ctx, r := newReader(by.Name())
 	j.reader = r
 	env, id := j.env, j.id
 	return tea.Batch(j.wait.Tick, func() tea.Msg {
@@ -174,13 +170,7 @@ func (j *job) stop() {
 	j.reader = nil
 }
 
-// quit waits, because an AI that outlives the app costs the user for nothing.
-func (j *job) quit() {
-	if r := j.reader; r != nil {
-		j.stop()
-		<-r.done
-	}
-}
+func (j *job) quit() { j.reader.quit() }
 
 func (j *job) finish(err error) tea.Cmd {
 	name := j.reader.name
@@ -200,7 +190,11 @@ func (j *job) canRecheck() bool {
 	return j.reader == nil && j.record != nil && j.record.Job.URL != ""
 }
 
+func (j *job) canWrite() bool { return j.reader == nil && j.record != nil && j.record.Checked }
+
 func (j *job) keys() []key.Binding {
+	write := bind("w", "resume and texts", "w")
+	write.SetEnabled(j.canWrite())
 	again := bind("r", "check again", "r")
 	again.SetEnabled(j.canRecheck())
 	full := bind("a", "full check with AI", "a")
@@ -211,7 +205,7 @@ func (j *job) keys() []key.Binding {
 	if j.reader != nil {
 		leave = bind("esc", "stop reading", "esc")
 	}
-	return []key.Binding{bind("↑↓", "scroll", "up", "down"), full, bind("s", "change status", "s"), page, again, leave}
+	return []key.Binding{bind("↑↓", "scroll", "up", "down"), full, write, bind("s", "change status", "s"), page, again, leave}
 }
 
 func (j *job) view(width, height int) string { return j.draw(width, height, j.note()) }

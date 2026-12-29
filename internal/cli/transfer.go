@@ -64,6 +64,9 @@ func (a *App) export(args []string) error {
 		if j.History, err = st.History(j.ID); err != nil {
 			return err
 		}
+		if j.Texts, err = st.Texts(j.ID); err != nil {
+			return err
+		}
 	}
 	if jobs == nil {
 		jobs = []*store.Job{}
