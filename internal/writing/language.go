@@ -34,9 +34,10 @@ func LanguageFor(ad string) string {
 var languageFiles embed.FS
 
 type greeting struct {
-	To  string `yaml:"to"`
-	All string `yaml:"all"`
-	End string `yaml:"end"`
+	To      string `yaml:"to"`
+	Company string `yaml:"company"` // empty where nobody writes to a company like that
+	All     string `yaml:"all"`
+	End     string `yaml:"end"`
 }
 
 type email struct {
@@ -173,18 +174,28 @@ func (t *tongue) speech(name string) string {
 	return display.Languages(language.MustParse(t.Code)).Name(tag)
 }
 
-func (t *tongue) greet(o Order) (hello, bye string) {
+func (t *tongue) greet(o Order, company string) (hello, bye string) {
 	g := t.Mail
 	if o.Kind == Letter {
 		g = t.Letter
 	}
 	to := strings.Trim(strings.Join(strings.Fields(o.To), " "), ",: ")
-	values := map[string]any{"To": to, "Woman": strings.HasPrefix(to, "Frau "), "Man": strings.HasPrefix(to, "Herr ")}
-	hello = g.All
-	if to != "" {
+	values := map[string]any{"To": to, "Company": company, "Woman": strings.HasPrefix(to, "Frau "), "Man": strings.HasPrefix(to, "Herr ")}
+	switch {
+	case to != "":
 		hello = fill(g.To, values)
+	case company != "" && g.Company != "":
+		hello = fill(g.Company, values)
+	default:
+		hello = g.All
 	}
 	return hello, fill(g.End, values)
+}
+
+// Greeting is how a text starts when nobody's name is known.
+func Greeting(k Kind, language, company string) string {
+	hello, _ := tongues[LanguageFor(language)].greet(Order{Kind: k}, posting.CompanyName(company))
+	return hello
 }
 
 // afterGreeting starts small where the greeting ends with a comma and the sentence goes

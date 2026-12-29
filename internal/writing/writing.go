@@ -25,6 +25,10 @@ const (
 	NewDate     Kind = "new-date"
 	Withdraw    Kind = "withdraw"
 	Decline     Kind = "decline"
+
+	// Summary is the headline and the summary on top of a resume. It goes into a file, so
+	// it isn't one of the texts to pick from.
+	Summary Kind = "summary"
 )
 
 var Kinds = []Kind{Letter, Answer, Application, Question, FollowUp, Thanks, NewDate, Withdraw, Decline, Email}
@@ -44,11 +48,12 @@ var kinds = map[Kind]struct {
 	NewDate:     {"Email to ask for another interview date", 150, "days and times that work for you"},
 	Withdraw:    {"Email to withdraw your application", 120, ""},
 	Decline:     {"Email to turn down an offer", 120, ""},
+	Summary:     {"Headline and summary of a resume", 75, ""},
 }
 
 func KindOf(s string) (Kind, error) {
 	k := Kind(strings.ReplaceAll(strings.ToLower(strings.TrimSpace(s)), "_", "-"))
-	if _, ok := kinds[k]; ok {
+	if slices.Contains(Kinds, k) {
 		return k, nil
 	}
 	return "", fmt.Errorf("I can't write %q; use one of: %s", s, strings.Join(names(), ", "))
@@ -66,7 +71,7 @@ func (k Kind) Label() string { return kinds[k].label }
 
 // Ready tells the texts that fixed rules write whole. The others need the user or
 // their AI.
-func (k Kind) Ready() bool { return !slices.Contains([]Kind{Letter, Answer, Email}, k) }
+func (k Kind) Ready() bool { return !slices.Contains([]Kind{Letter, Answer, Email, Summary}, k) }
 
 // Limit is what a form allows. Zero means that it doesn't say.
 type Limit struct {

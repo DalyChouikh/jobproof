@@ -42,6 +42,7 @@ type guide struct {
 		For        []Kind `yaml:"for"`
 		From       string `yaml:"from"`
 		Internship bool   `yaml:"internship"`
+		User       bool   `yaml:"user"` // only the user can do it, not who writes the text
 		Say        string `yaml:"say"`
 	} `yaml:"tips"`
 	Avoid  []phrases `yaml:"avoid"`
@@ -63,9 +64,16 @@ func (g *guide) tip(from, say string) Tip {
 }
 
 func Tips(k Kind, internship bool) []Tip {
+	return append(tipsFor(k, internship, false), tipsFor(k, internship, true)...)
+}
+
+// UserTips are only about what the user does with the finished text.
+func UserTips(k Kind) []Tip { return tipsFor(k, false, true) }
+
+func tipsFor(k Kind, internship, user bool) []Tip {
 	var out []Tip
 	for _, t := range advice.Tips {
-		if slices.Contains(t.For, k) && (internship || !t.Internship) {
+		if slices.Contains(t.For, k) && (internship || !t.Internship) && t.User == user {
 			out = append(out, advice.tip(t.From, t.Say))
 		}
 	}

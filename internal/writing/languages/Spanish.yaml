@@ -6,8 +6,8 @@ one: "en {{.From}}"
 range: "entre {{.From}} y {{.To}}"
 length: "{{if .Min}}entre {{.Min}} y {{end}}{{.Max}} {{if eq .Max 1}}mes{{else}}meses{{end}}"
 letter_file: "Carta de presentación"
-letter: {to: "Buenos días, {{.To}}:", all: "Buenos días:", end: "Un cordial saludo,"}
-mail: {to: "Buenos días, {{.To}}:", all: "Buenos días:", end: "Un cordial saludo,"}
+letter: {to: "Buenos días, {{.To}}:", company: "Estimado equipo de {{.Company}}:", all: "Buenos días:", end: "Un cordial saludo,"}
+mail: {to: "Buenos días, {{.To}}:", company: "Estimado equipo de {{.Company}}:", all: "Buenos días:", end: "Un cordial saludo,"}
 start: "Puedo empezar {{.Start}}{{if .Length}} y quedarme {{.Length}}{{end}}."
 talk: "Estoy disponible para hablar con ustedes."
 subject: "Candidatura: {{.Title}}"

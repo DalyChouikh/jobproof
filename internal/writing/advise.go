@@ -39,8 +39,11 @@ func (b *Brief) advise(text, free string, whole bool) []Finding {
 	words, _ := Size(text)
 	if most := kinds[b.Order.Kind].longs; most > 0 && words > most {
 		from := "mit-mail"
-		if b.Order.Kind == Letter {
+		switch b.Order.Kind {
+		case Letter:
 			from = "eures"
+		case Summary:
+			from = "pitt"
 		}
 		tip(from, "", "It has %d words. About %d is the most that people read here.", words, most)
 	}
@@ -61,7 +64,7 @@ func (b *Brief) advise(text, free string, whole bool) []Finding {
 	if n := strings.Count(text, "—") + strings.Count(text, " – "); n > mostDashes {
 		tip("wikipedia", "—", "There are %d long dashes. Chatbots use many; a full stop or a comma often does.", n)
 	}
-	if b.Order.Kind == Letter && b.Company != "" && !quote.In(text, b.Company) {
+	if b.Order.Kind == Letter && b.Company != "" && !quote.In(withoutGreeting(text), b.Company) {
 		tip("paris", "", "The letter never names %s, so it reads as if it could go to anybody.", b.Company)
 	}
 	if company, n := b.repeated(text); n >= fewestRepeated {
