@@ -139,6 +139,9 @@ func (p *prompt) finish(values []string) ([]string, bool) {
 		p.error = sentence(err.Error())
 		if p.field.Many {
 			p.error = "Pick at least one with space, then press enter."
+			if p.count() == 0 {
+				p.error = "Type it first, then press enter."
+			}
 		}
 		return nil, false
 	}
@@ -242,7 +245,7 @@ func (p *prompt) summary() string {
 		labels[i] = v
 		for _, o := range p.field.Options {
 			if o.Value == v {
-				labels[i] = o.Label
+				labels[i], _, _ = strings.Cut(o.Label, "  ")
 			}
 		}
 	}
@@ -252,6 +255,9 @@ func (p *prompt) summary() string {
 func (p *prompt) options(width, height int) string {
 	n := p.count()
 	if n == 0 {
+		if p.query() == "" {
+			return p.look.dim.Render("  Nothing here yet. Type it above, then press enter.")
+		}
 		return p.look.dim.Render("  Nothing matches. Press esc to see everything.")
 	}
 	if n > height {

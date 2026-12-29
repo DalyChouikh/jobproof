@@ -12,20 +12,22 @@ import (
 // Experience is the number of years the job asks for.
 type Experience struct {
 	Years int    `json:"years"`
+	Most  int    `json:"most,omitempty"` // when it depends, as in "5 years, or 3 with a PhD"
 	Quote string `json:"quote"`
 }
 
 // Degree is the lowest one that is enough.
 type Degree struct {
 	Lowest string `json:"lowest"`
-	Equal  bool   `json:"equal,omitempty"` // the same experience is enough, too
+	Equal  bool   `json:"equal,omitempty"` // an equivalent is enough, too
 	Quote  string `json:"quote"`
 }
 
 // Graduation is the years in which the job wants people to finish their studies.
 type Graduation struct {
 	From  int    `json:"from"`
-	To    int    `json:"to,omitempty"` // 0 means "or later"
+	To    int    `json:"to,omitempty"`    // 0 means "or later"
+	Exact bool   `json:"exact,omitempty"` // it names months or seasons, not only years
 	Quote string `json:"quote"`
 }
 
@@ -50,9 +52,10 @@ var (
 	aboutYou     = regexp.MustCompile(`(?i)\b(you|your|you're|vous|votre|vos|tu|ton|sie|ihre?|du|deine?|tienes|tu|candidates?|must|required?|minimum|at least|au moins|mindestens)\b`)
 	notNeeded    = regexp.MustCompile(`(?i)(don['’]t need|do not need|not (?:need|required|necessary)|isn['’]t (?:needed|required)|no (?:prior |previous )?experience|contract of|\bcdd\b|years? (?:old|ago)|anniversary|warranty|vesting|visa)`)
 	preferred    = regexp.MustCompile(`(?i)(preferred|preferably|\bideal(?:ly)?\b|idéalement|idealerweise|desirable|would be (?:great|nice))`)
-	sameWorth    = regexp.MustCompile(`(?i)(or (?:an? )?(?:equivalent|equal|similar|comparable)|equivalent (?:practical |work |professional )?experience|ou (?:expérience )?équivalent|oder (?:eine )?(?:vergleichbar|gleichwertig|ähnlich)|o equivalente|or relevant experience)`)
+	sameWorth    = regexp.MustCompile(`(?i)(or \d{1,2}\+? years|or (?:an? )?(?:equivalent|equal|similar|comparable)|equivalent (?:practical |work |professional )?experience|ou (?:expérience )?équivalent|oder (?:eine )?(?:vergleichbar|gleichwertig|ähnlich)|o equivalente|or relevant experience)`)
 	graduates    = regexp.MustCompile(`(?i)(graduat|class of|diplômé|diplomation|absolvent|abschluss (?:im|in))`)
 	calendarYear = regexp.MustCompile(`\b20[2-4]\d\b`)
+	partOfYear   = regexp.MustCompile(`(?i)\b(spring|summer|fall|autumn|winter|semester|january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec|janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre|printemps|été|automne|hiver|sommer|herbst|frühjahr|juni|juli|oktober|dezember)\b`)
 	orLater      = regexp.MustCompile(`(?i)(or later|or beyond|and beyond|onwards?|or after|not? (?:earlier|before)|ou (?:après|plus tard)|oder später)`)
 	seniorTitle  = regexp.MustCompile(`(?i)(?:^|[^\pL(])(senior|sr\.?|lead|principal|staff|head of|director|vp|chief|confirmé\w*|expérimenté\w*|erfahrene\w*)(?:$|[^\pL)])`)
 	juniorTitle  = regexp.MustCompile(`(?i)\b(junior|graduate|entry[ -]level|débutant\w*|new grad)\b`)
@@ -82,8 +85,11 @@ func (f *Facts) level(s string, plus bool) {
 		return
 	}
 	others := aboutCompany.MatchString(s) && !aboutYou.MatchString(s)
-	if y := years(s); y > 0 && !others && (f.Experience == nil || y > f.Experience.Years) {
-		f.Experience = &Experience{y, s}
+	if least, most := years(s); least > 0 && !others && (f.Experience == nil || least > f.Experience.Years) {
+		f.Experience = &Experience{Years: least, Quote: s}
+		if most > least {
+			f.Experience.Most = most
+		}
 	}
 	if d := terms.FindDegrees(s); f.Degree == nil && len(d) > 0 && d[0] != "school" && !others {
 		f.Degree = &Degree{d[0], sameWorth.MatchString(s), s}
@@ -95,7 +101,7 @@ func (f *Facts) level(s string, plus bool) {
 			found = append(found, n)
 		}
 		if len(found) > 0 && slices.Max(found)-slices.Min(found) <= longestSpan {
-			f.Graduation = &Graduation{slices.Min(found), slices.Max(found), s}
+			f.Graduation = &Graduation{slices.Min(found), slices.Max(found), partOfYear.MatchString(s), s}
 			if orLater.MatchString(s) {
 				f.Graduation.To = 0
 			}
@@ -103,18 +109,21 @@ func (f *Facts) level(s string, plus bool) {
 	}
 }
 
-// years takes the smallest number: "a Master's with 5 years, or a PhD with 3".
-func years(s string) int {
+func years(s string) (least, most int) {
 	if !workTalk.MatchString(s) || notNeeded.MatchString(s) {
-		return 0
+		return 0, 0
 	}
-	least := 0
 	for _, m := range yearsRE.FindAllStringSubmatch(s, -1) {
-		if n := countOf(m[1]); n > 0 && n <= mostYears && (least == 0 || n < least) {
+		n := countOf(m[1])
+		if n == 0 || n > mostYears {
+			continue
+		}
+		if least == 0 || n < least {
 			least = n
 		}
+		most = max(most, n)
 	}
-	return least
+	return least, most
 }
 
 func countOf(s string) int {

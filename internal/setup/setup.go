@@ -27,6 +27,7 @@ const (
 	File   Kind = "file"
 )
 
+// Option has a Label that may go on after two spaces, with words that only explain it.
 type Option struct {
 	Value string `json:"value"`
 	Label string `json:"label"`

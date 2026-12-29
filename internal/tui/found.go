@@ -139,7 +139,7 @@ func (f *found) finish(msg secondMsg) tea.Cmd {
 	f.unread, f.list = nil, scroll{at: len(f.session.Waiting())}
 	f.news = f.reading + " read it too."
 	if n := len(msg.second.Dropped); n > 0 {
-		f.news += fmt.Sprintf(" I dropped %d of its claims, because these words aren't in the file: %s.", n, strings.Join(msg.second.Dropped[:min(n, mostDropped)], "; "))
+		f.news += fmt.Sprintf(" I dropped %d of its claims, because these words aren't in the file: %s.", n, strings.TrimRight(strings.Join(msg.second.Dropped[:min(n, mostDropped)], "; "), "."))
 	}
 	return nil
 }
@@ -223,7 +223,7 @@ func (f *found) view(width, height int) string {
 	case f.prompt != nil:
 		return f.prompt.view(width, height)
 	}
-	head := f.look.title.Render("Here is what I found") + "\n" + f.look.hint("All of it is copied from your files. Nothing is saved yet.", width) + "\n"
+	head := f.look.title.Render("Here is what I found") + "\n" + f.look.hint("All of it comes from your files. Nothing is saved yet.", width) + "\n"
 	rows := f.rows()
 	at := min(f.list.at, len(rows)-1)
 	var lines []string

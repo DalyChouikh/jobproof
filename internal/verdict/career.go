@@ -44,7 +44,7 @@ func (r *Result) kind(p *posting.Posting, f facts.Facts, u *profile.Profile) {
 			signs, quote = append(signs, "a permanent job"), f.Permanent
 		}
 		if f.Experience != nil && f.Experience.Years > 1 {
-			signs, quote = append(signs, "a job for people with "+yearCount(f.Experience.Years)+" of experience"), f.Experience.Quote
+			signs, quote = append(signs, "a job for people with "+wanted(f.Experience)+" of experience"), f.Experience.Quote
 		}
 		switch {
 		case len(signs) >= fewestSigns:
@@ -74,22 +74,33 @@ func (r *Result) kind(p *posting.Posting, f facts.Facts, u *profile.Profile) {
 func (r *Result) experience(f facts.Facts, u *profile.Profile, now time.Time) {
 	if f.Experience == nil {
 		if f.Senior && u.Looking != profile.Internship {
-			least, _ := career.Months(u.Career, now)
-			r.row(experience, Ask, "", "The title names a senior role; the jobs in your profile add up to %s", duration(least))
+			r.row(experience, Ask, "", "The title names a senior role; %s", total(u, now))
 		}
 		return
 	}
-	need, quote := f.Experience.Years, f.Experience.Quote
-	least, most := career.Months(u.Career, now)
-	switch {
+	need := max(f.Experience.Years, f.Experience.Most)
+	level := Ask
+	if least, _ := career.Months(u.Career, now); least >= need*monthsPerYear {
+		level = Can
+	}
+	r.row(experience, level, f.Experience.Quote, "It asks for %s of experience; %s", wanted(f.Experience), total(u, now))
+}
+
+func wanted(e *facts.Experience) string {
+	if e.Most > e.Years {
+		return fmt.Sprintf("%d to %d years", e.Years, e.Most)
+	}
+	return yearCount(e.Years)
+}
+
+func total(u *profile.Profile, now time.Time) string {
+	switch least, most := career.Months(u.Career, now); {
 	case most == 0:
-		r.row(experience, Ask, quote, "It asks for %s of experience; your profile has no job with dates", yearCount(need))
-	case least >= need*monthsPerYear:
-		r.row(experience, Can, quote, "It asks for %s of experience; the jobs in your profile add up to %s", yearCount(need), duration(least))
-	case most >= need*monthsPerYear:
-		r.row(experience, Ask, quote, "It asks for %s of experience; yours is between %s and %s, because some of your jobs have no months", yearCount(need), duration(least), duration(most))
+		return "your profile has no job with dates"
+	case least < most:
+		return fmt.Sprintf("yours is between %s and %s, because some of your jobs have no months", duration(least), duration(most))
 	default:
-		r.row(experience, Ask, quote, "It asks for %s of experience; the jobs in your profile add up to %s", yearCount(need), duration(most))
+		return "the jobs in your profile add up to " + duration(least)
 	}
 }
 
@@ -110,7 +121,7 @@ func (r *Result) degree(f facts.Facts, u *profile.Profile) {
 		r.row(degree, Ask, d.Quote, "It asks for this degree: %s. Yours is lower: %s", need, mine)
 	}
 	if last := len(r.Rows) - 1; d.Equal && r.Rows[last].Level == Ask {
-		r.Rows[last].Why += ". The same experience is enough, too"
+		r.Rows[last].Why += ". An equivalent is enough, too"
 	}
 }
 
@@ -130,7 +141,12 @@ func (r *Result) graduation(f facts.Facts, u *profile.Profile) {
 	case g.To != g.From:
 		want += " to " + strconv.Itoa(g.To)
 	}
-	if mine >= g.From && (g.To == 0 || mine <= g.To) {
+	inside := mine >= g.From && (g.To == 0 || mine <= g.To)
+	if inside && g.Exact && (mine == g.From || mine == g.To) {
+		r.row(graduation, Ask, g.Quote, "It names the months in which you must finish, and your profile says only %d", mine)
+		return
+	}
+	if inside {
 		r.row(graduation, Can, g.Quote, "It wants people who finish in %s; you finish in %d", want, mine)
 		return
 	}

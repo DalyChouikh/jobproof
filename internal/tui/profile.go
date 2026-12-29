@@ -149,10 +149,10 @@ func (i *interview) at(list []*setup.Question) int {
 
 func (i *interview) save() tea.Cmd {
 	if err := i.session.Save(i.guide); err != nil {
-		if i.guide.NeedsYes() {
-			return fail(err)
+		if !i.guide.NeedsYes() && i.guide.Back() {
+			i.next()
 		}
-		return tea.Batch(i.reopen(), fail(err))
+		return fail(err)
 	}
 	fromFile := i.guide.Question().Kind == setup.File && len(i.session.Waiting()) > 0
 	q, _, _ := i.session.Next()

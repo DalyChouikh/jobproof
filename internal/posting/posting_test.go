@@ -13,3 +13,10 @@ func TestTidy(t *testing.T) {
 		}
 	}
 }
+
+func TestDegreesDoNotEndASentence(t *testing.T) {
+	got := Sentences("Currently enrolled in a B.S. or M.S. program. You finish a Ph.D. We like that.")
+	if len(got) != 3 || got[0] != "Currently enrolled in a B.S. or M.S. program." || got[2] != "We like that." {
+		t.Errorf("%q", got)
+	}
+}

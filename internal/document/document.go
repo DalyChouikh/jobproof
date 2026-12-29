@@ -51,7 +51,7 @@ func Reads(path string) bool {
 // Read explains in plain words why a file can't be read.
 func Read(path string) (Document, error) {
 	d := Document{Path: Clean(path)}
-	name := d.Name()
+	name := "“" + d.Name() + "”"
 	info, err := os.Stat(d.Path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):

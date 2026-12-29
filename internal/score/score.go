@@ -146,7 +146,7 @@ func known(part float64, format string, args ...any) share {
 // skills compares what the job needs with what the user knows. A plus that the user
 // lacks costs nothing, and one they have earns nothing.
 func (s *Score) skills(f facts.Facts, u *profile.Profile) share {
-	needed, met := 0, 0
+	needed, met, asked := 0, 0, true
 	for _, n := range f.SkillNeeds {
 		var mine []Met
 		listed := false
@@ -170,19 +170,20 @@ func (s *Score) skills(f facts.Facts, u *profile.Profile) share {
 			continue
 		}
 		needed++
+		asked = asked && !n.Work
 		if len(mine) > 0 {
 			met++
 		}
 	}
 	switch {
 	case needed == 0:
-		return unknown("the ad names no skill that you must have")
+		return unknown("the ad names no skill that you need")
 	case len(u.Skills) == 0:
 		return unknown("your profile has no skills yet")
-	case met == needed:
-		return known(1, "you have all it needs (%d of %d)", met, needed)
+	case !asked:
+		return known(float64(met)/float64(needed), "it asks for none; you have %d of the %d it works with", met, needed)
 	}
-	return known(float64(met)/float64(needed), "you have %d of the %d it needs", met, needed)
+	return known(float64(met)/float64(needed), "you have %d of the %d it asks for", met, needed)
 }
 
 func has(list []string, name string) bool {
