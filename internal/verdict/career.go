@@ -87,6 +87,9 @@ func (r *Result) experience(f facts.Facts, u *profile.Profile, now time.Time) {
 }
 
 func wanted(e *facts.Experience) string {
+	if e.Several {
+		return "several years"
+	}
 	if e.Most > e.Years {
 		return fmt.Sprintf("%d to %d years", e.Years, e.Most)
 	}
