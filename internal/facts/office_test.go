@@ -3,6 +3,7 @@ package facts
 import (
 	"testing"
 
+	"github.com/DalyChouikh/jobproof/internal/pay"
 	"github.com/DalyChouikh/jobproof/internal/posting"
 )
 
@@ -31,6 +32,8 @@ func TestOffice(t *testing.T) {
 		"Paris or Full-remote from anywhere in France":                                     {Place: posting.Remote},
 		"This is a hybrid role based in our Toronto office.":                               {Place: posting.Hybrid},
 		"Mode de travail hybride":                                                          {Place: posting.Hybrid},
+		"CDI basé à Paris, avec un mode de travail hybride, ou entièrement en télétravail": {Place: posting.Remote},
+		"3. Étude de cas et debrief avec l'équipe - 1h (full remote)":                      {},
 		"👉Flexible Office up to 2 days/week":                                               {},
 		"a fully remote business case to evaluate your negotiation strategy":               {},
 		"Outsight operates a Hybrid SaaS architecture":                                     {},
@@ -63,5 +66,13 @@ func TestOfficeFromTheJobPage(t *testing.T) {
 	p := &posting.Posting{Title: "Intern", Text: "Three days a week in the office.", Workplace: "hybrid"}
 	if got := Find(p, now).Office; got == nil || got.Days != 3 {
 		t.Errorf("%+v", got)
+	}
+}
+
+func TestThePageSaysThePeriodOfAnAmount(t *testing.T) {
+	const words = "The expected salary range for this role is $240,000 to $320,000."
+	f := Find(&posting.Posting{Title: "Engineer", Text: words, Pay: pay.Field(240000, 320000, "USD", "1 YEAR")}, now)
+	if len(f.Pay) != 1 || f.Pay[0].Per != pay.Year || f.Pay[0].Quote != words {
+		t.Errorf("%+v", f.Pay)
 	}
 }

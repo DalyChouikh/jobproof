@@ -163,12 +163,16 @@ func Find(p *posting.Posting, now time.Time) Facts {
 	return f
 }
 
-// AddPay skips an amount that is known already, so the job page's bare number never
-// replaces the ad's own words about it.
+// AddPay keeps the words that already gave an amount, and only learns from the same
+// amount elsewhere if it's per month or per year.
 func (f *Facts) AddPay(list ...pay.Range) {
 	for _, r := range list {
-		if !slices.ContainsFunc(f.Pay, func(x pay.Range) bool { return x.Min == r.Min && x.Max == r.Max }) {
+		at := slices.IndexFunc(f.Pay, func(x pay.Range) bool { return x.Min == r.Min && x.Max == r.Max })
+		switch {
+		case at < 0:
 			f.Pay = append(f.Pay, r)
+		case f.Pay[at].Per == "":
+			f.Pay[at].Per = r.Per
 		}
 	}
 }

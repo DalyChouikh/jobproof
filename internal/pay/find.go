@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 const (
@@ -36,6 +37,7 @@ var (
 		{Year, regexp.MustCompile(`(?i)(?:(?:\b(?:per|a|par|pro|im|por|al|each)|/)\s*(?:years?|yr|an|année|jahr|año|ano)\b|\bannual|\bannuel|\byearly|\bjährlich|jahres(?:gehalt|brutto)|\bp\.\s?a\.|\bper annum|\banual)`)},
 	}
 
+	commission = regexp.MustCompile(`(?i)^\W*commissions?\W*$`)
 	netWord    = regexp.MustCompile(`(?i)(\bnet\b|\bnets?\b|\bnetto\b|\bneto\b|after tax)`)
 	targetWord = regexp.MustCompile(`(?i)(\bOTE\b|on[- ]target|with commission|incl\w* (?:commission|variable))`)
 	fromWord   = regexp.MustCompile(`(?i)(?:\bfrom|starting(?: at| from)?|\bminimum(?: \pL+){0,3} of|at least|à partir d['e’]\s?|\bdès|\bab|\bdesde|a partir de|mindestens)\s*$`)
@@ -56,7 +58,7 @@ func Find(sentence, above string) []Range {
 	headed := len(above) < heading && payWord.MatchString(above) && !otherMoney.MatchString(above)
 	var out []Range
 	for _, f := range amounts(sentence) {
-		if otherMoney.MatchString(f.before) || otherMoney.MatchString(f.after) || f.Currency == "" {
+		if commission.MatchString(f.before) || otherMoney.MatchString(f.before) || otherMoney.MatchString(f.after) || f.Currency == "" {
 			continue
 		}
 		if !headed && f.Per != Hour && !payWord.MatchString(sentence) && !f.alone(sentence) {
@@ -93,28 +95,33 @@ type found struct {
 }
 
 func amounts(s string) []found {
+	if !strings.ContainsAny(s, "0123456789") {
+		return nil
+	}
 	type span struct {
 		at      []int
 		doubled bool
 	}
-	var spans []span
-	for at := 0; at < len(s); {
-		one, two := single.FindStringSubmatchIndex(s[at:]), double.FindStringSubmatchIndex(s[at:])
-		if one == nil {
-			break
+	doubles := map[int][]int{}
+	for _, at := range double.FindAllStringSubmatchIndex(s, -1) {
+		if currencyOf(s, at, 1, 4, 5, 8) != "" {
+			doubles[at[0]] = at
 		}
-		x := span{at: one}
-		if two != nil && two[0] == one[0] && currencyOf(s[at:], two, 1, 4, 5, 8) != "" {
-			x = span{two, true}
-		}
-		for i := range x.at {
-			if x.at[i] >= 0 {
-				x.at[i] += at
-			}
-		}
-		spans = append(spans, x)
-		at = x.at[1]
 	}
+	var spans []span
+	taken := 0
+	for _, at := range single.FindAllStringSubmatchIndex(s, -1) {
+		if at[0] < taken {
+			continue
+		}
+		two, doubled := doubles[at[0]]
+		if doubled {
+			at = two
+		}
+		spans = append(spans, span{at, doubled})
+		taken = at[1]
+	}
+	anywhere := sync.OnceValue(func() Per { return period(s) })
 	var out []found
 	end := 0
 	for i, x := range spans {
@@ -136,7 +143,7 @@ func amounts(s string) []found {
 			f.Per = period(before)
 		}
 		if f.Per == "" {
-			f.Per = period(s)
+			f.Per = anywhere()
 		}
 		switch around := before + " " + f.after; {
 		case netWord.MatchString(around):

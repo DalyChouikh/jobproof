@@ -3,10 +3,13 @@ package pay
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestFind(t *testing.T) {
 	for text, want := range map[string]string{
+		"Commission: $85k-$100k": "",
+		"The estimated hourly range for this role is $57/hr for Bachelors and $61/hr for Master’s.": "$57 an hour | $61 an hour",
 		"Salary : 1.200 euros gross/month":                                                           "€1,200 a month",
 		"Salaire : Entre 1000 € et 1200 € brut / mois":                                               "€1,000 to €1,200 a month",
 		"€2,000 - €2,000 a month (gross) - 6 month Internship":                                       "€2,000 a month",
@@ -116,5 +119,15 @@ func TestField(t *testing.T) {
 		if r != nil {
 			t.Error(r)
 		}
+	}
+}
+
+func TestAWallOfNumbersIsReadOnce(t *testing.T) {
+	start := time.Now()
+	if got := Find(strings.Repeat("Salary: €1,000 or 12 x 34, ", 4000), ""); len(got) == 0 {
+		t.Error("nothing found")
+	}
+	if took := time.Since(start); took > 10*time.Second {
+		t.Errorf("took %s", took)
 	}
 }
