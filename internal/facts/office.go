@@ -35,6 +35,7 @@ var (
 	hybridJob   = regexp.MustCompile(`(?i)(hybrid[ -]+(?:remote |work(?:ing)? |onsite )?(?:position|role|job|work\b|working|model|modus|mode|set-?up|policy|schedule|presence|arrangement|capacity)|mode (?:de travail )?hybride|travail hybride|hybrides? (?:arbeit|modell)|modelo (?:de trabajo |de trabalho )?híbrido|trabajo híbrido|trabalho híbrido|^\W*hybrid\W*$)`)
 	allRemote   = regexp.MustCompile(`(?i)((?:fully|100\s?%|completely|entirely|full)[- ]*(?:remote|télétravail|homeoffice|remoto)|remote[- ]only|(?:is|as) a remote (?:position|role|job)|télétravail (?:total|complet|à 100)|entièrement (?:en |à )(?:télétravail|distance|remote)|(?:vollständig|komplett) remote|totalmente (?:remot|en remoto))`)
 	notRemote   = regexp.MustCompile(`(?i)(remote (?:work )?(?:is|isn['’]t) (?:not )?(?:possible|available|an option)|not a (?:fully )?remote (?:position|role|job)|no remote\b|(?:pas|sans) (?:de )?télétravail|kein(?:e)? (?:homeoffice|remote)|(?:fully|100\s?%|full[- ]time) (?:on[- ]?site|in[- ]office|in the office|in[- ]person|présentiel|presencial|vor ort))`)
+	onSiteJob   = regexp.MustCompile(`(?i)(\bon[- ]?site (?:position|role|job)\b|\b(?:position|role|job) is on[- ]?site\b)`)
 	saysYes     = regexp.MustCompile(`(?i)remote (?:work )?is (?:possible|available|an option)`)
 	aside       = regexp.MustCompile(`(?i)(interview|entretien|entrevista|gespräch|debrief|étude de cas|exercise|business case|case study|assessment|onboarding|training|workshop|\btravel|trade ?show|\bevents?\b|allowance|stipend|equipment|benefits package|insurance|workforce|deployments?|infrastructure|\bSaaS\b|\bcustomers?\b|\bclients?\b|\bcloud\b)`)
 )
@@ -51,7 +52,7 @@ func office(p *posting.Posting, sentences []string) *Office {
 			return days
 		}
 		switch {
-		case onSite == nil && notRemote.MatchString(s) && !saysYes.MatchString(s):
+		case onSite == nil && (notRemote.MatchString(s) && !saysYes.MatchString(s) || onSiteJob.MatchString(s) && !hybridWord.MatchString(s) && !homeWord.MatchString(s)):
 			onSite = &Office{Place: posting.OnSite, Days: workWeek, Quote: s}
 		case remote == nil && allRemote.MatchString(s):
 			remote = &Office{Place: posting.Remote, Quote: s}
