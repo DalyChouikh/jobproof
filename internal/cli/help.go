@@ -11,6 +11,7 @@ const help = `jobproof tells you if you can really apply to a job, and proves it
   jobproof                       open the app: find, check and track jobs
   jobproof setup                 give your resume and answer a few questions
   jobproof find                  look for new jobs that fit you
+  jobproof sources               where it looks, and how to add a site
   jobproof check <link>          check one job
   jobproof list                  see the jobs you checked
   jobproof show 12               one job, with its proof and history
@@ -35,6 +36,16 @@ For agents:
 
 It asks several job sites and checks every job that fits your profile. The best come
 first, and jobs in your list are left out. Each site is asked once an hour at most.`,
+	"sources": `jobproof sources                 the places a search looks in
+jobproof sources add <link>      try a site: the link of its list of jobs, of a search
+                                 you made there, or of one job
+  --as board                     add it: it has jobs of many companies
+  --as company                   add it: it's the website of one company
+jobproof sources off <name>      leave a place out, or take it back with "on"
+jobproof sources remove <name>   forget a site you added
+jobproof sources never <site>    don't suggest this site again
+
+It reads what the site allows programs to do, and leaves it alone if it says no.`,
 	"check": `jobproof check <link>
 jobproof check --text ad.txt --title "Backend Intern" --company Acme --location Berlin
 

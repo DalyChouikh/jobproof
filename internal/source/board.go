@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/DalyChouikh/jobproof/internal/posting"
@@ -33,12 +35,50 @@ type Haul struct {
 	Problem string             `json:"problem,omitempty"`
 }
 
+// KnownCompanies is the board of the companies behind the jobs that the user has already.
+const KnownCompanies = "Companies in your list"
+
+// Known are the boards that jobproof knows without the user's help.
+var Known = []struct{ Name, Home, About string }{
+	{KnownCompanies, "", "companies whose jobs you checked"},
+	{"Germany Dev Jobs", "https://germanydevjobs.com", "tech jobs in Germany and Austria"},
+	{"France Dev Jobs", "https://francedevjobs.com", "tech jobs in France"},
+	{"Spain Dev Jobs", "https://spain-devjobs.com", "tech jobs in Spain"},
+	{"Poland Dev Jobs", "https://poland-devjobs.com", "tech jobs in Poland"},
+	{"Arbeitnow", "https://www.arbeitnow.com", "jobs of the last days, mostly in Germany"},
+	{"Himalayas", "https://" + himalayasHost, "remote jobs"},
+	{"Jobicy", "https://jobicy.com", "remote jobs"},
+}
+
+// KnownAs names the board that already covers a link, or returns "".
+func KnownAs(link string) string {
+	u, err := url.Parse(link)
+	if err != nil {
+		return ""
+	}
+	if careersOf(link) != (careers{}) {
+		return KnownCompanies
+	}
+	for _, b := range Known {
+		if b.Home != "" && bare(strings.TrimPrefix(b.Home, "https://")) == bare(u.Host) {
+			return b.Name
+		}
+	}
+	return ""
+}
+
 // Boards returns where to look for a wish. The links are jobs that the user already
 // knows: the companies behind them are asked for their other jobs.
-func (r *Reader) Boards(w wish.Wish, links []string) []Board {
+func (r *Reader) Boards(w wish.Wish, links []string, sites []Site) []Board {
 	var out []Board
-	if companies := careersIn(links); len(companies) > 0 {
-		out = append(out, Board{Name: "Companies in your list", Asks: fmt.Sprint(companies), Find: func(ctx context.Context) Haul { return r.searchCompanies(ctx, w, companies) }})
+	added := map[string]bool{}
+	for _, s := range sites {
+		added[s.At] = true
+		out = append(out, Board{Name: s.Name, Home: s.Link, Asks: s.At, Find: func(ctx context.Context) Haul { return r.searchSite(ctx, w, s, links) }})
+	}
+	companies := slices.DeleteFunc(careersIn(links), func(c careers) bool { return added[c.home()] })
+	if len(companies) > 0 {
+		out = append(out, Board{Name: KnownCompanies, Asks: fmt.Sprint(companies), Find: func(ctx context.Context) Haul { return r.searchCompanies(ctx, w, companies) }})
 	}
 	for _, b := range devBoards {
 		if slices.ContainsFunc(b.countries, func(c string) bool { return w.Place([]string{c}, true) }) {
@@ -77,17 +117,25 @@ type refusal string
 
 func (r refusal) Error() string { return string(r) }
 
-func (r *Reader) load(ctx context.Context, link, accept string, into func([]byte) error) error {
-	pg, err := r.get(ctx, link, accept)
+func (pg page) refused() error {
 	switch {
-	case err != nil:
-		return err
 	case pg.asksForPerson:
 		return refusal("it asks for a human check, so I didn't go further")
 	case pg.status == http.StatusTooManyRequests:
 		return refusal("it was asked too often; try again later")
 	case pg.status != http.StatusOK:
 		return refusal(fmt.Sprintf("it answered with an error (%d)", pg.status))
+	}
+	return nil
+}
+
+func (r *Reader) load(ctx context.Context, link, accept string, into func([]byte) error) error {
+	pg, err := r.get(ctx, link, accept)
+	if err != nil {
+		return err
+	}
+	if err := pg.refused(); err != nil {
+		return err
 	}
 	if into(pg.body) != nil {
 		return refusal("its answer couldn't be read")
@@ -100,9 +148,9 @@ func (r *Reader) loadJSON(ctx context.Context, link string, v any) error {
 }
 
 // inParallel keeps the order of the items.
-func inParallel[T, R any](items []T, do func(T) R) []R {
+func inParallel[T, R any](items []T, most int, do func(T) R) []R {
 	out := make([]R, len(items))
-	free := make(chan struct{}, atOnce)
+	free := make(chan struct{}, most)
 	var all sync.WaitGroup
 	for i, x := range items {
 		free <- struct{}{}

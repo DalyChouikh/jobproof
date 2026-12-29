@@ -13,6 +13,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/DalyChouikh/jobproof/internal/check"
+	"github.com/DalyChouikh/jobproof/internal/search"
 	"github.com/DalyChouikh/jobproof/internal/setup"
 	"github.com/DalyChouikh/jobproof/internal/source"
 )
@@ -22,6 +23,7 @@ const (
 	pasteText   = "paste"
 	sameLink    = "again"
 	anotherLink = "link"
+	searchSite  = "site"
 	seenOpen    = "open"
 	notSure     = "unsure"
 )
@@ -181,7 +183,7 @@ func (c *checking) finish(msg checkedMsg) tea.Cmd {
 			return leave("Checked again.")
 		}
 		j := newJob(c.env, c.look, msg.outcome.Job.ID)
-		j.justChecked = true
+		j.justChecked, j.newLink = true, !c.pasting
 		return replace(j)
 	}
 	if options := c.waysOn(msg.err); options != nil {
@@ -208,6 +210,9 @@ func (c *checking) waysOn(err error) []setup.Option {
 	case errors.Is(err, source.ErrNeverOpened):
 		return []setup.Option{paste, another}
 	case errors.Is(err, source.ErrGeneralPage):
+		if c.isNew(c.link) {
+			return []setup.Option{another, {Value: searchSite, Label: "Look for jobs on this site"}, paste}
+		}
 		return []setup.Option{another, paste}
 	case errors.As(err, &unreadable):
 		c.trouble += " The job may still be open."
@@ -219,6 +224,15 @@ func (c *checking) waysOn(err error) []setup.Option {
 	}
 	c.trouble = ""
 	return nil
+}
+
+func (c *checking) isNew(link string) bool {
+	clean, err := source.Clean(link)
+	if err != nil {
+		return false
+	}
+	s, err := search.LoadSources(c.env.Dir)
+	return err == nil && s.NewSite(clean) != ""
 }
 
 func (c *checking) show() tea.Cmd {
@@ -257,6 +271,8 @@ func (c *checking) take(value string) tea.Cmd {
 	case c.trouble != "" && value == pasteText:
 		c.askText("")
 		return nil
+	case c.trouble != "" && value == searchSite:
+		return replace(newTrial(c.env, c.look, c.link))
 	case c.trouble != "" && value == sameLink:
 		return c.open(c.link)
 	case c.trouble != "":

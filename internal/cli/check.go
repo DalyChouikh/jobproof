@@ -155,9 +155,17 @@ func (a *App) judge(args []string) error {
 }
 
 func (a *App) report(o *check.Outcome) error {
+	site := newSite(o)
 	if a.json {
-		return a.write(outcomeData(o))
+		data := outcomeData(o)
+		if site != "" {
+			data["new_source"] = map[string]string{"site": site, "try": fmt.Sprintf("jobproof sources add %q --json", o.Posting.URL)}
+		}
+		return a.write(data)
 	}
 	a.print(o)
+	if site != "" {
+		fmt.Fprintf(a.Out, "%s\n", a.paint(dim, "I don't look for jobs on "+site+" yet. To try it: jobproof sources add "+o.Posting.URL))
+	}
 	return nil
 }

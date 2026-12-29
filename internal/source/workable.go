@@ -12,8 +12,13 @@ import (
 
 const workableAPI = "https://apply.workable.com/api/"
 
+// workable asks for the company's name too, unless the posting has it.
 func (r *Reader) workable(ctx context.Context, p *posting.Posting, account, code string) error {
-	p.Source, p.Company = "Workable", title(account)
+	p.Source = "Workable"
+	nameless := p.Company == ""
+	if nameless {
+		p.Company = title(account)
+	}
 	account = url.PathEscape(account)
 	pg, err := r.get(ctx, workableAPI+"v2/accounts/"+account+"/jobs/"+url.PathEscape(code), "application/json")
 	if err != nil {
@@ -51,7 +56,9 @@ func (r *Reader) workable(ctx context.Context, p *posting.Posting, account, code
 		}
 	}
 	p.Location = strings.Join(places, "; ")
-	r.workableName(ctx, p, account)
+	if nameless {
+		r.workableName(ctx, p, account)
+	}
 	if j.State != "published" {
 		p.StatusProof = fmt.Sprintf("Workable lists it as %q", j.State)
 		return nil

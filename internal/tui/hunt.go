@@ -115,6 +115,8 @@ func (h *hunt) update(msg tea.Msg) tea.Cmd {
 		}
 		h.result, h.reports = msg.result, msg.result.Reports
 		h.show()
+	case placesMsg:
+		h.result = nil
 	case keptMsg:
 		h.forget(msg.link)
 	case hiddenMsg:
@@ -148,8 +150,11 @@ func (h *hunt) press(name string) tea.Cmd {
 	if h.running != nil || h.list.press(name, false) {
 		return nil
 	}
-	if name == "r" {
+	switch name {
+	case "r":
 		return h.run()
+	case "w":
+		return open(newPlaces(h.env, h.look))
 	}
 	x, ok := h.chosen()
 	if !ok {
@@ -194,13 +199,13 @@ func (h *hunt) keys() []key.Binding {
 	if h.running != nil {
 		return []key.Binding{bind("esc", "stop", "esc")}
 	}
-	again := bind("r", "search again", "r")
+	again, where := bind("r", "search again", "r"), bind("w", "where I look", "w")
 	if _, ok := h.chosen(); !ok {
-		return []key.Binding{bind("tab", "verdict", "tab"), again, back}
+		return []key.Binding{bind("tab", "verdict", "tab"), again, where, back}
 	}
 	page := bind("o", "open its page", "o")
 	page.SetEnabled(h.env.Show != nil)
-	return []key.Binding{bind("↑↓", "move", "up", "down"), bind("enter", "read", "enter"), bind("x", "not for me", "x"), page, bind("tab", "verdict", "tab"), again, back}
+	return []key.Binding{bind("↑↓", "move", "up", "down"), bind("enter", "read", "enter"), bind("x", "not for me", "x"), page, bind("tab", "verdict", "tab"), again, where, back}
 }
 
 func (h *hunt) view(width, height int) string {
@@ -209,6 +214,8 @@ func (h *hunt) view(width, height int) string {
 		return h.look.title.Render("Looking for jobs that fit you") + "\n" + h.look.hint(h.about, width) + "\n\n" + h.sites(width)
 	case h.result == nil:
 		return ""
+	case len(h.reports) == 0:
+		return h.look.title.Render("I have no place to look in") + "\n" + h.look.hint("Every place that has jobs for you is switched off. Press w to switch one on or to add a site.", width)
 	case len(h.result.Jobs) == 0:
 		return h.look.title.Render("Nothing new fits you right now") + "\n" + h.look.hint(h.counts(), width) + "\n\n" + h.sites(width)
 	}

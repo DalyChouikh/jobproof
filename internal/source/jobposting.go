@@ -55,7 +55,7 @@ func jobPosting(doc *html.Node, at *url.URL, title string) ldJob {
 		}
 	}
 	for _, j := range all {
-		if t := html.UnescapeString(first(texts(j["title"]))); t != "" && strings.Contains(title, t) {
+		if t := unescaped(first(texts(j["title"]))); t != "" && strings.Contains(title, t) {
 			return j
 		}
 	}
@@ -98,7 +98,7 @@ func texts(v any) []string {
 
 func (j ldJob) fill(p *posting.Posting) {
 	one := func(v any) string { return first(texts(v)) }
-	p.Title, p.Company = html.UnescapeString(one(j["title"])), html.UnescapeString(one(j["hiringOrganization"]))
+	p.Title, p.Company = unescaped(one(j["title"])), unescaped(one(j["hiringOrganization"]))
 	p.Employment = strings.Join(texts(j["employmentType"]), ", ")
 	p.Text = posting.HTMLText(html.UnescapeString(one(j["description"])))
 	p.PostedOn, p.Deadline = date(one(j["datePosted"])), date(one(j["validThrough"]))
@@ -158,3 +158,6 @@ func date(s string) string {
 	}
 	return ""
 }
+
+// unescaped undoes "&amp;#8211;" too, because some sites escape their data twice.
+func unescaped(s string) string { return html.UnescapeString(html.UnescapeString(s)) }

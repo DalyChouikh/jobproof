@@ -156,15 +156,15 @@ var ErrNone = errors.New("no profile yet: run \"jobproof setup\" first")
 func Load(dir string) (*Profile, error) {
 	p := &Profile{Rules: DefaultRules()}
 	if b, err := os.ReadFile(filepath.Join(dir, "rules.yaml")); err == nil {
-		if err := yaml.Unmarshal(clean(b), &p.Rules); err != nil {
+		if err := yaml.Unmarshal(Clean(b), &p.Rules); err != nil {
 			return p, fmt.Errorf("rules.yaml can't be read: %w", err)
 		}
 	}
 	if b, err := os.ReadFile(filepath.Join(dir, "facts.md")); err == nil {
-		p.Skills = readSkills(bufio.NewScanner(bytes.NewReader(clean(b))))
+		p.Skills = readSkills(bufio.NewScanner(bytes.NewReader(Clean(b))))
 	}
 	if b, err := os.ReadFile(filepath.Join(dir, "career.yaml")); err == nil {
-		if err := yaml.Unmarshal(clean(b), &p.Career); err != nil {
+		if err := yaml.Unmarshal(Clean(b), &p.Career); err != nil {
 			return p, fmt.Errorf("career.yaml can't be read: %w", err)
 		}
 		for _, e := range p.Career {
@@ -182,7 +182,7 @@ func Load(dir string) (*Profile, error) {
 	if err != nil {
 		return p, err
 	}
-	if err := yaml.Unmarshal(clean(b), p); err != nil {
+	if err := yaml.Unmarshal(Clean(b), p); err != nil {
 		return p, fmt.Errorf("profile.yaml can't be read: %w", err)
 	}
 	for i, l := range p.Languages {
@@ -213,20 +213,20 @@ func (p *Profile) Save(dir string) error {
 	if err != nil {
 		return err
 	}
-	if err := write(filepath.Join(dir, "profile.yaml"), profileHead+string(b)); err != nil {
+	if err := WriteFile(filepath.Join(dir, "profile.yaml"), profileHead+string(b)); err != nil {
 		return err
 	}
 	if b, err = yaml.Marshal(p.Rules); err != nil {
 		return err
 	}
-	if err := write(filepath.Join(dir, "rules.yaml"), rulesHead+string(b)); err != nil {
+	if err := WriteFile(filepath.Join(dir, "rules.yaml"), rulesHead+string(b)); err != nil {
 		return err
 	}
 	if len(p.Career) > 0 {
 		if b, err = yaml.Marshal(p.Career); err != nil {
 			return err
 		}
-		if err := write(filepath.Join(dir, "career.yaml"), careerHead+string(b)); err != nil {
+		if err := WriteFile(filepath.Join(dir, "career.yaml"), careerHead+string(b)); err != nil {
 			return err
 		}
 	} else if err := os.Remove(filepath.Join(dir, "career.yaml")); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -235,14 +235,14 @@ func (p *Profile) Save(dir string) error {
 	return saveSkills(filepath.Join(dir, "facts.md"), p.Skills)
 }
 
-// clean removes what some editors on Windows add: a mark at the start of the file
+// Clean removes what some editors on Windows add: a mark at the start of the file
 // and a second sign at the end of each line.
-func clean(b []byte) []byte {
+func Clean(b []byte) []byte {
 	return bytes.ReplaceAll(bytes.TrimPrefix(b, []byte("\ufeff")), []byte("\r"), nil)
 }
 
-// write replaces a file in one step, so a crash never leaves half a file.
-func write(path, text string) error {
+// WriteFile replaces a file in one step, so a crash never leaves half a file.
+func WriteFile(path, text string) error {
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, []byte(text), 0o600); err != nil {
 		return err
@@ -274,14 +274,14 @@ func saveSkills(path string, skills []string) error {
 	}
 	old, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return write(path, "# Facts about me\n\nOnly things that are true and that I can talk about in an interview.\n\n"+block)
+		return WriteFile(path, "# Facts about me\n\nOnly things that are true and that I can talk about in an interview.\n\n"+block)
 	}
 	if err != nil {
 		return err
 	}
 	var before, after []string
 	state := 0
-	for _, line := range strings.Split(string(clean(old)), "\n") {
+	for _, line := range strings.Split(string(Clean(old)), "\n") {
 		head := strings.HasPrefix(line, "#")
 		switch {
 		case state == 0 && head && strings.EqualFold(strings.TrimSpace(strings.TrimLeft(line, "#")), "skills"):
@@ -299,5 +299,5 @@ func saveSkills(path string, skills []string) error {
 	if len(after) > 0 {
 		text += "\n" + strings.Join(after, "\n")
 	}
-	return write(path, text)
+	return WriteFile(path, text)
 }
