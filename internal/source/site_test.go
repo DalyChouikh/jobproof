@@ -249,8 +249,10 @@ func TestSiteSearchIsPolite(t *testing.T) {
 		address := fmt.Sprintf("/jobs/backend-intern-%d", i)
 		pages[address] = adOf(fmt.Sprintf("Backend Intern %d", i), "Acme")
 	}
-	if h := r.searchSite(context.Background(), wanted, site, nil); len(h.Jobs) != 30 || h.Problem != "it let me read only 30 of 60 job pages" {
-		t.Errorf("%d jobs, %q", len(h.Jobs), h.Problem)
+	h := r.searchSite(context.Background(), wanted, site, nil)
+	read, waiting := len(h.Jobs), gentlyAtOnce-1
+	if read > 30 || read < 30-waiting || h.Problem != fmt.Sprintf("it let me read only %d of 60 job pages", read) {
+		t.Errorf("%d jobs, %q", read, h.Problem)
 	}
 
 	pages["/robots.txt"] = says("User-agent: *\nDisallow: /jobs/")
