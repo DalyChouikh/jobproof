@@ -1,0 +1,73 @@
+code: de
+months: [Januar, Februar, März, April, Mai, Juni, Juli, August, September, Oktober, November, Dezember]
+day: "{{.Day}}. {{.Month}} {{.Year}}"
+month: "{{.Month}} {{.Year}}"
+one: "im {{.From}}"
+range: "zwischen {{.From}} und {{.To}}"
+length: "{{if .Min}}{{.Min}} bis {{end}}{{.Max}} {{if eq .Max 1}}Monat{{else}}Monate{{end}}"
+letter_file: "Anschreiben"
+letter: {to: "{{if .Woman}}Sehr geehrte {{.To}}{{else if .Man}}Sehr geehrter {{.To}}{{else}}Guten Tag {{.To}}{{end}},", all: "Sehr geehrte Damen und Herren,", end: "Mit freundlichen Grüßen"}
+mail: {to: "{{if .Woman}}Sehr geehrte {{.To}}{{else if .Man}}Sehr geehrter {{.To}}{{else}}Guten Tag {{.To}}{{end}},", all: "Guten Tag,", end: "Mit freundlichen Grüßen"}
+start: "Ich kann {{.Start}} anfangen{{if .Length}} und {{.Length}} bleiben{{end}}."
+talk: "Ich freue mich auf ein Gespräch mit Ihnen."
+subject: "Bewerbung als {{.Title}}"
+small_after_greeting: [ich, wir, als, bei, in, im, seit, während, mein, meine, für, mit, nach, auf, an, am, durch, wenn, weil, da, es, der, die, das, dass, jeden, jede, vor, von, zu, zur, zum]
+emails:
+  application:
+    subject: "Bewerbung: {{.Title}}"
+    body: |-
+      ich bewerbe mich auf die Stelle „{{.Title}}“{{if .Company}} bei {{.Company}}{{end}}. Im Anhang {{if .Letter}}finden Sie meinen Lebenslauf und mein Anschreiben{{else}}finden Sie meinen Lebenslauf{{end}}.{{if .Own}} {{.Own}}{{end}}
+
+      {{if .Start}}Ich kann {{.Start}} anfangen{{if .Length}} und {{.Length}} bleiben{{end}}. {{end}}Falls noch etwas fehlt, schreiben Sie mir bitte.
+  question:
+    subject: "Frage zur Stelle „{{.Title}}“"
+    body: |-
+      ich interessiere mich für die Stelle „{{.Title}}“{{if .Company}} bei {{.Company}}{{end}}. {{if .Many}}In der Anzeige sind ein paar Punkte offen:{{else}}In der Anzeige ist ein Punkt offen:{{end}}
+
+      {{.Questions}}
+
+      Vielen Dank für Ihre Antwort.
+  follow-up:
+    subject: "Meine Bewerbung: {{.Title}}"
+    body: |-
+      ich habe mich{{if .Applied}} am {{.Applied}}{{end}} auf die Stelle „{{.Title}}“ beworben und bin weiterhin interessiert. Wann entscheiden Sie voraussichtlich?{{if .Own}} {{.Own}}{{end}}
+
+      Falls in meinen Unterlagen noch etwas fehlt, schicke ich es Ihnen sofort.
+  thanks:
+    subject: "Vielen Dank für das Gespräch"
+    body: |-
+      vielen Dank für das Gespräch über die Stelle „{{.Title}}“. {{.Own}}
+
+      Falls Sie noch etwas von mir brauchen, schreiben Sie mir bitte.
+  new-date:
+    subject: "Gespräch zur Stelle „{{.Title}}“: anderer Termin?"
+    body: |-
+      vielen Dank für die Einladung zum Gespräch. Leider kann ich zu diesem Termin nicht. Diese Zeiten passen mir: {{.Own}}
+
+      Passt Ihnen einer davon? Entschuldigen Sie bitte die Umstände.
+  withdraw:
+    subject: "{{.Title}}: Ich ziehe meine Bewerbung zurück"
+    body: |-
+      ich ziehe meine Bewerbung{{if .Applied}} vom {{.Applied}}{{end}} auf die Stelle „{{.Title}}“ zurück.{{if .Own}} {{.Own}}{{end}}
+
+      Vielen Dank für Ihre Zeit. Über eine Nachricht zu einer anderen Stelle freue ich mich.
+  decline:
+    subject: "Ihr Angebot: {{.Title}}"
+    body: |-
+      vielen Dank für Ihr Angebot für die Stelle „{{.Title}}“. Ich habe darüber nachgedacht und mich dagegen entschieden.{{if .Own}} {{.Own}}{{end}}
+
+      Vielen Dank für Ihre Zeit. Ich freue mich, wenn wir in Kontakt bleiben.
+questions:
+  internship: "Gibt es die Stelle auch als Praktikum?"
+  freelance: "Ist die Stelle auch für Freiberufler offen?"
+  remote work: "Kann man die Arbeit ganz von zu Hause aus machen?"
+  office days: "An wie vielen Tagen pro Woche soll man im Büro sein?"
+  pay: "Wie ist die Stelle bezahlt?"
+  students from abroad: "Nehmen Sie auch jemanden, der an einer Hochschule im Ausland ({{.Study}}) eingeschrieben ist?"
+  mandatory internships: "Mein Studium schreibt dieses Praktikum vor. Können Sie die Praktikumsvereinbarung meiner Hochschule unterschreiben?"
+  work permit: "Ich wohne im Ausland ({{.Home}}) und brauche eine Arbeitserlaubnis. Stellen Sie in diesem Fall ein?"
+  working from abroad: "Ich wohne im Ausland ({{.Home}}). Kann ich die Arbeit von dort aus machen?"
+  working language: "In welcher Sprache arbeitet das Team?"
+  start: "Ich kann {{.Start}} anfangen. Passt das für Sie?"
+  length: "Kann das Praktikum {{.Length}} dauern?"
+  language: "Muss man für diese Stelle {{.Language}} sprechen, oder ist es nur von Vorteil?"

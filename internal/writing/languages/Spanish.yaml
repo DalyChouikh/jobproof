@@ -1,0 +1,72 @@
+code: es
+months: [enero, febrero, marzo, abril, mayo, junio, julio, agosto, septiembre, octubre, noviembre, diciembre]
+day: "{{.Day}} de {{.Month}} de {{.Year}}"
+month: "{{.Month}} de {{.Year}}"
+one: "en {{.From}}"
+range: "entre {{.From}} y {{.To}}"
+length: "{{if .Min}}entre {{.Min}} y {{end}}{{.Max}} {{if eq .Max 1}}mes{{else}}meses{{end}}"
+letter_file: "Carta de presentación"
+letter: {to: "Buenos días, {{.To}}:", all: "Buenos días:", end: "Un cordial saludo,"}
+mail: {to: "Buenos días, {{.To}}:", all: "Buenos días:", end: "Un cordial saludo,"}
+start: "Puedo empezar {{.Start}}{{if .Length}} y quedarme {{.Length}}{{end}}."
+talk: "Estoy disponible para hablar con ustedes."
+subject: "Candidatura: {{.Title}}"
+emails:
+  application:
+    subject: "Candidatura: {{.Title}}"
+    body: |-
+      Les envío mi candidatura para el puesto «{{.Title}}»{{if .Company}} en {{.Company}}{{end}}. Adjunto mi currículum{{if .Letter}} y mi carta{{end}}.{{if .Own}} {{.Own}}{{end}}
+
+      {{if .Start}}Puedo empezar {{.Start}}{{if .Length}} y quedarme {{.Length}}{{end}}. {{end}}Si falta algún documento, escríbanme.
+  question:
+    subject: "Pregunta sobre el puesto «{{.Title}}»"
+    body: |-
+      Me interesa el puesto «{{.Title}}»{{if .Company}} en {{.Company}}{{end}}. {{if .Many}}En la oferta no quedan claros algunos puntos:{{else}}En la oferta no queda claro un punto:{{end}}
+
+      {{.Questions}}
+
+      Gracias por su respuesta.
+  follow-up:
+    subject: "Mi candidatura: {{.Title}}"
+    body: |-
+      Envié mi candidatura para el puesto «{{.Title}}»{{if .Applied}} el {{.Applied}}{{end}} y me sigue interesando. ¿Cuándo esperan tomar una decisión?{{if .Own}} {{.Own}}{{end}}
+
+      Si falta algún documento, lo envío enseguida.
+  thanks:
+    subject: "Gracias por la entrevista"
+    body: |-
+      Gracias por la entrevista sobre el puesto «{{.Title}}». {{.Own}}
+
+      Si necesitan algo más, escríbanme.
+  new-date:
+    subject: "Entrevista «{{.Title}}»: ¿otra fecha?"
+    body: |-
+      Gracias por invitarme a una entrevista. Lamentablemente no puedo en esa fecha. Estos momentos me vienen bien: {{.Own}}
+
+      ¿Les conviene alguno? Disculpen el cambio.
+  withdraw:
+    subject: "{{.Title}}: retiro mi candidatura"
+    body: |-
+      Retiro mi candidatura para el puesto «{{.Title}}»{{if .Applied}} del {{.Applied}}{{end}}.{{if .Own}} {{.Own}}{{end}}
+
+      Gracias por el tiempo que le dedicaron. Me alegraría saber de ustedes para otro puesto.
+  decline:
+    subject: "Su oferta: {{.Title}}"
+    body: |-
+      Gracias por ofrecerme el puesto «{{.Title}}». Lo he pensado bien y he decidido no aceptarlo.{{if .Own}} {{.Own}}{{end}}
+
+      Gracias por su tiempo. Espero que sigamos en contacto.
+questions:
+  internship: "¿Este puesto también está abierto como prácticas?"
+  freelance: "¿Este puesto también está abierto a autónomos?"
+  remote work: "¿Se puede hacer este trabajo totalmente a distancia?"
+  office days: "¿Cuántos días por semana hay que estar en la oficina?"
+  pay: "¿Cuál es la remuneración?"
+  students from abroad: "¿Aceptan a una persona matriculada en una universidad extranjera ({{.Study}})?"
+  mandatory internships: "Estas prácticas son obligatorias en mis estudios. ¿Pueden firmar el convenio de prácticas de mi universidad?"
+  work permit: "Vivo en el extranjero ({{.Home}}) y necesito un permiso de trabajo. ¿Contratan a personas en esta situación?"
+  working from abroad: "Vivo en el extranjero ({{.Home}}). ¿Puedo hacer este trabajo desde allí?"
+  working language: "¿En qué idioma trabaja el equipo?"
+  start: "Puedo empezar {{.Start}}. ¿Les conviene?"
+  length: "¿Las prácticas pueden durar {{.Length}}?"
+  language: "¿Hace falta hablar {{.Language}} para este puesto, o solo es un plus?"

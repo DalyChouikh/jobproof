@@ -135,7 +135,7 @@ var stop = map[string]*regexp.Regexp{
 	"Dutch":      regexp.MustCompile(`(?i)\b(de|het|een|en|van|je|voor|met|wij|ons|bij|zijn)\b`),
 }
 
-func writtenIn(text string) string {
+func LanguageOf(text string) string {
 	best, score := "", 0
 	for _, l := range []string{"English", "German", "French", "Spanish", "Portuguese", "Italian", "Polish", "Dutch"} {
 		if n := len(stop[l].FindAllStringIndex(text, -1)); n > score {

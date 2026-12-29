@@ -199,3 +199,31 @@ func TestResume(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+func TestTheBestProofComesFirst(t *testing.T) {
+	entries := []career.Entry{
+		{Kind: career.Project, Title: "Old maps", From: "2024", To: "2024"},
+		{Kind: career.Project, Title: "Queue Watcher", From: "2026-01", To: "now"},
+		{Kind: career.Job, Title: "Intern, Contoso", From: "2025-06", To: "2025-08"},
+		{Kind: career.Project, Title: "Bus times", From: "2025", To: "2025"},
+	}
+	order := func(met ...Met) string {
+		var names []string
+		for _, p := range (Score{Met: met}).Proofs(entries) {
+			names = append(names, p.Name())
+		}
+		return strings.Join(names, " > ")
+	}
+	for name, x := range map[string]struct {
+		met  []Met
+		want string
+	}{
+		"nothing named":             {nil, "Intern, Contoso > Queue Watcher > Bus times > Old maps"},
+		"a plus counts like a tool": {[]Met{{Skill: "Go", Plus: true, In: []string{"Queue Watcher", "Intern, Contoso"}}, {Skill: "PostgreSQL", Work: true, In: []string{"Bus times"}}}, "Intern, Contoso > Queue Watcher > Bus times > Old maps"},
+		"what it asks for wins":     {[]Met{{Skill: "Go", Plus: true, In: []string{"Queue Watcher", "Intern, Contoso"}}, {Skill: "PostgreSQL", In: []string{"Bus times"}}}, "Bus times > Intern, Contoso > Queue Watcher > Old maps"},
+	} {
+		if got := order(x.met...); got != x.want {
+			t.Errorf("%s:\n got %s\nwant %s", name, got, x.want)
+		}
+	}
+}

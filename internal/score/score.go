@@ -3,6 +3,7 @@
 package score
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"slices"
@@ -32,6 +33,7 @@ type Part struct {
 type Met struct {
 	Skill string   `json:"skill"`
 	Plus  bool     `json:"plus,omitempty"`
+	Work  bool     `json:"in_work,omitempty"`
 	In    []string `json:"in,omitempty"`
 }
 
@@ -153,7 +155,7 @@ func (s *Score) skills(f facts.Facts, u *profile.Profile) share {
 		for _, name := range n.AnyOf {
 			listed = listed || slices.Contains(terms.Skills(), name)
 			if in := provenIn(name, u.Career); has(u.Skills, name) || len(in) > 0 && !slices.Contains(terms.Skills(), name) {
-				mine = append(mine, Met{name, n.Plus, in})
+				mine = append(mine, Met{name, n.Plus, n.Work, in})
 			} else if !slices.Contains(s.Missing, name) {
 				s.Missing = append(s.Missing, name)
 			}
@@ -309,4 +311,44 @@ func age(p *posting.Posting, now time.Time) int {
 		loss = min(loss, 5)
 	}
 	return loss
+}
+
+// Proof is something the user did, with the skills this job asks for that it shows.
+type Proof struct {
+	career.Entry
+	Skills []string
+}
+
+// Proofs puts what shows most of what the job needs first, then jobs, then the newest.
+func (s Score) Proofs(entries []career.Entry) []Proof {
+	out := make([]Proof, len(entries))
+	worth := make(map[string]int, len(s.Met))
+	for i, e := range entries {
+		out[i].Entry = e
+		for _, m := range s.Met {
+			if slices.Contains(m.In, e.Name()) && !slices.Contains(out[i].Skills, m.Skill) {
+				out[i].Skills = append(out[i].Skills, m.Skill)
+				worth[m.Skill] = 2
+				if m.Plus || m.Work {
+					worth[m.Skill] = 1
+				}
+			}
+		}
+	}
+	sum := func(p Proof) (n int) {
+		for _, skill := range p.Skills {
+			n += worth[skill]
+		}
+		return n
+	}
+	isJob := func(p Proof) int {
+		if p.Kind == career.Job {
+			return 1
+		}
+		return 0
+	}
+	slices.SortStableFunc(out, func(a, b Proof) int {
+		return cmp.Or(sum(b)-sum(a), isJob(b)-isJob(a), strings.Compare(string(b.Last()), string(a.Last())))
+	})
+	return out
 }
