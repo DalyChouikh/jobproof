@@ -6,13 +6,14 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/DalyChouikh/jobproof/internal/pay"
 	"github.com/DalyChouikh/jobproof/internal/place"
 	"github.com/DalyChouikh/jobproof/internal/posting"
 )
 
 func (r *Reader) ashby(ctx context.Context, p *posting.Posting, org, id string) error {
 	p.Source = "Ashby"
-	pg, err := r.get(ctx, "https://api.ashbyhq.com/posting-api/job-board/"+url.PathEscape(org), "application/json")
+	pg, err := r.get(ctx, "https://api.ashbyhq.com/posting-api/job-board/"+url.PathEscape(org)+"?includeCompensation=true", "application/json")
 	if err != nil {
 		return err
 	}
@@ -27,6 +28,12 @@ func (r *Reader) ashby(ctx context.Context, p *posting.Posting, org, id string) 
 			SecondaryLocations                                                                  []struct{ Location string }
 			Address                                                                             struct {
 				PostalAddress struct{ AddressCountry string }
+			}
+			Compensation struct {
+				SummaryComponents []struct {
+					CompensationType, Interval, CurrencyCode string
+					MinValue, MaxValue                       float64
+				}
 			}
 		}
 	}
@@ -43,7 +50,13 @@ func (r *Reader) ashby(ctx context.Context, p *posting.Posting, org, id string) 
 			p.Location += "; " + l.Location
 		}
 		p.Countries = place.Find(p.Location + "; " + j.Address.PostalAddress.AddressCountry)
-		p.Remote = strings.EqualFold(j.WorkplaceType, "remote")
+		p.Workplace = posting.WorkplaceOf(j.WorkplaceType)
+		p.Remote = p.Workplace == posting.Remote
+		for _, c := range j.Compensation.SummaryComponents {
+			if c.CompensationType == "Salary" {
+				p.Pay = append(p.Pay, pay.Field(c.MinValue, c.MaxValue, c.CurrencyCode, c.Interval)...)
+			}
+		}
 		if p.Text = j.DescriptionPlain; p.Text == "" {
 			p.Text = posting.HTMLText(j.DescriptionHTML)
 		}

@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/DalyChouikh/jobproof/internal/pay"
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 )
@@ -17,22 +18,41 @@ const (
 	Unknown Status = "unknown"
 )
 
+type Workplace string
+
+const (
+	Remote Workplace = "remote"
+	Hybrid Workplace = "hybrid"
+	OnSite Workplace = "onsite"
+)
+
+// WorkplaceOf understands the labels of job sites, such as "OnSite" and "on-site".
+func WorkplaceOf(label string) Workplace {
+	switch w := Workplace(strings.ToLower(strings.ReplaceAll(label, "-", ""))); w {
+	case Remote, Hybrid, OnSite:
+		return w
+	}
+	return ""
+}
+
 // Posting holds its dates as YYYY-MM-DD.
 type Posting struct {
-	URL         string   `json:"url"`
-	Source      string   `json:"source"`
-	Title       string   `json:"title"`
-	Company     string   `json:"company"`
-	Location    string   `json:"location"`
-	Countries   []string `json:"countries,omitempty"`
-	Remote      bool     `json:"remote,omitempty"`
-	Employment  string   `json:"employment,omitempty"`
-	Text        string   `json:"text"`
-	PostedOn    string   `json:"posted_on,omitempty"`
-	Deadline    string   `json:"deadline,omitempty"`
-	SeenOn      string   `json:"seen_on_employer_site,omitempty"` // last day the employer's own site showed it
-	Status      Status   `json:"status"`
-	StatusProof string   `json:"status_proof"`
+	URL         string      `json:"url"`
+	Source      string      `json:"source"`
+	Title       string      `json:"title"`
+	Company     string      `json:"company"`
+	Location    string      `json:"location"`
+	Countries   []string    `json:"countries,omitempty"`
+	Remote      bool        `json:"remote,omitempty"`
+	Workplace   Workplace   `json:"workplace,omitempty"` // the site's own label
+	Pay         []pay.Range `json:"pay,omitempty"`       // the site's own field, not the ad's words
+	Employment  string      `json:"employment,omitempty"`
+	Text        string      `json:"text"`
+	PostedOn    string      `json:"posted_on,omitempty"`
+	Deadline    string      `json:"deadline,omitempty"`
+	SeenOn      string      `json:"seen_on_employer_site,omitempty"` // last day the employer's own site showed it
+	Status      Status      `json:"status"`
+	StatusProof string      `json:"status_proof"`
 }
 
 var spaces = regexp.MustCompile(`[ \t\x{00a0}\x{200b}]+`)

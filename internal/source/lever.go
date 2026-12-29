@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/DalyChouikh/jobproof/internal/pay"
 	"github.com/DalyChouikh/jobproof/internal/place"
 	"github.com/DalyChouikh/jobproof/internal/posting"
 )
@@ -25,13 +26,18 @@ func (r *Reader) lever(ctx context.Context, p *posting.Posting, host, org, id st
 		return nil
 	}
 	var j struct {
-		Text, DescriptionPlain, AdditionalPlain, OpeningPlain, Country, WorkplaceType string
+		Text, DescriptionPlain, AdditionalPlain, OpeningPlain, SalaryDescriptionPlain string
+		Country, WorkplaceType                                                        string
 		CreatedAt                                                                     int64
 		Categories                                                                    struct {
 			Commitment, Location string
 			AllLocations         []string
 		}
-		Lists []struct{ Text, Content string }
+		Lists       []struct{ Text, Content string }
+		SalaryRange *struct {
+			Min, Max           float64
+			Currency, Interval string
+		}
 	}
 	if err := json.Unmarshal(pg.body, &j); err != nil || j.Text == "" {
 		p.StatusProof = "Lever's answer couldn't be read"
@@ -41,7 +47,11 @@ func (r *Reader) lever(ctx context.Context, p *posting.Posting, host, org, id st
 	if len(j.Categories.AllLocations) > 1 {
 		p.Location = strings.Join(j.Categories.AllLocations, "; ")
 	}
-	p.Remote = strings.EqualFold(j.WorkplaceType, "remote")
+	p.Workplace = posting.WorkplaceOf(j.WorkplaceType)
+	p.Remote = p.Workplace == posting.Remote
+	if r := j.SalaryRange; r != nil {
+		p.Pay = pay.Field(r.Min, r.Max, r.Currency, r.Interval)
+	}
 	p.Countries = place.Find(p.Location)
 	if c := place.Code(j.Country); c != "" && !place.Has(p.Countries, c) {
 		p.Countries = append(p.Countries, c)
@@ -50,7 +60,7 @@ func (r *Reader) lever(ctx context.Context, p *posting.Posting, host, org, id st
 	for _, l := range j.Lists {
 		text = append(text, l.Text, posting.HTMLText(l.Content))
 	}
-	p.Text = strings.Join(append(text, j.AdditionalPlain), "\n\n")
+	p.Text = strings.Join(append(text, j.SalaryDescriptionPlain, j.AdditionalPlain), "\n\n")
 	if j.CreatedAt > 0 {
 		p.PostedOn = time.UnixMilli(j.CreatedAt).UTC().Format("2006-01-02")
 	}

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/DalyChouikh/jobproof/internal/pay"
 	"github.com/DalyChouikh/jobproof/internal/posting"
 	"github.com/DalyChouikh/jobproof/internal/terms"
 	"github.com/DalyChouikh/jobproof/internal/when"
@@ -72,6 +73,8 @@ type Facts struct {
 	Permanent      string      `json:"permanent,omitempty"` // the words that say so
 	Freelance      bool        `json:"freelance,omitempty"`
 	InternQuote    string      `json:"intern_quote,omitempty"` // names an internship, when the title doesn't
+	Pay            []pay.Range `json:"pay,omitempty"`
+	Office         *Office     `json:"office,omitempty"`
 	OrdersToAI     []string    `json:"orders_to_ai,omitempty"`
 }
 
@@ -122,6 +125,9 @@ func Find(p *posting.Posting, now time.Time) Facts {
 		if f.InternQuote == "" && !f.Internship && internWord.MatchString(s) {
 			f.InternQuote = s
 		}
+		if i > 0 {
+			f.AddPay(pay.Find(s, list[i-1])...)
+		}
 		f.languages(s)
 		if i > 0 && enrolTalk.MatchString(s) && !notEnrol.MatchString(s) {
 			f.Enrolment = appendNew(f.Enrolment, s)
@@ -150,9 +156,21 @@ func Find(p *posting.Posting, now time.Time) Facts {
 			f.OrdersToAI = appendNew(f.OrdersToAI, s)
 		}
 	}
+	f.AddPay(p.Pay...)
+	f.Office = office(p, list[1:])
 	f.Start = findStart(list, now)
 	f.Length = findLength(list)
 	return f
+}
+
+// AddPay skips an amount that is known already, so the job page's bare number never
+// replaces the ad's own words about it.
+func (f *Facts) AddPay(list ...pay.Range) {
+	for _, r := range list {
+		if !slices.ContainsFunc(f.Pay, func(x pay.Range) bool { return x.Min == r.Min && x.Max == r.Max }) {
+			f.Pay = append(f.Pay, r)
+		}
+	}
 }
 
 func appendNew(l []string, s string) []string {
