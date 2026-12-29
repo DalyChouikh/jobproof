@@ -9,6 +9,9 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/terms"
 )
 
+// laterDegree is about a degree that the job leads to, not one that it asks for.
+var laterDegree = regexp.MustCompile(`(?i)(\bthesis\b|abschlussarbeit|masterarbeit|\bmémoire\b|considering (?:doing )?an? (?:\pL+ )?(?:ph\.?d|doctora|master))`)
+
 // Experience is the number of years the job asks for.
 type Experience struct {
 	Years int    `json:"years"`
@@ -65,6 +68,11 @@ var (
 	internWord   = regexp.MustCompile(`(?i)(\binterns?\b|internship|\bstages?\b|stagiaire|praktik|\bpfe\b|alternan|apprenti|becari|prácticas|estágio|estagi|staż|stáž|tirocini|co-op|working student|werkstudent)`)
 )
 
+// Senior tells whether a title asks for somebody with years of experience.
+func Senior(title string) bool {
+	return seniorTitle.MatchString(title) && !juniorTitle.MatchString(title)
+}
+
 // Says tells whether these words speak of this kind of job.
 func (k Kind) Says(words string) bool {
 	switch k {
@@ -91,7 +99,7 @@ func (f *Facts) level(s string, plus bool) {
 			f.Experience.Most = most
 		}
 	}
-	if d := terms.FindDegrees(s); f.Degree == nil && len(d) > 0 && d[0] != "school" && !others {
+	if d := terms.FindDegrees(s); f.Degree == nil && len(d) > 0 && d[0] != "school" && !others && (!laterDegree.MatchString(s) || enrolTalk.MatchString(s)) {
 		f.Degree = &Degree{d[0], sameWorth.MatchString(s), s}
 	}
 	if f.Graduation == nil && graduates.MatchString(s) {
