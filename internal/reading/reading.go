@@ -279,7 +279,7 @@ func Check(r *Reading, text string, now time.Time) []Dropped {
 		}
 	}
 
-	if u := r.Unpaid; u != nil && !ok("unpaid", u.Quote, "pay", payWord.MatchString) {
+	if u := r.Unpaid; u != nil && !ok("unpaid", u.Quote, "that there is no pay", facts.Unpaid) {
 		r.Unpaid = nil
 	}
 	if k := r.Kind; k != nil && !ok("kind of job", k.Quote, strconv.Quote(string(k.Is)), k.Is.Says) {
@@ -358,8 +358,9 @@ func (r *Reading) Into(f facts.Facts) facts.Facts {
 			needs = append(needs, facts.SkillNeed{AnyOf: s.AnyOf, Plus: s.Need == string(facts.Plus), Quote: s.Quote})
 		}
 	}
+	asked := slices.ContainsFunc(needs, func(n facts.SkillNeed) bool { return !n.Plus })
 	for _, n := range f.SkillNeeds {
-		if !slices.ContainsFunc(n.AnyOf, func(name string) bool { return named[name] }) {
+		if !(asked && n.Work) && !slices.ContainsFunc(n.AnyOf, func(name string) bool { return named[name] }) {
 			needs = append(needs, n)
 		}
 	}
@@ -372,7 +373,6 @@ var (
 	permitWord = regexp.MustCompile(`(?i)(visa|permit|right to work|authori[sz]|eligible|citizen|passport|sponsor|relocat|reside|resident|living in|live in|based in|located in|arbeitserlaubnis|aufenthalt|séjour|travail|permiso|remote|anywhere|worldwide|any country|remoto|télétravail)`)
 	seasonWord = regexp.MustCompile(`(?i)(spring|summer|autumn|fall|winter|printemps|été|automne|hiver|frühjahr|sommer|herbst)`)
 	yearWord   = regexp.MustCompile(`(?i)(?:^|[^\pL])(years?|yrs?|ans?|années?|jahr\w*|años?)(?:$|[^\pL])`)
-	payWord    = regexp.MustCompile(`(?i)(paid|pay|rémunér|bezahl|vergüt|compensation|remunera|gratif)`)
 )
 
 func anyPlace(words string, codes []string) bool {

@@ -63,7 +63,7 @@ func TestExperience(t *testing.T) {
 		{nil, Ask, "your profile has no job with dates"},
 		{job("2026-06", "2026-08"), Ask, "add up to 3 months"},
 		{job("2023-01", "2026-01"), Can, "It asks for 3 years of experience; the jobs in your profile add up to 3 years and 1 month"},
-		{job("2023", "2026"), Ask, "between 2 years and 2 months and 4 years"},
+		{job("2023", "2026"), Ask, "yours is between 2 years"},
 	} {
 		u := student()
 		u.Looking, u.Career = profile.Job, x.career
@@ -82,7 +82,7 @@ func TestDegree(t *testing.T) {
 	}{
 		{"master", "You have a Bachelor's degree or a Master's degree.", Can, "Bachelor or licence. Yours: Master or engineering degree"},
 		{"bachelor", "You are pursuing a PhD.", Ask, "PhD. Yours is lower: Bachelor or licence"},
-		{"none", "Bachelor's degree or equivalent experience.", Ask, "You have none. The same experience is enough, too"},
+		{"none", "Bachelor's degree or equivalent experience.", Ask, "You have none. An equivalent is enough, too"},
 		{"", "Bachelor's degree required.", Ask, "Your profile doesn't say which one you have"},
 		{"master", "You like to learn.", "", ""},
 	} {
@@ -97,7 +97,9 @@ func TestDegree(t *testing.T) {
 
 func TestGraduation(t *testing.T) {
 	for text, want := range map[string]Level{
-		"You graduate between December 2026 and June 2027.": Can,
+		"You graduate between December 2026 and June 2027.": Ask, // it may be September
+		"You graduate between June 2026 and June 2028.":     Can,
+		"You graduate in 2027.":                             Can,
 		"Expected graduation in 2028 or later.":             Ask,
 		"Expected graduation in 2026 or later.":             Can,
 		"Class of 2026.":                                    Ask,

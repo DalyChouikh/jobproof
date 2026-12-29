@@ -142,3 +142,39 @@ func TestOthers(t *testing.T) {
 		t.Errorf("a no was read as a yes: %+v", f)
 	}
 }
+
+func TestUnpaid(t *testing.T) {
+	for text, want := range map[string]bool{
+		"This is an unpaid internship.":                          true,
+		"This internship is not paid.":                           true,
+		"Le stage n'est pas rémunéré.":                           true,
+		"Benefits: paid time off, unpaid time off and insurance": false,
+		"Unpaid parental leave after two years.":                 false,
+		"This internship is paid.":                               false,
+		"Don't worry, your internship is paid well.":             false,
+		"The pay isn't everything.":                              false,
+	} {
+		if got := Unpaid(text); got != want {
+			t.Errorf("%q: %v", text, got)
+		}
+	}
+}
+
+func TestWordsThatOnlyLookLikeAPermit(t *testing.T) {
+	for text, want := range map[string]bool{
+		"Implementar controles, visando a melhoria.":            false,
+		"Sponsor and guide global enablement programs.":         false,
+		"You manage the executive sponsorship of our projects.": false,
+		"We can't sponsor visas.":                               true,
+		"We are unable to sponsor candidates.":                  true,
+		"Sponsorship is not available.":                         true,
+		"You need a visa.":                                      true,
+	} {
+		if got := len(find("Intern", text).Permit) > 0; got != want {
+			t.Errorf("%q: %v", text, got)
+		}
+	}
+	if f := find("Intern", "Our US benefits include a 401(k), available to enroll after 30 days."); len(f.Enrolment) > 0 {
+		t.Errorf("an insurance isn't a school: %v", f.Enrolment)
+	}
+}

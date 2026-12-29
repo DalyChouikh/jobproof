@@ -112,7 +112,8 @@ func Sentences(text string) []string {
 		line = strings.TrimSpace(strings.TrimLeft(line, "-*• "))
 		start := 0
 		for _, m := range sentenceEnd.FindAllStringIndex(line, -1) {
-			if abbreviation.MatchString(line[start:m[0]+1]) || dateDot.MatchString(line[start:m[0]+1]) {
+			before, after := line[start:m[0]+1], line[m[1]:]
+			if abbreviation.MatchString(before) || dateDot.MatchString(before) || degreeDot.MatchString(before) && goesOn.MatchString(after) {
 				continue
 			}
 			out = add(out, line[start:m[1]])
@@ -126,6 +127,8 @@ func Sentences(text string) []string {
 var (
 	sentenceEnd  = regexp.MustCompile(`[.!?;]+\s+`)
 	abbreviation = regexp.MustCompile(`(?i)\b(e\.g|i\.e|etc|bzw|z\.b|d\.h|ca|approx|incl|inkl|min|max|dr|mr|ms|st|no|nr|vs|ex|env|mind|ggf|inkl|sog|usw|evtl|vgl|env|resp|dept|vol|approx)\.$`)
+	degreeDot    = regexp.MustCompile(`\b(?:B\.?S|M\.?S|B\.?A|M\.?A|(?:B|M)\.?Sc|(?:B|M)\.?Eng|Ph\.?\s?D)\.$`)
+	goesOn       = regexp.MustCompile(`^[^\p{Lu}]`)
 	dateDot      = regexp.MustCompile(`\b\d{1,2}\.$`)
 )
 

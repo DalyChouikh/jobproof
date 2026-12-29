@@ -172,7 +172,7 @@ func filesPlan(p *profile.Profile) plan {
 func found(list []document.Candidate) []Option {
 	options := make([]Option, len(list))
 	for i, c := range list {
-		options[i] = Option{c.Path, fmt.Sprintf("%-*s %s, %s", fileColumn, filepath.Base(c.Path), c.Modified.Format(shownDate), filepath.Base(filepath.Dir(c.Path)))}
+		options[i] = Option{c.Path, fmt.Sprintf("%-*s  %s, %s", fileColumn, filepath.Base(c.Path), c.Modified.Format(shownDate), filepath.Base(filepath.Dir(c.Path)))}
 	}
 	return options
 }

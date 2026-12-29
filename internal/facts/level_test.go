@@ -7,6 +7,9 @@ import (
 )
 
 func TestYears(t *testing.T) {
+	if x := Find(&posting.Posting{Title: "Engineer", Text: "A Bachelor's with 8+ years of experience, or a PhD with 3+ years."}, now).Experience; x.Years != 3 || x.Most != 8 {
+		t.Errorf("it depends on the degree: %+v", x)
+	}
 	for text, want := range map[string]int{
 		"5+ years of experience within automotive development.":                                 5,
 		"At least 3 years' professional experience with Go.":                                    3,
@@ -35,15 +38,19 @@ func TestYears(t *testing.T) {
 
 func TestDegree(t *testing.T) {
 	for text, want := range map[string]Degree{
-		"Bachelor's or Master's degree in Computer Science.": {Lowest: "bachelor"},
-		"MS or PhD in Robotics, or equivalent experience.":   {Lowest: "master", Equal: true},
-		"You are pursuing a PhD in machine learning.":        {Lowest: "phd"},
-		"Abgeschlossenes Studium (M.Sc.) der Informatik.":    {Lowest: "master"},
-		"Étudiant en école d'ingénieur, bac +5.":             {Lowest: "master"},
-		"PhD preferred.":                     {},
-		"Our team has three PhDs and a dog.": {},
-		"A Master's degree is a plus.":       {},
-		"You master the art of simple code.": {},
+		"Bachelor's or Master's degree in Computer Science.":                     {Lowest: "bachelor"},
+		"MS or PhD in Robotics, or equivalent experience.":                       {Lowest: "master", Equal: true},
+		"You are pursuing a PhD in machine learning.":                            {Lowest: "phd"},
+		"Abgeschlossenes Studium (M.Sc.) der Informatik.":                        {Lowest: "master"},
+		"Étudiant en école d'ingénieur, bac +5.":                                 {Lowest: "master"},
+		"BS, MS, or PhD degree in computer science.":                             {Lowest: "bachelor"},
+		"BS / MS in Computer Science and/or 10+ years of experience.":            {Lowest: "bachelor", Equal: true},
+		"MS, PhD or similar.":                                                    {Lowest: "master", Equal: true},
+		"BA/BS degree required, MBA preferred.":                                  {Lowest: "bachelor"},
+		"PhD preferred.":                                                         {},
+		"Our team has three PhDs and a dog.":                                     {},
+		"A Master's degree is a plus.":                                           {},
+		"You master the art of simple code.":                                     {},
 		"Bachelor's degree required, Master's preferred. You like people a lot.": {Lowest: "bachelor"},
 	} {
 		got := Degree{}

@@ -63,3 +63,39 @@ func TestPlusSkills(t *testing.T) {
 		t.Errorf("a skill in the title is needed: %s", got)
 	}
 }
+
+func TestOnlyAskedSkillsAreNeeded(t *testing.T) {
+	const ad = `Pigment is a platform with AI agents. Industry leaders like Uber, Snowflake and Siemens use it.
+About us
+We have more than ten years of experience with Kafka.
+What you'll do
+- Contribute to our services in Rust
+Cloud platform
+- Run them on Kubernetes
+Your profile
+- Good Python skills
+- Basics in machine learning, ideally time-series forecasting
+You don't need to know every tool. Nobody needs Terraform here, it's not required.
+Nice to have
+- Docker
+Our stack
+Languages: C#, React
+Why join us?
+You get a course in AWS.`
+	var got []string
+	for _, n := range skillNeeds("Golang Intern", ad) {
+		name := strings.Join(n.AnyOf, "/")
+		if n.Plus {
+			name = "+" + name
+		}
+		got = append(got, name)
+	}
+	if want := "Go Python Machine learning +Docker"; strings.Join(got, " ") != want {
+		t.Errorf("got %v, want %s", got, want)
+	}
+
+	work := skillNeeds("Intern", "Your mission\n- Build services in Go and Docker\nWhy join us?\nWe sponsor a course in Azure.")
+	if len(work) != 2 || !work[0].Work || !work[1].Work {
+		t.Errorf("an ad that asks for no skill still says what the work uses: %+v", work)
+	}
+}

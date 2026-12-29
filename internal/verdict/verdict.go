@@ -82,6 +82,9 @@ func Decide(p *posting.Posting, f facts.Facts, ai *reading.Reading, dropped []re
 			r.length(f, ai, u)
 		}
 	}
+	if strings.TrimSpace(p.Text) == "" {
+		r.row("Text", Ask, "", "I have no text of this job, so I couldn't check anything in it")
+	}
 	r.warn(p, f, ai, u, now)
 	r.finish()
 	if r.Verdict == Cant {

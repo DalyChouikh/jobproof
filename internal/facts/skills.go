@@ -13,7 +13,8 @@ import (
 type SkillNeed struct {
 	AnyOf []string `json:"any_of"`
 	Plus  bool     `json:"plus,omitempty"`
-	Quote string   `json:"quote,omitempty"` // when an AI found it
+	Work  bool     `json:"in_work,omitempty"` // the work uses it, but the ad doesn't ask for it
+	Quote string   `json:"quote,omitempty"`   // when an AI found it
 }
 
 var (
@@ -24,56 +25,82 @@ var (
 	orSimilar    = regexp.MustCompile(`(?i)^(?:\s*,\s*[\pL\d.+#-]+)*(?:[\s,]*(?:or|oder|ou|o)\s+(?:an? |any )?(?:similar|equivalent|comparable|other|another|ähnlich|vergleichbar|similaire|équivalent|autre|equivalente)|,?\s*etc\.?\s*\)|\s*(?:\.\.\.|…)\s*\))`)
 	examples     = regexp.MustCompile(`(?i)(?:such as|\blike|e\.g\.?|for example|one of|any of|z\.\s?b\.?|\bwie|par exemple|\bcomme|tels? que|telles? que|\bcomo)[\s:,(]*(?:the following[\s:]*)?$`)
 
-	bullet       = regexp.MustCompile(`^[-*•]\s`)
-	plusHeading  = regexp.MustCompile(`(?i)^\W*(?:(?:a|as a|un|les|some|big|your) )?(?:plus|pluses|bonus|nice[ -]to[ -]haves?|good to have|preferred|optional|von vorteil|wünschenswert|atouts?|souhaité)\b`)
-	otherHeading = regexp.MustCompile(`(?i)^\W*(?:about|soft|hard|technical|skills|compétences|what|why|who|how|your|our|we|you|the|responsib|require|must|qualif|benefit|perks|offer|tasks|dein|das|was|wir|aufgaben|anforder|nos|notre|votre|vos|ce que|pourquoi|missions?|profile?)`)
-	skillPlus    = regexp.MustCompile(plusWords.String() + `|\bpreferably\b|vorzugsweise|de préférence`)
-	newClause    = regexp.MustCompile(`(?i)[,;:]|\b(?:and|but|while|is|are|must|required|und|aber|ist|sind|et|mais|est|sont)\b`)
-	saysMore     = regexp.MustCompile(`(?i)^\s*(?:$|[,.;)!]|(?:and|but|while|und|aber|et|mais)\b)`)
+	bullet         = regexp.MustCompile(`^[-*•]\s`)
+	plusHeading    = regexp.MustCompile(`(?i)^\W*(?:(?:a|as a|un|les|some|big|your) )?(?:plus|pluses|bonus|nice[ -]to[ -]haves?|good to have|preferred|optional|von vorteil|wünschenswert|atouts?|souhaité)\b`)
+	otherHeading   = regexp.MustCompile(`(?i)^\W*(?:about|soft|hard|technical|skills|compétences|what|why|who|how|your|our|we|you|the|responsib|require|must|qualif|benefit|perks|offer|tasks|dein|das|was|wir|aufgaben|anforder|nos|notre|votre|vos|ce que|pourquoi|missions?|profile?)`)
+	skillPlus      = regexp.MustCompile(plusWords.String() + `|\bpreferably\b|vorzugsweise|de préférence`)
+	comesBefore    = regexp.MustCompile(`(?i)^(?:ideally|preferably|idéalement|de préférence|idealerweise|vorzugsweise|idealmente|preferiblemente)$`)
+	newClause      = regexp.MustCompile(`(?i)[,;:]|\b(?:and|but|while|is|are|must|required|und|aber|ist|sind|et|mais|est|sont)\b`)
+	demand         = regexp.MustCompile(`(?i)(?:^|[^\pL])(experienced?|knowledge|knowing|proficien\w*|familiar\w*|skills?|you know|you['’]ve|you have|comfortable|expertise|required|must|understanding|basics|foundation|background|mastery|maîtris\pL*|connaiss\pL*|compétences?|expérience|notions|kenntnisse\pL*|erfahrung\pL*|vertraut|conocimientos?|experiencia|dominio)(?:$|[^\pL])`)
+	asksHeading    = regexp.MustCompile(`(?i)(?:^|[^\pL])(requirements?|required|qualifications?|qualifikation\pL*|profile?l?|skills?|skillset|expectations?|compétences?|experience|expérience|about you|who you are|who are you|you are|you have|you bring|you need|you['’]ll need|you['’]ll bring|you might|looking for|must[- ]haves?|education|qui es-tu|qui êtes-vous|tu es|vous êtes|vous avez|tu as|recherch\pL*|prérequis|anforderung\pL*|mitbring\pL*|bringst|dich aus|kenntnisse|perfil|requisitos|appreciated)(?:$|[^\pL])`)
+	workHeading    = regexp.MustCompile(`(?i)(?:^|[^\pL])(respons\pL*|missions?|dut(?:y|ies)|role|tasks?|stack|technolog\pL*|tools|project|contributions?|you['’]ll do|you will|you['’]ll be|you['’]ll work|day[- ]to[- ]day|job description|the job|aufgaben\pL*|rolle|tätigkeit\pL*|erwartet|le poste|tu feras|vous ferez|quotidien|funciones)(?:$|[^\pL])`)
+	companyHeading = regexp.MustCompile(`(?i)(?:^|[^\pL])(about|insights|context|why|who we are|we are|our|us|we offer|benefits?|perks|in it for you|how we work|environment|process|culture|values|qui sommes|à propos|contexte|pourquoi|avantages|nous|über|wir|bieten\pL*|sobre|ofrecemos|apply)(?:$|[^\pL])`)
+	saysMore       = regexp.MustCompile(`(?i)^\s*(?:$|[,.;)!]|(?:and|but|while|und|aber|et|mais)\b)`)
 )
 
-// skillNeeds groups the skills of an ad the way a reader does. The title's skills
-// are always needed on their own.
+// skillNeeds groups the skills of an ad the way a reader does. What the ad asks of
+// the person comes first; what its work only uses counts when it asks for nothing.
+// The title's skills are always needed on their own.
 func skillNeeds(title, text string) []SkillNeed {
 	var either []SkillNeed
 	var alone []string
-	plus := map[string]bool{}
-	optional := false
-	for _, line := range strings.Split(text, "\n") {
+	plus, asked := map[string]bool{}, map[string]bool{}
+	lines := strings.Split(text, "\n")
+	hasParts := slices.ContainsFunc(lines, func(l string) bool {
+		l = strings.TrimSpace(l)
+		return zoneUnder(l, zoneUnknown) != zoneUnknown && len(terms.SkillsAt(l)) == 0
+	})
+	optional, zone := false, zoneUnknown
+	for _, line := range lines {
 		line = strings.TrimSpace(line)
 		at := terms.SkillsAt(line)
 		if len(at) == 0 {
-			optional = underPlus(line, optional)
+			optional, zone = underPlus(line, optional), zoneUnder(line, zone)
 			continue
 		}
-		if head, _, ok := strings.Cut(line, ":"); ok && optional && len(head) < at[0].From {
-			optional = underPlus(head+":", optional)
+		here := zone
+		if head, _, ok := strings.Cut(line, ":"); ok && len(head) < at[0].From {
+			here = zoneUnder(head, zone)
+			if optional {
+				optional = underPlus(head+":", optional)
+			}
 		}
-		isPlus := plusMentions(line, at, optional)
+		isPlus, isAsked, isNamed := plusMentions(line, at, optional), make([]bool, len(at)), make([]bool, len(at))
+		for i, s := range at {
+			isAsked[i], isNamed[i] = asks(sentenceAround(line, s.From), here)
+			isNamed[i] = isNamed[i] && !(hasParts && here == zoneUnknown)
+			isAsked[i] = isAsked[i] || isPlus[i]
+		}
 		for _, group := range alternatives(line, at) {
 			var need SkillNeed
+			need.Work = true
+			counts := false
 			for _, i := range group {
 				need.AnyOf = appendNew(need.AnyOf, at[i].Name)
 				need.Plus = need.Plus || isPlus[i]
+				need.Work = need.Work && !isAsked[i]
+				counts = counts || isAsked[i] || isNamed[i]
+			}
+			if !counts {
+				continue
 			}
 			if len(need.AnyOf) > 1 {
 				either = append(either, need)
 				continue
 			}
-			alone = appendNew(alone, need.AnyOf[0])
-			plus[need.AnyOf[0]] = plus[need.AnyOf[0]] || need.Plus
+			name := need.AnyOf[0]
+			alone = appendNew(alone, name)
+			plus[name] = plus[name] || need.Plus
+			asked[name] = asked[name] || !need.Work
 		}
 	}
 
 	var needs []SkillNeed
 	titled := terms.FindSkills(title)
-	for _, name := range titled {
-		needs = append(needs, SkillNeed{AnyOf: []string{name}})
-	}
 	for _, name := range alone {
-		inEither := slices.ContainsFunc(either, func(n SkillNeed) bool { return slices.Contains(n.AnyOf, name) })
+		inEither := slices.ContainsFunc(either, func(n SkillNeed) bool { return slices.Contains(n.AnyOf, name) && (!n.Work || !asked[name]) })
 		if !inEither && !slices.Contains(titled, name) {
-			needs = append(needs, SkillNeed{AnyOf: []string{name}, Plus: plus[name]})
+			needs = append(needs, SkillNeed{AnyOf: []string{name}, Plus: plus[name], Work: !asked[name]})
 		}
 	}
 	for i, need := range either {
@@ -82,7 +109,71 @@ func skillNeeds(title, text string) []SkillNeed {
 			needs = append(needs, need)
 		}
 	}
-	return needs
+	if slices.ContainsFunc(needs, func(n SkillNeed) bool { return !n.Plus && !n.Work }) {
+		needs = slices.DeleteFunc(needs, func(n SkillNeed) bool { return n.Work })
+	}
+	fromTitle := make([]SkillNeed, 0, len(titled)+len(needs))
+	for _, name := range titled {
+		fromTitle = append(fromTitle, SkillNeed{AnyOf: []string{name}})
+	}
+	return append(fromTitle, needs...)
+}
+
+// zone is the part of the ad a line stands in.
+type zone int
+
+const (
+	zoneUnknown zone = iota
+	zoneAsks         // what the person must bring
+	zoneWork         // duties and tools
+	zoneOther        // the company, its offer, how to apply
+)
+
+const longestZoneHeading = 8
+
+// zoneUnder follows the headings. A heading that names no known part, such as
+// "Cloud platform", stays in the part above it.
+func zoneUnder(line string, now zone) zone {
+	words := len(strings.Fields(line))
+	if words == 0 || words > longestZoneHeading || strings.HasSuffix(line, ".") || bullet.MatchString(line) {
+		return now
+	}
+	switch {
+	case asksHeading.MatchString(line), plusHeading.MatchString(line):
+		return zoneAsks
+	case workHeading.MatchString(line):
+		return zoneWork
+	case companyHeading.MatchString(line):
+		return zoneOther
+	}
+	return now
+}
+
+// asks tells what a sentence does with the skills in it: it asks the person for
+// them, or it only names them as part of the work. Customers, products and the
+// company's own story are neither.
+func asks(s string, in zone) (asked, named bool) {
+	company := aboutCompany.MatchString(s) && !aboutYou.MatchString(s)
+	switch {
+	case notNeeded.MatchString(s):
+		return false, false
+	case in == zoneAsks:
+		return true, true
+	case in == zoneOther:
+		return demand.MatchString(s) && aboutYou.MatchString(s), false
+	case demand.MatchString(s) && !company:
+		return true, true
+	}
+	return false, in == zoneWork || !company
+}
+
+func sentenceAround(line string, at int) string {
+	for _, s := range sentenceSpans(line) {
+		if at < s[1] {
+			return line[s[0]:s[1]]
+		}
+	}
+	return line
 }
 
 // underPlus follows the headings: everything under "Nice to have" is a plus, until
@@ -173,6 +264,9 @@ func plusMentions(line string, at []terms.SkillAt, optional bool) []bool {
 				for i := after; i < from; i++ {
 					out[i] = true
 				}
+				continue
+			}
+			if comesBefore.MatchString(strings.TrimSpace(line[w[0]:w[1]])) && !saysMore.MatchString(line[w[1]:]) {
 				continue
 			}
 			for i := after - 1; i >= first; i-- {

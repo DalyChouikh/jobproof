@@ -127,7 +127,7 @@ func TestSkillsShowTheirProof(t *testing.T) {
 			t.Errorf("%q isn't in\n%s", want, text)
 		}
 	}
-	if s.Parts[0].Why != "you have 3 of the 4 it needs" {
+	if s.Parts[0].Why != "you have 3 of the 4 it asks for" {
 		t.Errorf("%+v", s.Parts[0])
 	}
 }
