@@ -20,11 +20,18 @@ const (
 	schema   = `{"type":"object"}`
 )
 
+const run = "70682019-1a51-47d5-839f-e44e7420176c"
+
 type seen struct {
 	Args   []string
 	Stdin  string
 	Files  []string
 	Schema string
+}
+
+func antigravitySays(status, response, problem string) string {
+	b, _ := json.Marshal(map[string]any{"event": "result", "result": map[string]string{"conversation_id": run, "status": status, "response": response, "error": problem}})
+	return `{"event":"init","conversation_id":"` + run + `","init":{"tools":["run_command"]}}` + "\n" + string(b) + "\n"
 }
 
 // The tests run this same binary under the name of an AI program.
@@ -36,9 +43,13 @@ func TestMain(m *testing.M) {
 }
 
 func pretend() {
-	if last := os.Args[len(os.Args)-1]; last == "status" {
+	if last := os.Args[len(os.Args)-1]; strings.TrimLeft(last, "-") == "status" {
 		code, _ := strconv.Atoi(os.Getenv("FAKE_STATUS"))
 		os.Exit(code)
+	}
+	if os.Args[1] == "conversations" {
+		_ = os.WriteFile(os.Getenv("FAKE_LOG")+".deleted", []byte(strings.Join(os.Args[1:], " ")), 0o600)
+		os.Exit(0)
 	}
 	in, _ := io.ReadAll(os.Stdin)
 	s := seen{Args: os.Args[1:], Stdin: string(in)}
@@ -52,10 +63,10 @@ func pretend() {
 	}
 	b, _ := json.Marshal(s)
 	_ = os.WriteFile(os.Getenv("FAKE_LOG"), b, 0o600)
+	_, _ = os.Stdout.WriteString(os.Getenv("FAKE_OUT"))
 	if os.Getenv("FAKE_SLOW") != "" {
 		time.Sleep(time.Minute)
 	}
-	_, _ = os.Stdout.WriteString(os.Getenv("FAKE_OUT"))
 	_, _ = os.Stderr.WriteString(os.Getenv("FAKE_ERR"))
 	code, _ := strconv.Atoi(os.Getenv("FAKE_EXIT"))
 	os.Exit(code)
@@ -81,6 +92,8 @@ func installAlone(t *testing.T, a *Agent, env map[string]string) (log string) {
 	}
 	log = filepath.Join(dir, "log.json")
 	t.Setenv("PATH", dir)
+	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", dir)
 	t.Setenv("FAKE", "1")
 	t.Setenv("FAKE_LOG", log)
 	for k, v := range env {
@@ -110,6 +123,8 @@ func TestAnswers(t *testing.T) {
 		"claude":             {claude, `{"is_error":false,"result":"done","structured_output":{"area":"ai"}}`, ""},
 		"claude without one": {claude, `{"is_error":false,"result":"{\"area\":\"ai\"}","structured_output":null}`, ""},
 		"codex":              {codex, `{"area":"ai"}`, "ERROR: Reconnecting... 1/5\n"},
+		"opencode":           {opencode, `{"type":"step_start","part":{"type":"step-start"}}` + "\n" + `{"type":"text","part":{"type":"text","text":"{\"area\":"}}` + "\n" + `{"type":"text","part":{"type":"text","text":"\"ai\"}"}}` + "\n", ""},
+		"antigravity":        {antigravity, antigravitySays("SUCCESS", `{"area":"ai"}`+"\n", ""), ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			log := installAlone(t, c.agent, map[string]string{"FAKE_OUT": c.out, "FAKE_ERR": c.errs})
@@ -121,17 +136,25 @@ func TestAnswers(t *testing.T) {
 				t.Fatalf("%s, %v", got, err)
 			}
 			s := given(t, log)
-			if s.Stdin != question {
-				t.Errorf("it was asked %q", s.Stdin)
+			asked := s.Stdin
+			if c.agent == antigravity {
+				var line struct{ Message struct{ Content string } }
+				if err := json.Unmarshal([]byte(s.Stdin), &line); err != nil {
+					t.Fatalf("%q: %v", s.Stdin, err)
+				}
+				asked = line.Message.Content
+			}
+			if !strings.HasSuffix(asked, question) {
+				t.Errorf("it was asked %q", asked)
 			}
 			if strings.Contains(strings.Join(s.Args, " "), "Docker") {
 				t.Error("the ad is in the arguments, where every program on the computer can read it")
 			}
-			if s.Schema != schema && !slices.Contains(s.Args, schema) {
+			if s.Schema != schema && !slices.Contains(s.Args, schema) && !strings.Contains(asked, schema) {
 				t.Error("it got no schema")
 			}
-			if s.Schema == "" && len(s.Files) > 0 {
-				t.Errorf("its folder isn't empty: %v", s.Files)
+			if want := map[*Agent][]string{codex: {"schema.json"}, antigravity: {".agents", "settings.json"}}[c.agent]; !slices.Equal(s.Files, want) {
+				t.Errorf("its folder holds %v, want %v", s.Files, want)
 			}
 		})
 	}
@@ -152,6 +175,13 @@ func TestProblems(t *testing.T) {
 		"codex signed out":         {codex, map[string]string{"FAKE_ERR": "WARNING: x\nError: Not logged in. Run `codex login` or set CODEX_API_KEY.\n", "FAKE_EXIT": "1", "FAKE_STATUS": "1"}, "Codex isn't signed in"},
 		"codex too old":            {codex, map[string]string{"FAKE_ERR": "Error: unknown configuration field `features.shell_tool` for -c/--config.", "FAKE_EXIT": "1"}, "update both"},
 		"codex half answer":        {codex, map[string]string{"FAKE_OUT": `{"area":`, "FAKE_ERR": "ERROR: stream closed", "FAKE_EXIT": "1"}, "It said: stream closed"},
+		"opencode login expired":   {opencode, map[string]string{"FAKE_OUT": `{"type":"error","error":{"name":"APIError","data":{"message":"Your login expired","statusCode":401}}}`, "FAKE_EXIT": "1"}, "It said: Your login expired"},
+		"opencode bare error":      {opencode, map[string]string{"FAKE_OUT": `{"type":"error","error":{"name":"UnknownError"}}`, "FAKE_EXIT": "1"}, "It said: an error without a reason"},
+		"opencode too old":         {opencode, map[string]string{"FAKE_ERR": "opencode run [message..]\n\nrun opencode with a message\n\nOptions:\n  --format  [default: \"default\"]\n", "FAKE_EXIT": "1"}, "update both"},
+		"opencode too new":         {opencode, map[string]string{"FAKE_OUT": "USAGE\n  opencode2 run [flags]\n", "FAKE_ERR": "\nERROR\n  Unrecognized flag: --pure in command opencode2 run\n", "FAKE_EXIT": "1"}, "update both"},
+		"antigravity signed out":   {antigravity, map[string]string{"FAKE_OUT": antigravitySays("ERROR", "", "authentication failed or timed out"), "FAKE_EXIT": "1", "FAKE_STATUS": "1"}, "Antigravity CLI isn't signed in"},
+		"antigravity offline":      {antigravity, map[string]string{"FAKE_OUT": antigravitySays("ERROR", "", "authentication failed or timed out"), "FAKE_EXIT": "1", "FAKE_STATUS": "0"}, "couldn't read it. It said: authentication failed or timed out"},
+		"antigravity too old":      {antigravity, map[string]string{"FAKE_ERR": "flags provided but not defined: -no-server\nUsage of agy:\n  --agent\n\nAvailable subcommands:\n  update   Update CLI\n", "FAKE_EXIT": "2"}, "update both"},
 		"silence":                  {codex, nil, "it gave no answer"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -161,6 +191,70 @@ func TestProblems(t *testing.T) {
 				t.Errorf("got %q and %v, want %q", got, err, c.want)
 			}
 		})
+	}
+}
+
+func TestOpenCodeGetsOnlyTheQuestion(t *testing.T) {
+	args, env, err := opencode.command("empty", schema)
+	if err != nil || !strings.Contains(strings.Join(args, " "), "--pure --agent jobproof") {
+		t.Errorf("%q, %v", args, err)
+	}
+	for _, want := range []string{"OPENCODE_DB=:memory:", "OPENCODE_CONFIG_DIR=empty", "OPENCODE_DISABLE_CLAUDE_CODE=1"} {
+		if !slices.Contains(env, want) {
+			t.Errorf("%s is missing in %q", want, env)
+		}
+	}
+	var config struct {
+		Agent map[string]struct{ Permission map[string]string }
+	}
+	_, value, _ := strings.Cut(env[0], "=")
+	if err := json.Unmarshal([]byte(value), &config); err != nil || config.Agent["jobproof"].Permission["*"] != "deny" {
+		t.Errorf("%s: %v", value, err)
+	}
+}
+
+func TestAntigravityGetsNoToolsAndIsForgotten(t *testing.T) {
+	dir := t.TempDir()
+	args, _, err := antigravity.command(dir, schema)
+	if err != nil || !strings.Contains(strings.Join(args, " "), "--agent jobproof") {
+		t.Errorf("%q, %v", args, err)
+	}
+	role, _ := os.ReadFile(filepath.Join(dir, ".agents", "agents", "jobproof.md"))
+	settings, _ := os.ReadFile(args[slices.Index(args, "--settings")+1])
+	if !strings.Contains(string(role), "tools: []\nexcludeDefaultComponents: true") || !json.Valid(settings) || !strings.Contains(string(settings), `"command(*)"`) {
+		t.Errorf("%s\n%s", role, settings)
+	}
+
+	log := installAlone(t, antigravity, map[string]string{"FAKE_OUT": antigravitySays("SUCCESS", "{}", "")})
+	brain := filepath.Join(filepath.Dir(log), ".gemini", "antigravity-cli", "brain")
+	const other = "91b800c7-07ae-476a-8f7c-c838f126ce9e"
+	for _, id := range []string{run, other} {
+		if err := os.MkdirAll(filepath.Join(brain, id, "logs"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := antigravity.Ask(context.Background(), question, schema); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(log + ".deleted"); string(b) != "conversations clean --yes "+run {
+		t.Errorf("it was told %q", b)
+	}
+	if left, _ := os.ReadDir(brain); len(left) != 1 || left[0].Name() != other {
+		t.Errorf("left %v, want only the user's own", left)
+	}
+}
+
+func TestTheEditorsLauncherIsNotTheCLI(t *testing.T) {
+	dir, name := t.TempDir(), "agy"
+	if runtime.GOOS == "windows" {
+		name = "agy.cmd"
+	}
+	if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\nopen the editor\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	if antigravity.Installed() {
+		t.Error("the editor would open")
 	}
 }
 

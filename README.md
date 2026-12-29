@@ -75,7 +75,7 @@ jobproof keeps only what it can show you:
 
 ## The full check, with your own AI
 
-Without an AI, jobproof reads the ad with fixed rules. That's quick, but sentences are hard for simple rules. If you already use Claude Code or Codex, it can read the ad too: press `a` on a job in the app, or add `--ai` to `jobproof check`.
+Without an AI, jobproof reads the ad with fixed rules. That's quick, but sentences are hard for simple rules. If you already use Claude Code, Codex, OpenCode or the Antigravity CLI, it can read the ad too: press `a` on a job in the app, or add `--ai` to `jobproof check`.
 
 The verdict still comes from code, and the AI is checked:
 
@@ -86,6 +86,10 @@ The verdict still comes from code, and the AI is checked:
 jobproof starts the program on your computer, in an empty folder, with its web search and shell turned off. It works under your own account, and each full check counts toward your limits there. jobproof never sees your login, and no AI starts unless you ask for it.
 
 **If you use Claude Code with a Pro or Max plan:** Anthropic [asks programs made by others to use an API key](https://code.claude.com/docs/en/legal-and-compliance). Its rules don't clearly say if such a program may start the Claude Code on your own computer. The app tells you this before you choose.
+
+**If you use OpenCode:** the text goes to the model you picked there. Some of its free models [may use what they read](https://github.com/anomalyco/opencode/blob/dev/services/site/src/docs/content/console/models.mdx#privacy) to improve themselves, so look that up before you send a resume.
+
+**If you use the Antigravity CLI:** Google's [terms](https://antigravity.google/terms) allow other programs to start it. They also say that Google may use what it reads and that people may review it, unless you turn off telemetry in its settings. Antigravity saves every conversation on your computer, so jobproof deletes its own right after.
 
 ## From your AI agent
 
@@ -143,7 +147,7 @@ Everything stays in one folder on your computer: `profile.yaml`, `career.yaml`, 
 
 Your resume stays where it is. jobproof remembers its path and what you confirmed, and leaves out your phone number, address, birth date, nationality and photo.
 
-jobproof itself connects only to the job page you give it, and to the job system behind that page. When a page needs a browser, jobproof starts yours for a few seconds with an empty profile, so the page sees none of your logins, cookies or history. For a full check, your AI gets the text of the ad and nothing about you. It gets your resume only if you ask for that in the setup, and then the whole text, under that AI's terms. An agent that runs jobproof sees what jobproof prints.
+jobproof itself connects only to the job page you give it, and to the job system behind that page. When a page needs a browser, jobproof starts yours for a few seconds with an empty profile, so the page sees none of your logins, cookies or history. For a full check, jobproof sends your AI the text of the ad and nothing about you. Codex adds your own `AGENTS.md` by itself, if you have one. Your AI gets your resume only if you ask for that in the setup, and then the whole text, under that AI's terms. An agent that runs jobproof sees what jobproof prints.
 
 ## What's not there yet
 
@@ -152,7 +156,7 @@ jobproof itself connects only to the job page you give it, and to the job system
 - It can't read a scanned resume or an old `.doc` file. Export it as PDF or `.docx`.
 - It reads ads in English, German, French and Spanish.
 - It doesn't search for jobs yet. That's next.
-- Only Claude Code and Codex can do the full check from inside jobproof. Others can use the skill.
+- Only Claude Code, Codex, OpenCode 1 and the Antigravity CLI can do the full check from inside jobproof. Others can use the skill.
 - The skill uses the shared skill format, but it hasn't been tried in every agent. If it goes wrong in yours, please open an issue with the job link.
 
 It gives information, not legal advice. For a visa, ask the embassy or the company.
