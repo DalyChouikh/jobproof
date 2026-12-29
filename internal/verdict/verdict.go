@@ -128,6 +128,10 @@ func (r *Result) enrolment(p *posting.Posting, f facts.Facts, ai *reading.Readin
 	abroad := home != "" && len(p.Countries) > 0 && !place.Covers(p.Countries, home)
 	fits := func(places []string) bool { return home != "" && place.Covers(places, home) }
 
+	if f.OneSchool != "" && (u.Study == nil || !strings.Contains(u.Study.School, f.OneSchool)) {
+		r.row("Studies", Ask, p.Title, "It seems to be only for students of %s", f.OneSchool)
+		return
+	}
 	if ai != nil {
 		e := ai.Enrolment
 		switch {
@@ -210,6 +214,11 @@ func (r *Result) permit(p *posting.Posting, f facts.Facts, ai *reading.Reading, 
 	}
 	if f.VisaHelp != "" {
 		r.row(check, Can, f.VisaHelp, "The company helps people who come from abroad")
+		return
+	}
+	if p.OnlyFrom && len(p.Countries) > 0 {
+		r.row(check, Ask, "", "%s lists it only for people in %s", p.Source, place.Names(p.Countries))
+		r.note("working from abroad", "I live in "+place.Name(u.Country)+". Can I do this job from there?")
 		return
 	}
 	if len(f.Permit) > 0 {

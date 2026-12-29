@@ -45,6 +45,7 @@ type Posting struct {
 	Company     string      `json:"company"`
 	Location    string      `json:"location"`
 	Countries   []string    `json:"countries,omitempty"`
+	OnlyFrom    bool        `json:"only_from,omitempty"` // the site wants people who are in Countries already
 	Remote      bool        `json:"remote,omitempty"`
 	Workplace   Workplace   `json:"workplace,omitempty"` // the site's own label
 	Pay         []pay.Range `json:"pay,omitempty"`       // the site's own field, not the ad's words

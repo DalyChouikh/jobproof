@@ -35,6 +35,12 @@ func findStart(list []string, now time.Time) *Start {
 			st := &Start{From: m[0], To: m[0], Quote: s, Flexible: flexible.MatchString(s)}
 			if len(m) > 1 && m[1].Index() > m[0].Index() && m[1].Index()-m[0].Index() <= 8 && range2.MatchString(s) {
 				st.To = m[1]
+				for i := 2; i < len(m) && m[i].Index() == st.To.Index()+1; i++ {
+					st.To = m[i]
+				}
+				if _, end := inSeason(s); end.Index() > st.To.Index() {
+					st.To = end
+				}
 			} else if onwards.MatchString(s) && i > 0 {
 				st.To, st.Onwards = "", true
 			}
@@ -44,10 +50,8 @@ func findStart(list []string, now time.Time) *Start {
 			loose = st
 			continue
 		}
-		if x := season.FindStringSubmatch(s); x != nil && (talk || i == 0) && loose == nil {
-			y, _ := strconv.Atoi(x[2])
-			span := map[string][2]int{"spring": {3, 5}, "printemps": {3, 5}, "frühjahr": {3, 5}, "summer": {6, 8}, "été": {6, 8}, "sommer": {6, 8}, "autumn": {9, 11}, "fall": {9, 11}, "automne": {9, 11}, "herbst": {9, 11}, "winter": {1, 2}, "hiver": {1, 2}}[strings.ToLower(x[1])]
-			loose = &Start{From: when.Of(y, span[0]), To: when.Of(y, span[1]), Quote: s}
+		if from, to := inSeason(s); from != "" && (talk || i == 0) && loose == nil {
+			loose = &Start{From: from, To: to, Quote: s}
 			continue
 		}
 		if loose == nil && flexible.MatchString(s) {
@@ -58,6 +62,18 @@ func findStart(list []string, now time.Time) *Start {
 		}
 	}
 	return loose
+}
+
+var seasons = map[string][2]int{"spring": {3, 5}, "printemps": {3, 5}, "frühjahr": {3, 5}, "summer": {6, 8}, "été": {6, 8}, "sommer": {6, 8}, "autumn": {9, 11}, "fall": {9, 11}, "automne": {9, 11}, "herbst": {9, 11}, "winter": {1, 2}, "hiver": {1, 2}}
+
+func inSeason(s string) (from, to when.Month) {
+	x := season.FindStringSubmatch(s)
+	if x == nil {
+		return "", ""
+	}
+	year, _ := strconv.Atoi(x[2])
+	months := seasons[strings.ToLower(x[1])]
+	return when.Of(year, months[0]), when.Of(year, months[1])
 }
 
 func plausible(m []when.Month, now time.Time) []when.Month {

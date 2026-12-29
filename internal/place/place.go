@@ -4,6 +4,8 @@ package place
 
 import (
 	_ "embed"
+	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 	"unicode"
@@ -21,7 +23,7 @@ var english = map[string]string{EU: "the EU"}
 
 var names = map[string]string{
 	"uk": "GB", "u.k.": "GB", "great britain": "GB", "england": "GB", "scotland": "GB", "wales": "GB",
-	"usa": "US", "u.s.": "US", "u.s.a.": "US", "america": "US", "holland": "NL", "the netherlands": "NL",
+	"usa": "US", "u.s.": "US", "u.s.a.": "US", "america": "US", "holland": "NL", "the netherlands": "NL", "nederland": "NL",
 	"czech republic": "CZ", "turkey": "TR", "türkiye": "TR", "uae": "AE", "emirates": "AE", "south korea": "KR", "korea": "KR",
 	"eu": EU, "european union": EU, "europe": EU, "rest of the eu": EU, "union européenne": EU, "europäische union": EU, "l'ue": EU, "schengen": EU,
 }
@@ -51,7 +53,7 @@ func init() {
 		"NO": "oslo,bergen,trondheim", "CZ": "prague,praha,brno", "HU": "budapest", "RO": "bucharest,cluj,cluj-napoca", "GR": "athens,thessaloniki",
 		"LU": "luxembourg city", "EE": "tallinn,tartu", "LT": "vilnius,kaunas", "LV": "riga", "BG": "sofia", "HR": "zagreb",
 		"TN": "tunis,sousse,sfax,monastir,ariana,ben arous,bizerte,nabeul", "MA": "casablanca,rabat,tangier,marrakech", "DZ": "algiers,oran", "EG": "cairo",
-		"US": "new york,san francisco,boston,seattle,austin,chicago,los angeles", "CA": "toronto,montreal,montréal,vancouver", "IN": "bangalore,bengaluru,hyderabad,mumbai,delhi,pune",
+		"US": "new york,san francisco,boston,seattle,austin,chicago,los angeles,arizona,california,colorado,florida,illinois,maryland,massachusetts,michigan,minnesota,new jersey,north carolina,ohio,oregon,pennsylvania,tennessee,texas,utah,virginia,washington", "CA": "toronto,montreal,montréal,vancouver", "IN": "bangalore,bengaluru,hyderabad,mumbai,delhi,pune",
 		"AE": "dubai,abu dhabi", "SG": "singapore",
 	} {
 		for _, c := range strings.Split(list, ",") {
@@ -80,9 +82,14 @@ func Name(code string) string {
 }
 
 func Names(codes []string) string {
-	out := make([]string, len(codes))
+	const most = 4
+	var out []string
 	for i, c := range codes {
-		out[i] = Name(c)
+		if i == most-1 && len(codes) > most {
+			out = append(out, fmt.Sprintf("%d more", len(codes)-i))
+			break
+		}
+		out = append(out, Name(c))
 	}
 	return Join(out, "and")
 }
@@ -119,6 +126,11 @@ func Find(text string) []string {
 
 func FindCountries(text string) []string { return find(text, false) }
 
+var cityOfNice = regexp.MustCompile(`\b(?:Nice|NICE)\b`)
+
+// inCapitals tells the country from the word in "join us" and "ABOUT US".
+var inCapitals = regexp.MustCompile(`(?:^|[,;/(–-]\s*|\p{Ll}\s)(US)(?:$|[^\pL])`)
+
 func find(text string, withCities bool) []string {
 	low := strings.ToLower(text)
 	type hit struct {
@@ -128,7 +140,7 @@ func find(text string, withCities bool) []string {
 	var hits []hit
 	look := func(m map[string]string) {
 		for n, code := range m {
-			if len(n) < 2 || (len(n) == 2 && n != "eu" && n != "uk") {
+			if len(n) < 2 || (len(n) == 2 && n != "eu" && n != "uk") || n == "nice" && !cityOfNice.MatchString(text) {
 				continue
 			}
 			for from := 0; ; {
@@ -145,6 +157,9 @@ func find(text string, withCities bool) []string {
 		}
 	}
 	look(names)
+	for _, m := range inCapitals.FindAllStringSubmatchIndex(text, -1) {
+		hits = append(hits, hit{m[2], m[3], "US"})
+	}
 	if withCities {
 		look(cities)
 	}

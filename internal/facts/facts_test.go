@@ -69,6 +69,15 @@ func TestLength(t *testing.T) {
 		{"Intern", "You get 3 extra vacation days once you've been with us for 6 months.", 0, 0},
 		{"Intern", "Gym: up to 25 EUR per month.", 0, 0},
 		{"Intern", "L'application a été livrée en 4 mois.\nStage de 6 mois.", 6, 6},
+		{"Intern", "Internship duration: from 2 months or more", 2, 0},
+		{"Intern", "A full-time internship for a period of ideally 6 months or longer.", 6, 0},
+		{"Intern", "Duration: 4 month minimum, 6 months recommended, up to 12 months supported", 4, 0},
+		{"Intern", "Duration: 6 months (possibility to extend)", 6, 0},
+		{"Intern", "Duration: 3–6 months or a 12-month placement", 3, 12},
+		{"Intern", "Duration: 10 weeks", 2, 2},
+		{"Intern", "A 12-week internship in our office", 3, 3},
+		{"Intern", "You spend the first 4 weeks of the internship with the support team.", 0, 0},
+		{"Intern", "If your application is unsuccessful, we retain your data for 12 months.", 0, 0},
 	} {
 		l := find(tt.title, tt.text).Length
 		if tt.min == 0 && tt.max == 0 {
@@ -95,6 +104,8 @@ func TestStart(t *testing.T) {
 		{"Intern", "Start date: ASAP", "  false false true"},
 		{"Intern", "Start: flexible", "  false true false"},
 		{"Summer 2027 Internship", "", "2027-06 2027-08 false false false"},
+		{"Intern", "A 6-month internship beginning in February, March, April, May, or June 2027", "2027-02 2027-06 false false false"},
+		{"Intern", "Démarrage possible dès janvier/février ou au printemps 2027.", "2027-01 2027-05 false false false"},
 		{"Intern", "Founded in March 2019, we raised money in October 2026.", ""},
 		{"Intern", "You graduate by December 2027.", ""},
 	} {
@@ -138,6 +149,36 @@ func TestOrdersToAI(t *testing.T) {
 	}
 }
 
+func TestDegreeAsked(t *testing.T) {
+	for in, want := range map[string]string{
+		"You study for a Master's degree in Computer Science.":                "master",
+		"Possibility to develop a Master's thesis aligned with the topics":    "",
+		"Particularly suited to students considering a future PhD":            "",
+		"You are enrolled in a Master's degree and look for a thesis project": "master",
+	} {
+		got := ""
+		if d := find("Intern", in).Degree; d != nil {
+			got = d.Lowest
+		}
+		if got != want {
+			t.Errorf("%s: %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestOneSchool(t *testing.T) {
+	for title, want := range map[string]string{
+		"Software Engineer Internship for XYZ Students": "XYZ",
+		"Internship for IT students":                    "",
+		"Internship for Master Students":                "",
+		"Backend Intern":                                "",
+	} {
+		if got := find(title, "").OneSchool; got != want {
+			t.Errorf("%s: %q, want %q", title, got, want)
+		}
+	}
+}
+
 func TestOthers(t *testing.T) {
 	f := find("Werkstudent Backend (m/w/d)", "Apply by 15 January 2027.\nThis is an unpaid role.\nA convention de stage is needed.\nWe help you with your visa.\nYou need a valid work permit.")
 	if f.Deadline != "2027-01-15" || f.UnpaidQuote == "" || f.MandatoryQuote == "" || f.VisaHelp == "" || len(f.Permit) != 1 || !f.WorkingStudent {
@@ -145,6 +186,9 @@ func TestOthers(t *testing.T) {
 	}
 	if f := find("Intern", "We can't sponsor visas for this role."); f.VisaHelp != "" || len(f.Permit) != 1 {
 		t.Errorf("a no was read as a yes: %+v", f)
+	}
+	if f := find("Intern", "Relocation support: Yes"); len(f.Permit) != 0 {
+		t.Errorf("help with moving was read as a permit: %+v", f)
 	}
 }
 

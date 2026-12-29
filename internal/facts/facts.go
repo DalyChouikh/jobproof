@@ -4,6 +4,7 @@
 package facts
 
 import (
+	"cmp"
 	"regexp"
 	"slices"
 	"time"
@@ -56,6 +57,7 @@ type Facts struct {
 	Deadline       string      `json:"deadline,omitempty"`
 	DeadlineQuote  string      `json:"deadline_quote,omitempty"`
 	Enrolment      []string    `json:"enrolment,omitempty"`
+	OneSchool      string      `json:"one_school,omitempty"` // the only school whose students are wanted
 	Permit         []string    `json:"permit,omitempty"`
 	VisaHelp       string      `json:"visa_help,omitempty"`
 	MandatoryQuote string      `json:"mandatory_quote,omitempty"`
@@ -81,7 +83,7 @@ type Facts struct {
 var (
 	enrolTalk   = regexp.MustCompile(`(?i)(\benrol|immatrikul|eingeschrieben|\bmatriculad|\binscrit|student (?:at|of|in)\b|(?:you are|you're|currently|as) an? (?:\pL+ ){0,4}student|\bstudierende|studierst|étudiant|currently (?:pursuing|studying)|pursuing (?:a|your)|studium|werkstudent|student status)`)
 	notEnrol    = regexp.MustCompile(`(?i)(401|insurance|benefits|universities and industry|collaborat\w+ with|student discount|opportunity|équal)`)
-	permitTalk  = regexp.MustCompile(`(?i)(\bvisas?\b|\bvisum|work permit|residence permit|work and residence|right to work|work authori[sz]ation|authori[sz]ed to work|eligible to work|legally (?:entitled|allowed|able) to work|\beu citizen|citizens? of the (?:eu|european)|arbeitserlaubnis|aufenthalts|arbeitsgenehmigung|titre de séjour|autorisation de travail|permis de travail|permiso de trabajo|sponsorship\b|(?:we|not|to|cannot|can|n['’]t|will|do) sponsor\b|(?:must|already) (?:be )?(?:based|live|living|located|residing|resident) in|relocation (?:support|package|assistance))`)
+	permitTalk  = regexp.MustCompile(`(?i)(\bvisas?\b|\bvisum|work permit|residence permit|work and residence|right to work|work authori[sz]ation|authori[sz]ed to work|eligible to work|legally (?:entitled|allowed|able) to work|\beu citizen|citizens? of the (?:eu|european)|arbeitserlaubnis|aufenthalts|arbeitsgenehmigung|titre de séjour|autorisation de travail|permis de travail|permiso de trabajo|sponsorship\b|(?:we|not|to|cannot|can|n['’]t|will|do) sponsor\b|(?:must|already) (?:be )?(?:based|live|living|located|residing|resident) in)`)
 	notPermit   = regexp.MustCompile(`(?i)(events? sponsor|(?:executive|event|brand|sports?|project|internal) sponsorship|sponsorship (?:of|opportunit|deals?|programs?|packages?)|sponsor(?:ed|ing)? (?:events?|by|teams?)|executive sponsor)`)
 	permitHelp  = regexp.MustCompile(`(?i)(visa (?:sponsorship|support|assistance|help)|sponsor\w* (?:a |your |the )?(?:work )?visas?|we (?:can |do |will |also )?sponsor|(?:help|support|assist)\w* (?:you )?(?:with|in|to get|to obtain) (?:your |the |a )?(?:visa|work permit|residence permit)|relocation [^.]{0,60}(?:another country|other countries|abroad|international)|(?:another country|abroad|international)[^.]{0,60}relocation)`)
 	negated     = regexp.MustCompile(`(?i)(\bno\b|\bnot\b|n['’]t\b|unable|cannot|without|\bkeine?n?\b|\bpas\b|unfortunately|leider)`)
@@ -105,7 +107,7 @@ func Find(p *posting.Posting, now time.Time) Facts {
 	f := Facts{WrittenIn: writtenIn(p.Text), Areas: terms.TitleAreas(p.Title), Skills: terms.FindSkills(p.Title + "\n" + p.Text), SkillNeeds: skillNeeds(p.Title, p.Text)}
 	f.WorkingStudent = workStudent.MatchString(p.Title) || workStudent.MatchString(p.Employment)
 	f.Internship = internTitle.MatchString(p.Title) || internTitle.MatchString(p.Employment)
-	f.Senior = seniorTitle.MatchString(p.Title) && !juniorTitle.MatchString(p.Title)
+	f.Senior, f.OneSchool = Senior(p.Title), onlySchool(p.Title)
 	f.Freelance = freelanceJob.MatchString(p.Title + "\n" + p.Employment)
 	for _, s := range []string{p.Employment, p.Title} {
 		if f.Permanent == "" && permanentJob.MatchString(s) {
@@ -132,14 +134,12 @@ func Find(p *posting.Posting, now time.Time) Facts {
 		if i > 0 && enrolTalk.MatchString(s) && !notEnrol.MatchString(s) {
 			f.Enrolment = appendNew(f.Enrolment, s)
 		}
-		if permitTalk.MatchString(s) && !notPermit.MatchString(s) {
-			if permitHelp.MatchString(s) && !negated.MatchString(s) {
-				if f.VisaHelp == "" {
-					f.VisaHelp = s
-				}
-			} else {
-				f.Permit = appendNew(f.Permit, s)
-			}
+		switch {
+		case notPermit.MatchString(s):
+		case permitHelp.MatchString(s) && !negated.MatchString(s):
+			f.VisaHelp = cmp.Or(f.VisaHelp, s)
+		case permitTalk.MatchString(s):
+			f.Permit = appendNew(f.Permit, s)
 		}
 		if f.MandatoryQuote == "" && mandatory.MatchString(s) {
 			f.MandatoryQuote = s
