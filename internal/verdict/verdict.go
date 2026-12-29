@@ -216,11 +216,6 @@ func (r *Result) permit(p *posting.Posting, f facts.Facts, ai *reading.Reading, 
 		r.row(check, Can, f.VisaHelp, "The company helps people who come from abroad")
 		return
 	}
-	if p.OnlyFrom && len(p.Countries) > 0 {
-		r.row(check, Ask, "", "%s lists it only for people in %s", p.Source, place.Names(p.Countries))
-		r.note("working from abroad", "I live in "+place.Name(u.Country)+". Can I do this job from there?")
-		return
-	}
 	if len(f.Permit) > 0 {
 		why := "Read this sentence about permits or living there"
 		if ai != nil {
@@ -228,6 +223,11 @@ func (r *Result) permit(p *posting.Posting, f facts.Facts, ai *reading.Reading, 
 		}
 		r.row(check, Ask, f.Permit[0], "%s", why)
 		ask()
+		return
+	}
+	if p.OnlyFrom && len(p.Countries) > 0 {
+		r.row(check, Ask, "", "%s lists it only for people in %s", p.Source, place.Names(p.Countries))
+		r.note("working from abroad", "I live in "+place.Name(u.Country)+". Can I do this job from there?")
 		return
 	}
 	if len(p.Countries) > 0 || !p.Remote {
