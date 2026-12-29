@@ -111,8 +111,13 @@ func (l Least) String() string { return Amount(l.Amount, l.Currency) + l.Per.suf
 // never converts currencies, and it never turns hours or days into months, because
 // the ad rarely says how many there are.
 func (l Least) Compare(r Range) (enough, known bool, why string) {
+	perYear := r
+	perYear.Per = Year // the longest time that pay is named for, so the worst case
 	switch {
 	case r.Per == "":
+		if reaches, known, _ := l.Compare(perYear); known && reaches {
+			return true, true, ""
+		}
 		return false, false, "the ad doesn't say if that is per month or per year"
 	case r.Basis == AfterTax:
 		return false, false, "that is after tax, and yours is before tax"
