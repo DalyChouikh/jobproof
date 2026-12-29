@@ -57,6 +57,17 @@ func TestAStartWithoutAYearNeverMeansCantIfOneYearFits(t *testing.T) {
 	}
 }
 
+func TestSeveralYearsOfExperience(t *testing.T) {
+	const text = "Mehrjährige Berufserfahrung in der Softwareentwicklung."
+	job := &posting.Posting{Title: "Engineer", Text: text, Status: posting.Open}
+	u := student()
+	u.Looking = profile.Job
+	x := row(Decide(job, facts.Find(job, now), nil, nil, u, now), "Experience")
+	if x.Level != Ask || x.Quote != text || x.Why != "It asks for several years of experience; your profile has no job with dates" {
+		t.Errorf("%+v", x)
+	}
+}
+
 func TestJobsForOneSchool(t *testing.T) {
 	job := &posting.Posting{Title: "Software Engineer Internship for XYZ Students", Countries: []string{"DE"}, Text: "You write Go.", Status: posting.Open}
 	for school, want := range map[string]Level{"ISSAT Sousse": Ask, "XYZ Institute": Can} {

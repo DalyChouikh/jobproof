@@ -25,6 +25,11 @@ func TestYears(t *testing.T) {
 		"3 years of experience with Rust is a plus.":                                            0,
 		"Nice to have:\n- 4 years of experience with Kafka":                                     0,
 		"What you bring\n- 2+ years of experience\nNice to have:\n- 4 years of experience in C": 2,
+		"5 years of experience in development, ideally in a bank.":                              5,
+		"A seasoned technical leader with 10+ years of experience.":                             10,
+		"4+ years building and running production services.":                                    4,
+		"Proficient in Go, ideally with 5+ years building production services.":                 0,
+		"Idealerweise 3 Jahre Berufserfahrung.":                                                 0,
 	} {
 		got := 0
 		if x := Find(&posting.Posting{Title: "Engineer", Text: text}, now).Experience; x != nil {
@@ -32,6 +37,27 @@ func TestYears(t *testing.T) {
 		}
 		if got != want {
 			t.Errorf("%q: %d years, want %d", text, got, want)
+		}
+	}
+}
+
+func TestSeveralYears(t *testing.T) {
+	for text, want := range map[string]bool{
+		"Several years of experience in embedded development.":                                     true,
+		"Several years of professional experience (ideally 4+) in Rust.":                           true,
+		"Mehrjährige Berufserfahrung in der Softwareentwicklung, idealerweise in einer Bank":       true,
+		"Du hast langjährige Erfahrung mit Linux.":                                                 true,
+		"Vous avez plusieurs années d'expérience en développement.":                                true,
+		"Mehrjährige Erfahrung mit Kafka ist von Vorteil":                                          false,
+		"Idealerweise mehrjährige Berufserfahrung":                                                 false,
+		"Wir haben langjährige Erfahrung in der Beratung.":                                         false,
+		"Die Contoso GmbH ist ein Dienstleister mit langjähriger Erfahrung im Maschinenbau.":       false,
+		"Our team has many years of experience in robotics.":                                       false,
+		"Several years of experience in embedded development.\nAt least 2 years' experience in C.": false,
+	} {
+		x := Find(&posting.Posting{Title: "Engineer", Text: text}, now).Experience
+		if got := x != nil && x.Several; got != want {
+			t.Errorf("%q: %+v", text, x)
 		}
 	}
 }

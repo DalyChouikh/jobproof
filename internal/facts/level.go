@@ -17,6 +17,8 @@ type Experience struct {
 	Years int    `json:"years"`
 	Most  int    `json:"most,omitempty"` // when it depends, as in "5 years, or 3 with a PhD"
 	Quote string `json:"quote"`
+	// Several is true when the ad only says "several years", and Years is what I count for it.
+	Several bool `json:"several,omitempty"`
 }
 
 // Degree is the lowest one that is enough.
@@ -43,6 +45,7 @@ const (
 )
 
 const (
+	severalYears  = 3
 	mostYears     = 20 // more than that is the age of a company
 	longestSpan   = 6  // years between two graduation dates
 	countedNumber = `(\d{1,2}|two|three|four|five|six|seven|eight|ten|deux|trois|quatre|cinq|zwei|drei|vier|fünf|dos|tres|cinco)`
@@ -50,8 +53,9 @@ const (
 
 var (
 	yearsRE      = regexp.MustCompile(`(?i)(?:^|[^\pL\d.,/])` + countedNumber + `\s*\+?\s*(?:(?:-|–|—|to|or|à|ou|bis|oder|a|o)\s*\d{1,2}\s*\+?\s*)?(?:years?|yrs?|ans?|années?|jahren?|jahre|años?)(?:$|[^\pL])`)
-	workTalk     = regexp.MustCompile(`(?i)(experience|expérience|erfahrung|experiencia|expertise|track record|professional|in a similar role|hands-on)`)
-	aboutCompany = regexp.MustCompile(`(?i)\b(we|we're|our|us|founded|founders?|nous|notre|nos|wir|unser\w*|nuestr\w*|company|entreprise|unternehmen)\b`)
+	someYears    = regexp.MustCompile(`(?i)((?:several|many|multiple|a number of) years|(?:mehr|lang)jährige\w* (?:\pL+ )?(?:\pL*erfahrung|praxis)|plusieurs années|(?:varios|muchos) años|meerdere jaren|jarenlange)`)
+	workTalk     = regexp.MustCompile(`(?i)(years? (?:of )?(?:building|developing|running|operating|leading|managing|designing|writing|shipping|working)|experience|ervaring|expérience|erfahrung|experiencia|expertise|track record|professional|in a similar role|hands-on)`)
+	aboutCompany = regexp.MustCompile(`(?i)\b(we|we're|our|us|founded|founders?|nous|notre|nos|wir|unser\w*|nuestr\w*|company|entreprise|unternehmen|gmbh|dienstleister|anbieter)\b`)
 	aboutYou     = regexp.MustCompile(`(?i)\b(you|your|you're|vous|votre|vos|tu|ton|sie|ihre?|du|deine?|tienes|tu|candidates?|must|required?|minimum|at least|au moins|mindestens)\b`)
 	notNeeded    = regexp.MustCompile(`(?i)(don['’]t need|do not need|not (?:need|required|necessary)|isn['’]t (?:needed|required)|no (?:prior |previous )?experience|contract of|\bcdd\b|years? (?:old|ago)|anniversary|warranty|vesting|visa)`)
 	preferred    = regexp.MustCompile(`(?i)(preferred|preferably|\bideal(?:ly)?\b|idéalement|idealerweise|desirable|would be (?:great|nice))`)
@@ -88,19 +92,24 @@ func (k Kind) Says(words string) bool {
 
 // level finds what one sentence asks of the user's career so far. plus is true
 // under a heading such as "Nice to have".
-func (f *Facts) level(s string, plus bool) {
+func (f *Facts) level(sentence string, plus bool) {
+	s := untilIdeal(sentence)
 	if plus || (plusWords.MatchString(s) || preferred.MatchString(s)) && !strings.Contains(strings.ToLower(s), "required") {
 		return
 	}
 	others := aboutCompany.MatchString(s) && !aboutYou.MatchString(s)
-	if least, most := years(s); least > 0 && !others && (f.Experience == nil || least > f.Experience.Years) {
-		f.Experience = &Experience{Years: least, Quote: s}
+	switch least, most := years(s); {
+	case others:
+	case least > 0 && (f.Experience == nil || f.Experience.Several || least > f.Experience.Years):
+		f.Experience = &Experience{Years: least, Quote: sentence}
 		if most > least {
 			f.Experience.Most = most
 		}
+	case f.Experience == nil && someYears.MatchString(s) && workTalk.MatchString(s) && !notNeeded.MatchString(s):
+		f.Experience = &Experience{Years: severalYears, Several: true, Quote: sentence}
 	}
 	if d := terms.FindDegrees(s); f.Degree == nil && len(d) > 0 && d[0] != "school" && !others && (!laterDegree.MatchString(s) || enrolTalk.MatchString(s)) {
-		f.Degree = &Degree{d[0], sameWorth.MatchString(s), s}
+		f.Degree = &Degree{d[0], sameWorth.MatchString(s), sentence}
 	}
 	if f.Graduation == nil && graduates.MatchString(s) {
 		var found []int
@@ -109,7 +118,7 @@ func (f *Facts) level(s string, plus bool) {
 			found = append(found, n)
 		}
 		if len(found) > 0 && slices.Max(found)-slices.Min(found) <= longestSpan {
-			f.Graduation = &Graduation{slices.Min(found), slices.Max(found), partOfYear.MatchString(s), s}
+			f.Graduation = &Graduation{slices.Min(found), slices.Max(found), partOfYear.MatchString(s), sentence}
 			if orLater.MatchString(s) {
 				f.Graduation.To = 0
 			}
