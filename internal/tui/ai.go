@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"context"
 	"strings"
 
 	"charm.land/bubbles/v2/key"
@@ -16,6 +17,26 @@ const (
 	everyCheck = "always"
 	whenAsked  = "asked"
 )
+
+// reader is an AI at work on something.
+type reader struct {
+	name string
+	stop context.CancelFunc
+	done chan struct{}
+}
+
+func newReader(name string) (context.Context, *reader) {
+	ctx, cancel := context.WithCancel(context.Background())
+	return ctx, &reader{name, cancel, make(chan struct{})}
+}
+
+// quit waits, because an AI that outlives the app costs the user for nothing.
+func (r *reader) quit() {
+	if r != nil {
+		r.stop()
+		<-r.done
+	}
+}
 
 type chooser struct {
 	env   Env
@@ -43,7 +64,7 @@ func (c *chooser) askWhich() {
 		}
 	}
 	f := &setup.Field{Ask: "Which AI should read the jobs?", Picked: []string{c.saved.Use}}
-	f.Hint = "I start the program you already use, under your own account. I send it the text of the ad and nothing about you. Fixed rules still make the decision."
+	f.Hint = "I start the program you already use, under your own account. For a check I send it the text of the ad and nothing about you. Fixed rules still make the decision."
 	if len(options) == 0 {
 		f.Ask, f.Hint = "I found no AI on this computer", "Quick checks work without one. For full checks, install one of these and sign in there once."
 	}

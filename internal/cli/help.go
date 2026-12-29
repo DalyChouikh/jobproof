@@ -15,6 +15,8 @@ const help = `jobproof tells you if you can really apply to a job, and proves it
   jobproof check <link>          check one job
   jobproof list                  see the jobs you checked
   jobproof show 12               one job, with its proof and history
+  jobproof resume 12             which resume to send, or one made for this job
+  jobproof write 12              a cover letter, a form answer or an email for it
   jobproof set 12 applied        change a status
   jobproof skill install         teach Claude Code, Codex and other agents to use it
 
@@ -56,6 +58,37 @@ jobproof check --text ad.txt --title "Backend Intern" --company Acme --location 
 	"judge": `jobproof judge <job> --reading <file> | -     check an AI's reading of a job and decide`,
 	"list":  `jobproof list [--status applied] [--verdict can_apply|ask_first|cant_apply] [--min 70] [--search berlin]`,
 	"show":  `jobproof show <job>`,
+	"resume": `jobproof resume <job>           which of your resumes to send, and if a new one would help
+jobproof resume <job> --make    make one for this job from the lines of your own resume
+
+  --use "<name>"       a job, project or study that goes in; repeat it for each one
+  --skill <skill>      a skill that goes in; repeat it for each one
+  --name "…"           your name, asked once
+  --reach "…"          how they can reach you, asked once: "sami@example.com · Tunis"`,
+	"write": `jobproof write <job>             what this job needs now, and what you have
+jobproof write <job> <text>      start a text, or see it again and check it
+
+Texts: letter, answer, application, question, follow-up, thanks, new-date, withdraw, decline, email
+
+  --why "…"            why you want this job, in your own words (letter)
+  --question "…"       what the form asks, or what you want to ask them
+  --say "…"            what you want to say, in your own words
+  --use "<name>"       a job or project to talk about; repeat it for each one
+  --to "Ms Weber"      who reads it
+  --in German          the language; without it, the language of the ad
+  --limit "250 words"  what the form allows: words or characters
+  --ai, --ai=codex     have your own AI write a first draft from your facts
+  --new                write it again, in place of the text you have
+  --text <file> | -    save your own version, and check it
+  --true "…"           words of the text that are true, though your profile doesn't say so
+  --file               save the letter as Word and PDF
+  --remove             forget the text
+
+For agents:
+  --draft <file> | -   a draft in the form that --json gives
+  --order <file> | -   the answers as data: {"why":"…","say":"…","question":"…","to":"…","use":["…"]}
+
+I check each text for things you never told me, and I never send anything.`,
 	"set": `jobproof set <job> <status> [--note "…"] [--dry-run]
 
 Statuses: To apply, Applied, Screening, Interview, Technical test, Offer, Accepted, Rejected, Withdrawn, Skipped, Closed`,

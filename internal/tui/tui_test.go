@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/DalyChouikh/jobproof/internal/application"
 	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/setup"
@@ -35,7 +37,8 @@ func sitDown(t *testing.T, finished bool) *person {
 	t.Helper()
 	r := source.New("test")
 	r.Now, r.Client.Transport = now, sourcetest.Sites{"acme.example.com": sourcetest.Page(page), "empty.example.com": sourcetest.Page(`<html><body><div id="root"></div></body></html>`)}
-	p := &person{t: t, env: Env{Dir: t.TempDir(), Now: now, Reader: r}}
+	dir := t.TempDir()
+	p := &person{t: t, env: Env{Dir: dir, Now: now, Reader: r, Desk: &application.Desk{Dir: dir, Files: filepath.Join(dir, "files"), Now: now}}}
 	if finished {
 		finishSetup(t, p.env)
 	}

@@ -136,7 +136,11 @@ func (a *App) print(o *check.Outcome) {
 	if o.New {
 		verb = "Saved as"
 	}
-	fmt.Fprintf(w, "%s\n", a.paint(dim, fmt.Sprintf("%s job %d (%s).", verb, o.Job.ID, strings.ToLower(o.Job.Status))))
+	last := fmt.Sprintf("%s job %d (%s).", verb, o.Job.ID, strings.ToLower(o.Job.Status))
+	if v.Verdict != verdict.Cant {
+		last += fmt.Sprintf(" For its resume, letter and emails: jobproof write %d", o.Job.ID)
+	}
+	fmt.Fprintf(w, "%s\n", a.paint(dim, last))
 }
 
 func describeApplied(j *store.Job) string {

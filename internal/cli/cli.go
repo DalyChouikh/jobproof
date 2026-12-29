@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/DalyChouikh/jobproof/internal/application"
 	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/source"
 )
@@ -30,7 +31,9 @@ type App struct {
 	Now      func() time.Time
 	Reader   *source.Reader
 	Agents   []check.Agent
-	Screen   func() error // opens the full-screen app; nil outside a terminal
+	Files    string              // where letters and resumes go
+	Printer  application.Printer // nil when nothing here can make a PDF
+	Screen   func() error        // opens the full-screen app; nil outside a terminal
 	json     bool
 }
 
@@ -94,6 +97,10 @@ func (a *App) command(name string) func([]string) error {
 		return a.list
 	case "show":
 		return a.show
+	case "resume":
+		return a.resume
+	case "write":
+		return a.writeText
 	case "set":
 		return a.set
 	case "import":

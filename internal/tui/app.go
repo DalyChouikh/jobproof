@@ -11,6 +11,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/DalyChouikh/jobproof/internal/application"
 	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/setup"
 	"github.com/DalyChouikh/jobproof/internal/source"
@@ -30,7 +31,18 @@ type Env struct {
 	Now    func() time.Time
 	Reader *source.Reader
 	Agents []check.Agent
-	Show   func(link string) error // opens a link in the user's browser; nil when it can't
+	Show   func(link string) error // opens a link or a file for the user; nil when it can't
+	Copy   func(text string) error // to the clipboard; nil leaves it to the terminal
+	Desk   *application.Desk
+}
+
+func (e Env) copy(text, done string) tea.Cmd {
+	return func() tea.Msg {
+		if e.Copy != nil && e.Copy(text) == nil {
+			return noticeMsg{text: done}
+		}
+		return tea.BatchMsg{tea.SetClipboard(text), say(done)}
+	}
 }
 
 func (e Env) tracker() (*store.Store, error) { return store.Open(e.Dir, e.Now) }
@@ -91,8 +103,8 @@ func Run(env Env) error {
 	}
 	_, err = tea.NewProgram(a).Run()
 	for _, s := range a.stack {
-		if j, ok := s.(*job); ok {
-			j.quit()
+		if b, ok := s.(interface{ quit() }); ok {
+			b.quit()
 		}
 	}
 	return err
