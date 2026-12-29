@@ -3,11 +3,12 @@ package when
 
 import (
 	"fmt"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/DalyChouikh/jobproof/internal/pattern"
 )
 
 // Month is a calendar month written YYYY-MM. The zero value means "not known".
@@ -31,13 +32,13 @@ func init() {
 const nameRE = `(january|janvier|januar|jänner|janv|jan|enero|february|février|fevrier|februar|febrero|févr|feb|fev|march|mars|märz|maerz|marzo|mar|april|avril|abril|apr|avr|may|mayo|mai|june|juin|juni|junio|jun|july|juillet|juli|julio|juil|jul|august|août|aout|agosto|aug|september|septembre|septiembre|sept|sep|october|octobre|oktober|octubre|oct|okt|november|novembre|noviembre|nov|december|décembre|decembre|dezember|diciembre|déc|dec|dez)`
 
 var (
-	dayMonthYear = regexp.MustCompile(`(?i)\b(\d{1,2})(?:st|nd|rd|th|er|\.)?\s+(?:of\s+|de\s+)?` + nameRE + `\.?,?\s+(?:de\s+)?(20\d\d)\b`)
-	monthDayYear = regexp.MustCompile(`(?i)(?:^|[^\pL])` + nameRE + `\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(20\d\d)\b`)
-	iso          = regexp.MustCompile(`\b(20\d\d)-(\d\d)-(\d\d)(?:\b|T\d)`)
-	dotted       = regexp.MustCompile(`\b(\d{1,2})[./](\d{1,2})[./](20\d\d)\b`)
-	isoMonth     = regexp.MustCompile(`\b(20\d\d)-(0[1-9]|1[0-2])\b`)
-	slashMonth   = regexp.MustCompile(`(?:^|[^\d./])(0?[1-9]|1[0-2])/(20\d\d)\b`)
-	nameYear     = regexp.MustCompile(`(?i)(?:^|[^\pL])` + nameRE + `\.?(?:\s*,?\s*(?:de\s+)?(20\d\d))?(?:$|[^\pL])`)
+	dayMonthYear = pattern.MustCompile(`(?i)\b(\d{1,2})(?:st|nd|rd|th|er|\.)?\s+(?:of\s+|de\s+)?` + nameRE + `\.?,?\s+(?:de\s+)?(20\d\d)\b`)
+	monthDayYear = pattern.MustCompile(`(?i)(?:^|[^\pL])` + nameRE + `\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(20\d\d)\b`)
+	iso          = pattern.MustCompile(`\b(20\d\d)-(\d\d)-(\d\d)(?:\b|T\d)`)
+	dotted       = pattern.MustCompile(`\b(\d{1,2})[./](\d{1,2})[./](20\d\d)\b`)
+	isoMonth     = pattern.MustCompile(`\b(20\d\d)-(0[1-9]|1[0-2])\b`)
+	slashMonth   = pattern.MustCompile(`(?:^|[^\d./])(0?[1-9]|1[0-2])/(20\d\d)\b`)
+	nameYear     = pattern.MustCompile(`(?i)(?:^|[^\pL])` + nameRE + `\.?(?:\s*,?\s*(?:de\s+)?(20\d\d))?(?:$|[^\pL])`)
 )
 
 func Num(name string) int { return monthNames[strings.ToLower(strings.Trim(name, "."))] }
@@ -92,7 +93,7 @@ func Range(from, to Month) string {
 // Shown is how people read a day, as in "26 Dec 2026".
 const Shown = "2 Jan 2006"
 
-var day = regexp.MustCompile(`\b20\d\d-\d\d-\d\d\b`)
+var day = pattern.MustCompile(`\b20\d\d-\d\d-\d\d\b`)
 
 // InWords writes every YYYY-MM-DD in a text the way people read it.
 func InWords(text string) string {

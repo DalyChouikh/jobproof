@@ -1,10 +1,10 @@
 package facts
 
 import (
-	"regexp"
 	"slices"
 	"strings"
 
+	"github.com/DalyChouikh/jobproof/internal/pattern"
 	"github.com/DalyChouikh/jobproof/internal/terms"
 )
 
@@ -18,24 +18,24 @@ type SkillNeed struct {
 }
 
 var (
-	slashBetween = regexp.MustCompile(`^\s*/\s*$`)
-	orBetween    = regexp.MustCompile(`(?i)^[\s(),/]*(?:and\s*/\s*or|und\s*/\s*oder|et\s*/\s*ou|or|oder|ou|o)\s+(?:[\pL-]+\s+){0,4}[\s(]*$`)
-	commaBetween = regexp.MustCompile(`^\s*,(?:\s*[\pL\d.+#-]+(?:\s[\pL\d.+#-]+)?\s*,)*\s*$`)
-	andBetween   = regexp.MustCompile(`(?i)^[\s,)]*(?:and|und|sowie|et|y|&|\+)\s+(?:[\pL-]+\s+){0,2}$`)
-	orSimilar    = regexp.MustCompile(`(?i)^(?:\s*,\s*[\pL\d.+#-]+)*(?:[\s,]*(?:or|oder|ou|o)\s+(?:an? |any )?(?:similar|equivalent|comparable|other|another|ähnlich|vergleichbar|similaire|équivalent|autre|equivalente)|,?\s*etc\.?\s*\)|\s*(?:\.\.\.|…)\s*\))`)
-	examples     = regexp.MustCompile(`(?i)(?:such as|\blike|e\.g\.?|for example|one of|any of|z\.\s?b\.?|\bwie|par exemple|\bcomme|tels? que|telles? que|\bcomo)[\s:,(]*(?:the following[\s:]*)?$`)
+	slashBetween = pattern.MustCompile(`^\s*/\s*$`)
+	orBetween    = pattern.MustCompile(`(?i)^[\s(),/]*(?:and\s*/\s*or|und\s*/\s*oder|et\s*/\s*ou|or|oder|ou|o)\s+(?:[\pL-]+\s+){0,4}[\s(]*$`)
+	commaBetween = pattern.MustCompile(`^\s*,(?:\s*[\pL\d.+#-]+(?:\s[\pL\d.+#-]+)?\s*,)*\s*$`)
+	andBetween   = pattern.MustCompile(`(?i)^[\s,)]*(?:and|und|sowie|et|y|&|\+)\s+(?:[\pL-]+\s+){0,2}$`)
+	orSimilar    = pattern.MustCompile(`(?i)^(?:\s*,\s*[\pL\d.+#-]+)*(?:[\s,]*(?:or|oder|ou|o)\s+(?:an? |any )?(?:similar|equivalent|comparable|other|another|ähnlich|vergleichbar|similaire|équivalent|autre|equivalente)|,?\s*etc\.?\s*\)|\s*(?:\.\.\.|…)\s*\))`)
+	examples     = pattern.MustCompile(`(?i)(?:such as|\blike|e\.g\.?|for example|one of|any of|z\.\s?b\.?|\bwie|par exemple|\bcomme|tels? que|telles? que|\bcomo)[\s:,(]*(?:the following[\s:]*)?$`)
 
-	bullet         = regexp.MustCompile(`^[-*•]\s`)
-	plusHeading    = regexp.MustCompile(`(?i)^\W*(?:(?:a|as a|un|les|some|big|your) )?(?:plus|pluses|bonus|nice[ -]to[ -]haves?|good to have|preferred|optional|von vorteil|wünschenswert|atouts?|souhaité)\b`)
-	otherHeading   = regexp.MustCompile(`(?i)^\W*(?:about|soft|hard|technical|skills|compétences|what|why|who|how|your|our|we|you|the|responsib|require|must|qualif|benefit|perks|offer|tasks|dein|das|was|wir|aufgaben|anforder|nos|notre|votre|vos|ce que|pourquoi|missions?|profile?)`)
-	skillPlus      = regexp.MustCompile(plusWords.String() + `|\bpreferably\b|vorzugsweise|de préférence`)
-	comesBefore    = regexp.MustCompile(`(?i)^(?:ideally|preferably|idéalement|de préférence|idealerweise|vorzugsweise|idealmente|preferiblemente)$`)
-	newClause      = regexp.MustCompile(`(?i)[,;:]|\b(?:and|but|while|is|are|must|required|und|aber|ist|sind|et|mais|est|sont)\b`)
-	demand         = regexp.MustCompile(`(?i)(?:^|[^\pL])(experienced?|knowledge|knowing|proficien\w*|familiar\w*|skills?|you know|you['’]ve|you have|you(?:['’]ll| will)? need|comfortable|expertise|required|must|understanding|basics|foundation|background|mastery|maîtris\pL*|connaiss\pL*|compétences?|expérience|notions|kenntnisse\pL*|erfahrung\pL*|vertraut|(?:du |sie )?(?:brauchst|benötigst|benötigen)|besoin de|conocimientos?|experiencia|dominio|necesit\pL*)(?:$|[^\pL])`)
-	asksHeading    = regexp.MustCompile(`(?i)(?:^|[^\pL])(requirements?|required|qualifications?|qualifikation\pL*|profile?l?|skills?|skillset|expectations?|compétences?|experience|expérience|about you|who you are|who are you|you are|you have|you bring|you need|you['’]ll need|you['’]ll bring|you might|looking for|must[- ]haves?|education|qui es-tu|qui êtes-vous|tu es|vous êtes|vous avez|tu as|recherch\pL*|prérequis|anforderung\pL*|mitbring\pL*|bringst|dich aus|kenntnisse|perfil|requisitos|appreciated)(?:$|[^\pL])`)
-	workHeading    = regexp.MustCompile(`(?i)(?:^|[^\pL])(respons\pL*|missions?|dut(?:y|ies)|role|tasks?|stack|technolog\pL*|tools|project|contributions?|you['’]ll do|you will|you['’]ll be|you['’]ll work|day[- ]to[- ]day|job description|the job|aufgaben\pL*|rolle|tätigkeit\pL*|erwartet|le poste|tu feras|vous ferez|quotidien|funciones)(?:$|[^\pL])`)
-	companyHeading = regexp.MustCompile(`(?i)(?:^|[^\pL])(about|insights|context|why|who we are|we are|our|us|we offer|benefits?|perks|in it for you|how we work|environment|process|culture|values|qui sommes|à propos|contexte|pourquoi|avantages|nous|über|wir|bieten\pL*|sobre|ofrecemos|apply)(?:$|[^\pL])`)
-	saysMore       = regexp.MustCompile(`(?i)^\s*(?:$|[,.;)!]|(?:and|but|while|und|aber|et|mais)\b)`)
+	bullet         = pattern.MustCompile(`^[-*•]\s`)
+	plusHeading    = pattern.MustCompile(`(?i)^\W*(?:(?:a|as a|un|les|some|big|your) )?(?:plus|pluses|bonus|nice[ -]to[ -]haves?|good to have|preferred|optional|von vorteil|wünschenswert|atouts?|souhaité)\b`)
+	otherHeading   = pattern.MustCompile(`(?i)^\W*(?:about|soft|hard|technical|skills|compétences|what|why|who|how|your|our|we|you|the|responsib|require|must|qualif|benefit|perks|offer|tasks|dein|das|was|wir|aufgaben|anforder|nos|notre|votre|vos|ce que|pourquoi|missions?|profile?)`)
+	skillPlus      = pattern.MustCompile(plusWords.String() + `|\bpreferably\b|vorzugsweise|de préférence`)
+	comesBefore    = pattern.MustCompile(`(?i)^(?:ideally|preferably|idéalement|de préférence|idealerweise|vorzugsweise|idealmente|preferiblemente)$`)
+	newClause      = pattern.MustCompile(`(?i)[,;:]|\b(?:and|but|while|is|are|must|required|und|aber|ist|sind|et|mais|est|sont)\b`)
+	demand         = pattern.MustCompile(`(?i)(?:^|[^\pL])(experienced?|knowledge|knowing|proficien\w*|familiar\w*|skills?|you know|you['’]ve|you have|you(?:['’]ll| will)? need|comfortable|expertise|required|must|understanding|basics|foundation|background|mastery|maîtris\pL*|connaiss\pL*|compétences?|expérience|notions|kenntnisse\pL*|erfahrung\pL*|vertraut|(?:du |sie )?(?:brauchst|benötigst|benötigen)|besoin de|conocimientos?|experiencia|dominio|necesit\pL*)(?:$|[^\pL])`)
+	asksHeading    = pattern.MustCompile(`(?i)(?:^|[^\pL])(requirements?|required|qualifications?|qualifikation\pL*|profile?l?|skills?|skillset|expectations?|compétences?|experience|expérience|about you|who you are|who are you|you are|you have|you bring|you need|you['’]ll need|you['’]ll bring|you might|looking for|must[- ]haves?|education|qui es-tu|qui êtes-vous|tu es|vous êtes|vous avez|tu as|recherch\pL*|prérequis|anforderung\pL*|mitbring\pL*|bringst|dich aus|kenntnisse|perfil|requisitos|appreciated)(?:$|[^\pL])`)
+	workHeading    = pattern.MustCompile(`(?i)(?:^|[^\pL])(respons\pL*|missions?|dut(?:y|ies)|role|tasks?|stack|technolog\pL*|tools|project|contributions?|you['’]ll do|you will|you['’]ll be|you['’]ll work|day[- ]to[- ]day|job description|the job|aufgaben\pL*|rolle|tätigkeit\pL*|erwartet|le poste|tu feras|vous ferez|quotidien|funciones)(?:$|[^\pL])`)
+	companyHeading = pattern.MustCompile(`(?i)(?:^|[^\pL])(about|insights|context|why|who we are|we are|our|us|we offer|benefits?|perks|in it for you|how we work|environment|process|culture|values|qui sommes|à propos|contexte|pourquoi|avantages|nous|über|wir|bieten\pL*|sobre|ofrecemos|apply)(?:$|[^\pL])`)
+	saysMore       = pattern.MustCompile(`(?i)^\s*(?:$|[,.;)!]|(?:and|but|while|und|aber|et|mais)\b)`)
 )
 
 // skillNeeds groups the skills of an ad the way a reader does. What the ad asks of
@@ -284,7 +284,7 @@ func plusMentions(line string, at []terms.SkillAt, optional bool) []bool {
 	return out
 }
 
-var spanEnd = regexp.MustCompile(`[.!?;]+\s+`)
+var spanEnd = pattern.MustCompile(`[.!?;]+\s+`)
 
 func sentenceSpans(line string) [][2]int {
 	var out [][2]int

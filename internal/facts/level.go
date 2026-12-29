@@ -1,16 +1,16 @@
 package facts
 
 import (
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/DalyChouikh/jobproof/internal/pattern"
 	"github.com/DalyChouikh/jobproof/internal/terms"
 )
 
 // laterDegree is about a degree that the job leads to, not one that it asks for.
-var laterDegree = regexp.MustCompile(`(?i)(\bthesis\b|abschlussarbeit|masterarbeit|\bmémoire\b|considering (?:doing )?an? (?:\pL+ )?(?:ph\.?d|doctora|master))`)
+var laterDegree = pattern.MustCompile(`(?i)(\bthesis\b|abschlussarbeit|masterarbeit|\bmémoire\b|considering (?:doing )?an? (?:\pL+ )?(?:ph\.?d|doctora|master))`)
 
 // Experience is the number of years the job asks for.
 type Experience struct {
@@ -52,24 +52,24 @@ const (
 )
 
 var (
-	yearsRE      = regexp.MustCompile(`(?i)(?:^|[^\pL\d.,/])` + countedNumber + `\s*\+?\s*(?:(?:-|–|—|to|or|à|ou|bis|oder|a|o)\s*\d{1,2}\s*\+?\s*)?(?:years?|yrs?|ans?|années?|jahren?|jahre|años?)(?:$|[^\pL])`)
-	someYears    = regexp.MustCompile(`(?i)((?:several|many|multiple|a number of) years|(?:mehr|lang)jährige\w* (?:\pL+ )?(?:\pL*erfahrung|praxis)|plusieurs années|(?:varios|muchos) años|meerdere jaren|jarenlange)`)
-	workTalk     = regexp.MustCompile(`(?i)(years? (?:of )?(?:building|developing|running|operating|leading|managing|designing|writing|shipping|working)|experience|ervaring|expérience|erfahrung|experiencia|expertise|track record|professional|in a similar role|hands-on)`)
-	aboutCompany = regexp.MustCompile(`(?i)\b(we|we're|our|us|founded|founders?|nous|notre|nos|wir|unser\w*|nuestr\w*|company|entreprise|unternehmen|gmbh|dienstleister|anbieter)\b`)
-	aboutYou     = regexp.MustCompile(`(?i)\b(you|your|you're|vous|votre|vos|tu|ton|sie|ihre?|du|deine?|tienes|tu|candidates?|must|required?|minimum|at least|au moins|mindestens)\b`)
-	notNeeded    = regexp.MustCompile(`(?i)(don['’]t need|do not need|not (?:need|required|necessary)|isn['’]t (?:needed|required)|no (?:prior |previous )?experience|contract of|\bcdd\b|years? (?:old|ago)|anniversary|warranty|vesting|visa)`)
-	preferred    = regexp.MustCompile(`(?i)(preferred|preferably|\bideal(?:ly)?\b|idéalement|idealerweise|desirable|would be (?:great|nice))`)
-	sameWorth    = regexp.MustCompile(`(?i)(or \d{1,2}\+? years|or (?:an? )?(?:equivalent|equal|similar|comparable)|equivalent (?:practical |work |professional )?experience|ou (?:expérience )?équivalent|oder (?:eine )?(?:vergleichbar|gleichwertig|ähnlich)|o equivalente|or relevant experience)`)
-	graduates    = regexp.MustCompile(`(?i)(graduat|class of|diplômé|diplomation|absolvent|abschluss (?:im|in))`)
-	calendarYear = regexp.MustCompile(`\b20[2-4]\d\b`)
-	partOfYear   = regexp.MustCompile(`(?i)\b(spring|summer|fall|autumn|winter|semester|january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec|janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre|printemps|été|automne|hiver|sommer|herbst|frühjahr|juni|juli|oktober|dezember)\b`)
-	orLater      = regexp.MustCompile(`(?i)(or later|or beyond|and beyond|onwards?|or after|not? (?:earlier|before)|ou (?:après|plus tard)|oder später)`)
-	seniorTitle  = regexp.MustCompile(`(?i)(?:^|[^\pL(])(senior|sr\.?|lead|principal|staff|head of|director|vp|chief|confirmé\w*|expérimenté\w*|erfahrene\w*)(?:$|[^\pL)])`)
-	juniorTitle  = regexp.MustCompile(`(?i)\b(junior|graduate|entry[ -]level|débutant\w*|new grad)\b`)
-	permanentJob = regexp.MustCompile(`(?i)(?:^|[^\pL])(permanent|cdi|unbefristet\w*|festanstellung|indefinido|tempo indeterminato)(?:$|[^\pL])`)
-	permanentAd  = regexp.MustCompile(`(?i)(?:^|[^\pL])(permanent (?:contract|position|role|job|employment)|contrat à durée indéterminée|unbefristete\w* \pL+|contrato indefinido)(?:$|[^\pL])|\bCDI\b`)
-	freelanceJob = regexp.MustCompile(`(?i)\b(freelanc\w*|contractor|contract|indépendant\w*|freiberuf\w*)\b`)
-	internWord   = regexp.MustCompile(`(?i)(\binterns?\b|internship|\bstages?\b|stagiaire|praktik|\bpfe\b|alternan|apprenti|becari|prácticas|estágio|estagi|staż|stáž|tirocini|co-op|working student|werkstudent)`)
+	yearsRE      = pattern.MustCompile(`(?i)(?:^|[^\pL\d.,/])` + countedNumber + `\s*\+?\s*(?:(?:-|–|—|to|or|à|ou|bis|oder|a|o)\s*\d{1,2}\s*\+?\s*)?(?:years?|yrs?|ans?|années?|jahren?|jahre|años?)(?:$|[^\pL])`)
+	someYears    = pattern.MustCompile(`(?i)((?:several|many|multiple|a number of) years|(?:mehr|lang)jährige\w* (?:\pL+ )?(?:\pL*erfahrung|praxis)|plusieurs années|(?:varios|muchos) años|meerdere jaren|jarenlange)`)
+	workTalk     = pattern.MustCompile(`(?i)(years? (?:of )?(?:building|developing|running|operating|leading|managing|designing|writing|shipping|working)|experience|ervaring|expérience|erfahrung|experiencia|expertise|track record|professional|in a similar role|hands-on)`)
+	aboutCompany = pattern.MustCompile(`(?i)\b(we|we're|our|us|founded|founders?|nous|notre|nos|wir|unser\w*|nuestr\w*|company|entreprise|unternehmen|gmbh|dienstleister|anbieter)\b`)
+	aboutYou     = pattern.MustCompile(`(?i)\b(you|your|you're|vous|votre|vos|tu|ton|sie|ihre?|du|deine?|tienes|tu|candidates?|must|required?|minimum|at least|au moins|mindestens)\b`)
+	notNeeded    = pattern.MustCompile(`(?i)(don['’]t need|do not need|not (?:need|required|necessary)|isn['’]t (?:needed|required)|no (?:prior |previous )?experience|contract of|\bcdd\b|years? (?:old|ago)|anniversary|warranty|vesting|visa)`)
+	preferred    = pattern.MustCompile(`(?i)(preferred|preferably|\bideal(?:ly)?\b|idéalement|idealerweise|desirable|would be (?:great|nice))`)
+	sameWorth    = pattern.MustCompile(`(?i)(or \d{1,2}\+? years|or (?:an? )?(?:equivalent|equal|similar|comparable)|equivalent (?:practical |work |professional )?experience|ou (?:expérience )?équivalent|oder (?:eine )?(?:vergleichbar|gleichwertig|ähnlich)|o equivalente|or relevant experience)`)
+	graduates    = pattern.MustCompile(`(?i)(graduat|class of|diplômé|diplomation|absolvent|abschluss (?:im|in))`)
+	calendarYear = pattern.MustCompile(`\b20[2-4]\d\b`)
+	partOfYear   = pattern.MustCompile(`(?i)\b(spring|summer|fall|autumn|winter|semester|january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec|janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre|printemps|été|automne|hiver|sommer|herbst|frühjahr|juni|juli|oktober|dezember)\b`)
+	orLater      = pattern.MustCompile(`(?i)(or later|or beyond|and beyond|onwards?|or after|not? (?:earlier|before)|ou (?:après|plus tard)|oder später)`)
+	seniorTitle  = pattern.MustCompile(`(?i)(?:^|[^\pL(])(senior|sr\.?|lead|principal|staff|head of|director|vp|chief|confirmé\w*|expérimenté\w*|erfahrene\w*)(?:$|[^\pL)])`)
+	juniorTitle  = pattern.MustCompile(`(?i)\b(junior|graduate|entry[ -]level|débutant\w*|new grad)\b`)
+	permanentJob = pattern.MustCompile(`(?i)(?:^|[^\pL])(permanent|cdi|unbefristet\w*|festanstellung|indefinido|tempo indeterminato)(?:$|[^\pL])`)
+	permanentAd  = pattern.MustCompile(`(?i)(?:^|[^\pL])(permanent (?:contract|position|role|job|employment)|contrat à durée indéterminée|unbefristete\w* \pL+|contrato indefinido)(?:$|[^\pL])|\bCDI\b`)
+	freelanceJob = pattern.MustCompile(`(?i)\b(freelanc\w*|contractor|contract|indépendant\w*|freiberuf\w*)\b`)
+	internWord   = pattern.MustCompile(`(?i)(\binterns?\b|internship|\bstages?\b|stagiaire|praktik|\bpfe\b|alternan|apprenti|becari|prácticas|estágio|estagi|staż|stáž|tirocini|co-op|working student|werkstudent)`)
 )
 
 // Senior tells whether a title asks for somebody with years of experience.

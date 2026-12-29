@@ -1,9 +1,9 @@
 package facts
 
 import (
-	"regexp"
 	"strings"
 
+	"github.com/DalyChouikh/jobproof/internal/pattern"
 	"github.com/DalyChouikh/jobproof/internal/posting"
 )
 
@@ -24,20 +24,20 @@ const (
 )
 
 var (
-	daysAWeek   = regexp.MustCompile(`(?i)(?:^|[^\pL\d.,/])` + dayCount + `(?:\s*(?:-|–|to|or|à|ou|bis|oder|a|o)\s*` + dayCount + `)?\s*(?:full\s)?(?:` + dayWord + shortWeek + `|x)(?:$|[^\pL])`)
-	outOfFive   = regexp.MustCompile(`(?i)` + dayWord + `\s*(?:out of|sur|von|de)\s*(?:5|five|cinq|fünf|cinco)`)
-	weekWord    = regexp.MustCompile(`(?i)(week|semaine|woche|semana|/\s?wk)`)
-	otherPeriod = regexp.MustCompile(`(?i)^\s*(?:(?:per|a|an|each|every|/|par|pro|im|por|al)\s*)(?:month|year|quarter|mois|an\b|année|trimestre|monat|jahr|quartal|mes\b|año|ano\b)`)
-	officeWord  = regexp.MustCompile(`(?i)(\boffices?\b|on[- ]?site|in[- ]person|sur (?:site|place)|\bbureaux?\b|présentiel|vor ort|\bbüros?\b|präsenz|presencia|oficina|escritório)`)
-	homeWord    = regexp.MustCompile(`(?i)(\bremote(?:ly)?\b|(?:from|at) home|home[- ]?office|télétravail|teletrabaj|teletrabalho|smart ?working|à distance|à domicile|a distancia|mobile[sn]? arbeiten)`)
-	flexOffice  = regexp.MustCompile(`(?i)(flex(?:ible)?[- ]office|bureau flexible|flexible bureau|office (?:manager|365)|microsoft office|(?:back|front|middle)[- ]office)`)
-	hybridWord  = regexp.MustCompile(`(?i)(\bhybrid(?:e[sn]?)?\b|híbrido)`)
-	hybridJob   = regexp.MustCompile(`(?i)(hybrid[ -]+(?:remote |work(?:ing)? |onsite )?(?:position|role|job|work\b|working|model|modus|mode|set-?up|policy|schedule|presence|arrangement|capacity)|mode (?:de travail )?hybride|travail hybride|hybrides? (?:arbeit|modell)|modelo (?:de trabajo |de trabalho )?híbrido|trabajo híbrido|trabalho híbrido|^\W*hybrid\W*$)`)
-	allRemote   = regexp.MustCompile(`(?i)((?:fully|100\s?%|completely|entirely|full)[- ]*(?:remote|télétravail|homeoffice|remoto)|remote[- ]only|(?:is|as) a remote (?:position|role|job)|télétravail (?:total|complet|à 100)|entièrement (?:en |à )(?:télétravail|distance|remote)|(?:vollständig|komplett) remote|totalmente (?:remot|en remoto))`)
-	notRemote   = regexp.MustCompile(`(?i)(remote (?:work )?(?:is|isn['’]t) (?:not )?(?:possible|available|an option)|not a (?:fully )?remote (?:position|role|job)|no remote\b|(?:pas|sans) (?:de )?télétravail|kein(?:e)? (?:homeoffice|remote)|(?:fully|100\s?%|full[- ]time) (?:on[- ]?site|in[- ]office|in the office|in[- ]person|présentiel|presencial|vor ort))`)
-	onSiteJob   = regexp.MustCompile(`(?i)(\bon[- ]?site (?:position|role|job)\b|\b(?:position|role|job) is on[- ]?site\b)`)
-	saysYes     = regexp.MustCompile(`(?i)remote (?:work )?is (?:possible|available|an option)`)
-	aside       = regexp.MustCompile(`(?i)(interview|entretien|entrevista|gespräch|debrief|étude de cas|exercise|business case|case study|assessment|onboarding|training|workshop|\btravel|trade ?show|\bevents?\b|allowance|stipend|equipment|benefits package|insurance|workforce|deployments?|infrastructure|\bSaaS\b|\bcustomers?\b|\bclients?\b|\bcloud\b)`)
+	daysAWeek   = pattern.MustCompile(`(?i)(?:^|[^\pL\d.,/])` + dayCount + `(?:\s*(?:-|–|to|or|à|ou|bis|oder|a|o)\s*` + dayCount + `)?\s*(?:full\s)?(?:` + dayWord + shortWeek + `|x)(?:$|[^\pL])`)
+	outOfFive   = pattern.MustCompile(`(?i)` + dayWord + `\s*(?:out of|sur|von|de)\s*(?:5|five|cinq|fünf|cinco)`)
+	weekWord    = pattern.MustCompile(`(?i)(week|semaine|woche|semana|/\s?wk)`)
+	otherPeriod = pattern.MustCompile(`(?i)^\s*(?:(?:per|a|an|each|every|/|par|pro|im|por|al)\s*)(?:month|year|quarter|mois|an\b|année|trimestre|monat|jahr|quartal|mes\b|año|ano\b)`)
+	officeWord  = pattern.MustCompile(`(?i)(\boffices?\b|on[- ]?site|in[- ]person|sur (?:site|place)|\bbureaux?\b|présentiel|vor ort|\bbüros?\b|präsenz|presencia|oficina|escritório)`)
+	homeWord    = pattern.MustCompile(`(?i)(\bremote(?:ly)?\b|(?:from|at) home|home[- ]?office|télétravail|teletrabaj|teletrabalho|smart ?working|à distance|à domicile|a distancia|mobile[sn]? arbeiten)`)
+	flexOffice  = pattern.MustCompile(`(?i)(flex(?:ible)?[- ]office|bureau flexible|flexible bureau|office (?:manager|365)|microsoft office|(?:back|front|middle)[- ]office)`)
+	hybridWord  = pattern.MustCompile(`(?i)(\bhybrid(?:e[sn]?)?\b|híbrido)`)
+	hybridJob   = pattern.MustCompile(`(?i)(hybrid[ -]+(?:remote |work(?:ing)? |onsite )?(?:position|role|job|work\b|working|model|modus|mode|set-?up|policy|schedule|presence|arrangement|capacity)|mode (?:de travail )?hybride|travail hybride|hybrides? (?:arbeit|modell)|modelo (?:de trabajo |de trabalho )?híbrido|trabajo híbrido|trabalho híbrido|^\W*hybrid\W*$)`)
+	allRemote   = pattern.MustCompile(`(?i)((?:fully|100\s?%|completely|entirely|full)[- ]*(?:remote|télétravail|homeoffice|remoto)|remote[- ]only|(?:is|as) a remote (?:position|role|job)|télétravail (?:total|complet|à 100)|entièrement (?:en |à )(?:télétravail|distance|remote)|(?:vollständig|komplett) remote|totalmente (?:remot|en remoto))`)
+	notRemote   = pattern.MustCompile(`(?i)(remote (?:work )?(?:is|isn['’]t) (?:not )?(?:possible|available|an option)|not a (?:fully )?remote (?:position|role|job)|no remote\b|(?:pas|sans) (?:de )?télétravail|kein(?:e)? (?:homeoffice|remote)|(?:fully|100\s?%|full[- ]time) (?:on[- ]?site|in[- ]office|in the office|in[- ]person|présentiel|presencial|vor ort))`)
+	onSiteJob   = pattern.MustCompile(`(?i)(\bon[- ]?site (?:position|role|job)\b|\b(?:position|role|job) is on[- ]?site\b)`)
+	saysYes     = pattern.MustCompile(`(?i)remote (?:work )?is (?:possible|available|an option)`)
+	aside       = pattern.MustCompile(`(?i)(interview|entretien|entrevista|gespräch|debrief|étude de cas|exercise|business case|case study|assessment|onboarding|training|workshop|\btravel|trade ?show|\bevents?\b|allowance|stipend|equipment|benefits package|insurance|workforce|deployments?|infrastructure|\bSaaS\b|\bcustomers?\b|\bclients?\b|\bcloud\b)`)
 )
 
 // office looks for the days that the job wants someone in the office. A number of
@@ -77,13 +77,16 @@ func office(p *posting.Posting, sentences []string) *Office {
 // OfficeDays reads one sentence, and returns false without a number of days in it.
 func OfficeDays(s string) (*Office, bool) {
 	plain := flexOffice.ReplaceAllStringFunc(s, func(m string) string { return strings.Repeat(" ", len(m)) })
+	list := daysAWeek.FindAllStringSubmatchIndex(plain, -1)
+	if list == nil {
+		return nil, false
+	}
 	atOffice, atHome := officeWord.MatchString(plain), homeWord.MatchString(plain)
 	aWeek := weekWord.MatchString(plain) || outOfFive.MatchString(plain) || hybridWord.MatchString(plain) || flexOffice.MatchString(s) || atOffice && atHome
 	if !aWeek || !atOffice && !atHome {
 		return nil, false
 	}
 	least := -1
-	list := daysAWeek.FindAllStringSubmatchIndex(plain, -1)
 	for i, m := range list {
 		start, end := 0, len(plain)
 		if i > 0 {
@@ -140,7 +143,7 @@ func where(before, after string) posting.Workplace {
 		}
 		return posting.Remote
 	}
-	last := func(re *regexp.Regexp) int {
+	last := func(re *pattern.Pattern) int {
 		at := re.FindAllStringIndex(before, -1)
 		if at == nil {
 			return -1
