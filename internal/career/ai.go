@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/DalyChouikh/jobproof/internal/link"
 	"github.com/DalyChouikh/jobproof/internal/quote"
 	"github.com/DalyChouikh/jobproof/internal/terms"
 )
@@ -92,6 +93,11 @@ func (f *Found) Improve(b []byte, text string, now time.Time) (dropped []string,
 				drop(l)
 			}
 		}
+		for _, l := range f.links {
+			if l.Words != "" && (quote.In(e.Title, l.Words) || quote.In(strings.Join(e.Lines, "\n"), l.Words) || quote.In(l.Words, e.Title)) {
+				e.addLinks(line{links: []link.Link{l}})
+			}
+		}
 		entries = append(entries, e)
 	}
 	if len(entries) > 0 {
@@ -111,7 +117,7 @@ func (f *Found) Improve(b []byte, text string, now time.Time) (dropped []string,
 	}
 	var languages []Language
 	for _, l := range a.Languages {
-		found := readLanguages(l.Quote)
+		found := Languages(l.Quote)
 		if !quote.In(text, l.Quote) || len(found) != 1 || found[0].Name != terms.Language(l.Name) {
 			drop(strings.TrimSpace(l.Name + " " + l.Quote))
 			continue

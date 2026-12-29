@@ -22,6 +22,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/giraffesyo/pdf"
+
+	"github.com/DalyChouikh/jobproof/internal/link"
 )
 
 const (
@@ -35,13 +37,13 @@ const (
 type Document struct {
 	Path  string
 	Text  string
-	Links []string // also those behind a word, such as "GitHub"
+	Links []link.Link
 }
 
 // Name is how the user knows the file.
 func (d Document) Name() string { return filepath.Base(d.Path) }
 
-var readers = map[string]func(path string) (text string, links []string, err error){
+var readers = map[string]func(path string, links *marked) (text string, err error){
 	".pdf": readPDF, ".docx": readWord, ".odt": readOpenDocument, ".txt": readPlain, ".md": readPlain,
 }
 
@@ -77,14 +79,15 @@ func Read(path string) (Document, error) {
 	case !ok:
 		return d, fmt.Errorf("I can't read %s; save it as PDF or Word (.docx) first", name)
 	}
-	text, links, err := read(d.Path)
+	var links marked
+	text, err := read(d.Path, &links)
 	if errors.Is(err, fs.ErrPermission) {
 		return d, fmt.Errorf("I'm not allowed to open %s; close it in other programs and try again", name)
 	}
 	if err != nil {
 		return d, fmt.Errorf("%s %w", name, err)
 	}
-	d.Text, d.Links = tidy(text), links
+	d.Text, d.Links = links.take(tidy(text))
 	letters, broken := 0, 0
 	for _, r := range d.Text {
 		switch {
@@ -134,48 +137,55 @@ func Clean(path string) string {
 	return path
 }
 
-func readPDF(path string) (string, []string, error) {
+func readPDF(path string, links *marked) (string, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return "", nil, err
+		return "", err
 	}
 	defer f.Close()
 	info, err := f.Stat()
 	if err != nil {
-		return "", nil, err
+		return "", err
 	}
-	return PDF(f, info.Size())
+	return pdfText(f, info.Size(), links)
 }
 
-func PDF(f io.ReaderAt, size int64) (text string, links []string, err error) {
+// PDF reads the text of a file that isn't on the disk.
+func PDF(f io.ReaderAt, size int64) (string, []link.Link, error) {
+	var links marked
+	text, err := pdfText(f, size, &links)
+	if err != nil {
+		return "", nil, err
+	}
+	text, found := links.take(text)
+	return text, found, nil
+}
+
+func pdfText(f io.ReaderAt, size int64, links *marked) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), readingTime)
 	defer cancel()
 	d, err := pdf.ExtractWithOptions(ctx, f, size, pdf.Options{IncludeAnnotations: true})
 	switch {
 	case errors.Is(err, pdf.ErrPasswordRequired):
-		return "", nil, errors.New("needs a password; save a copy without one")
+		return "", errors.New("needs a password; save a copy without one")
 	case errors.Is(err, context.DeadlineExceeded):
-		return "", nil, errors.New("takes too long to read; " + exportAgain)
+		return "", errors.New("takes too long to read; " + exportAgain)
 	case err != nil:
-		return "", nil, errors.New("isn't a working PDF file; " + exportAgain)
+		return "", errors.New("isn't a working PDF file; " + exportAgain)
 	}
 	pictures := 0
-	for _, p := range d.Pages {
-		pictures += p.ImageCount
-		for _, a := range p.Annotations {
-			if a.URL != "" {
-				links = append(links, a.URL)
-			}
-		}
+	for i := range d.Pages {
+		pictures += d.Pages[i].ImageCount
+		links.page(&d.Pages[i])
 	}
-	text = d.Text()
+	text := d.Text()
 	if strings.TrimSpace(text) == "" {
 		if pictures > 0 {
-			return "", nil, errors.New("is a scan: a picture without text; " + exportAgain)
+			return "", errors.New("is a scan: a picture without text; " + exportAgain)
 		}
-		return "", nil, errors.New("has no text that I can read; " + exportAgain)
+		return "", errors.New("has no text that I can read; " + exportAgain)
 	}
-	return text, links, nil
+	return text, nil
 }
 
 // Pages counts the pages of a PDF, and returns 0 when it can't.
@@ -189,24 +199,24 @@ func Pages(file []byte) int {
 	return len(d.Pages)
 }
 
-func readPlain(path string) (string, []string, error) {
+func readPlain(path string, _ *marked) (string, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return "", nil, err
+		return "", err
 	}
 	switch {
 	case len(b) > 1 && b[0] == 0xff && b[1] == 0xfe:
-		return wide(b[2:], func(b []byte) uint16 { return uint16(b[0]) | uint16(b[1])<<8 }), nil, nil
+		return wide(b[2:], func(b []byte) uint16 { return uint16(b[0]) | uint16(b[1])<<8 }), nil
 	case len(b) > 1 && b[0] == 0xfe && b[1] == 0xff:
-		return wide(b[2:], func(b []byte) uint16 { return uint16(b[1]) | uint16(b[0])<<8 }), nil, nil
+		return wide(b[2:], func(b []byte) uint16 { return uint16(b[1]) | uint16(b[0])<<8 }), nil
 	case !utf8.Valid(b):
 		r := make([]rune, len(b))
 		for i, c := range b {
 			r[i] = rune(c)
 		}
-		return string(r), nil, nil
+		return string(r), nil
 	}
-	return string(b), nil, nil
+	return string(b), nil
 }
 
 func wide(b []byte, unit func([]byte) uint16) string {

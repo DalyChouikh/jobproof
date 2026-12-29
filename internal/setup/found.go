@@ -10,6 +10,7 @@ import (
 
 	"github.com/DalyChouikh/jobproof/internal/career"
 	"github.com/DalyChouikh/jobproof/internal/document"
+	"github.com/DalyChouikh/jobproof/internal/link"
 	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/terms"
 )
@@ -84,14 +85,14 @@ func (s *Session) suggest(found []resumeFile) error {
 	known, shown := slices.Clone(p.Skills), slices.Clone(p.Links)
 	spoken := slices.Clone(p.Languages)
 	var entries []career.Entry
-	var read []string
+	var read, pages []string
 	degree := ""
 	var school career.Study
 	var countries []string
 	for _, f := range found {
 		read = append(read, f.File)
 		known = union(known, f.Skills, f.Mentioned)
-		shown = union(shown, f.Found.Links)
+		pages = append(pages, f.Found.Links...)
 		entries = career.Merge(entries, f.Entries)
 		spoken = addLanguages(spoken, f.Languages)
 		if terms.DegreeRank(f.Degree) > terms.DegreeRank(degree) {
@@ -102,12 +103,15 @@ func (s *Session) suggest(found []resumeFile) error {
 		}
 		countries = union(countries, f.Countries)
 	}
+	shown = union(shown, pages)
 	mine := slices.DeleteFunc(slices.Clone(p.Career), func(e career.Entry) bool { return slices.Contains(read, e.File) })
 	entries = career.Merge(mine, entries)
-	if len(known) > len(p.Skills) {
+	known = slices.DeleteFunc(known, func(s string) bool { return strings.Count(s, "(") != strings.Count(s, ")") })
+	shown = slices.DeleteFunc(shown, func(url string) bool { return !slices.Contains(pages, url) && ofAnEntry(entries, url) })
+	if !slices.Equal(known, p.Skills) {
 		want["skills"] = &skills{known}
 	}
-	if len(shown) > len(p.Links) {
+	if !slices.Equal(shown, p.Links) {
 		want["links"] = &links{shown}
 	}
 	if len(spoken) > len(p.Languages) {
@@ -136,6 +140,14 @@ func (s *Session) suggest(found []resumeFile) error {
 		}
 	}
 	return nil
+}
+
+// ofAnEntry finds the link of a project or a certificate, which doesn't belong next to
+// the user's name.
+func ofAnEntry(entries []career.Entry, url string) bool {
+	return slices.ContainsFunc(entries, func(e career.Entry) bool {
+		return slices.ContainsFunc(e.Links, func(l link.Link) bool { return strings.TrimSuffix(l.URL, "/") == url })
+	})
 }
 
 func union(lists ...[]string) []string {

@@ -7,6 +7,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/DalyChouikh/jobproof/internal/link"
 	"github.com/DalyChouikh/jobproof/internal/terms"
 )
 
@@ -14,8 +15,8 @@ const (
 	bullets      = "•▪◦●‣∙⁃■□➢➤✓*–—-"
 	between      = " · " // joins the lines that make a title
 	mostTitle    = 3     // lines
-	longestTitle = 160
-	wrapped      = 0.7 // a line this close to the longest one goes on in the next line
+	longestTitle = 160   // of one line
+	wrapped      = 0.7   // a line this close to the longest one goes on in the next line
 )
 
 var (
@@ -24,8 +25,15 @@ var (
 	nameFirst = regexp.MustCompile(`^[\pL\d][^:|]{1,50}(?::\s| \| | [–—-] )\S`)
 )
 
+// line is one line of a resume, with the addresses behind its words.
+type line struct {
+	text  string
+	links []link.Link
+}
+
 type row struct {
-	text   string
+	line
+	last   string // the last of the lines that were joined
 	bullet bool
 	dates  dated
 	dated  bool
@@ -33,24 +41,30 @@ type row struct {
 
 // entriesOf splits a section into its entries. Resumes have no rule for this, so it
 // only uses what is clear: dates and bullets. clear is false when neither helps.
-func entriesOf(kind Kind, lines []string, longest int) (entries []Entry, clear bool) {
+func entriesOf(kind Kind, lines []line, longest int) (entries []Entry, clear bool) {
+	oneLineEach := (kind == Certificate || kind == Other) && !titled(lines)
 	rows := make([]row, 0, len(lines))
 	for _, l := range lines {
-		_, _, label := headingOf(l) // "Technologies: Go, Docker" belongs to the entry above it
-		r := row{text: strings.TrimSpace(bulletRE.ReplaceAllString(l, "")), bullet: label || bulletRE.MatchString(l)}
+		_, _, label := headingOf(l.text) // "Technologies: Go, Docker" belongs to the entry above it
+		r := row{line: line{withoutBullet(l.text), l.links}, last: l.text, bullet: label || bulletRE.MatchString(l.text)}
 		if r.text == "" {
 			continue
 		}
-		if !r.bullet || kind == Certificate || kind == Other {
-			r.dates, r.dated = findDates(r.text)
-		}
-		if n := len(rows); n > 0 && !r.bullet && goesOn(rows[n-1], r, longest) {
-			rows[n-1].text += " " + r.text
+		if n := len(rows); n > 0 && !r.bullet && goesOn(rows[n-1], r.text, longest) {
+			before := &rows[n-1]
+			before.text, before.last = before.text+" "+r.text, r.text
+			before.links = append(before.links, r.links...)
+			if !before.bullet {
+				before.dates, before.dated = findDates(before.text)
+			}
 			continue
+		}
+		if !r.bullet || oneLineEach {
+			r.dates, r.dated = findDates(r.text)
 		}
 		rows = append(rows, r)
 	}
-	starts := startsOf(kind, rows)
+	starts := startsOf(rows, oneLineEach)
 	if len(starts) == 0 {
 		return nil, false
 	}
@@ -66,19 +80,38 @@ func entriesOf(kind Kind, lines []string, longest int) (entries []Entry, clear b
 	return entries, len(entries) > 0 && starts[0] == 0
 }
 
-func goesOn(before, r row, longest int) bool {
-	first, _ := utf8.DecodeRuneInString(r.text)
-	switch {
-	case r.dated || !before.bullet:
-		return false
-	case unicode.IsLower(first) || first == '(':
-		return true
-	}
-	full := float64(utf8.RuneCountInString(before.text)) >= wrapped*float64(longest)
-	return full && !strings.ContainsAny(before.text[len(before.text)-1:], ".!;:")
+func withoutBullet(s string) string { return strings.TrimSpace(bulletRE.ReplaceAllString(s, "")) }
+
+// titled tells a list of awards from activities that have a title and bullets below it.
+func titled(lines []line) bool {
+	return len(lines) > 1 && !bulletRE.MatchString(lines[0].text) && slices.ContainsFunc(lines, func(l line) bool { return bulletRE.MatchString(l.text) })
 }
 
-func startsOf(kind Kind, rows []row) []int {
+// goesOn tells whether a line without a bullet is the rest of the one above it.
+func goesOn(before row, text string, longest int) bool {
+	if openBracket(before.text) {
+		return true
+	}
+	first, _ := utf8.DecodeRuneInString(text)
+	if !before.bullet {
+		return before.dated && first == '('
+	}
+	if _, dated := findDates(text); dated {
+		return false
+	}
+	if unicode.IsLower(first) || first == '(' {
+		return true
+	}
+	return isFull(before.last, longest) && !strings.ContainsAny(before.text[len(before.text)-1:], ".!;:")
+}
+
+func openBracket(s string) bool { return strings.LastIndexByte(s, '(') > strings.LastIndexByte(s, ')') }
+
+func isFull(s string, longest int) bool {
+	return float64(utf8.RuneCountInString(s)) >= wrapped*float64(longest)
+}
+
+func startsOf(rows []row, oneLineEach bool) []int {
 	var starts, dates []int
 	hasBullets := false
 	for i, r := range rows {
@@ -88,8 +121,8 @@ func startsOf(kind Kind, rows []row) []int {
 		hasBullets = hasBullets || r.bullet
 	}
 	switch {
-	case kind == Certificate || kind == Other:
-		for i := range rows { // one line each
+	case oneLineEach:
+		for i := range rows {
 			starts = append(starts, i)
 		}
 	case hasBullets:
@@ -150,7 +183,8 @@ func entryOf(kind Kind, rows []row) (Entry, bool) {
 	inTitle, complete := true, false
 	for i, r := range rows {
 		text := r.text
-		inTitle = inTitle && !complete && (!r.bullet || i == 0) && len(title) < mostTitle && utf8.RuneCountInString(strings.Join(title, between)+text) <= longestTitle
+		e.addLinks(r.line)
+		inTitle = inTitle && !complete && (!r.bullet || i == 0) && len(title) < mostTitle && utf8.RuneCountInString(text) <= longestTitle
 		if r.dated && e.From == "" && e.To == "" {
 			e.From, e.To, text = r.dates.from, r.dates.to, r.dates.rest
 			complete = twoParts.MatchString(text) || len(title) > 0
@@ -168,6 +202,21 @@ func entryOf(kind Kind, rows []row) (Entry, bool) {
 		e.Title, e.Lines = e.Lines[0], e.Lines[1:]
 	}
 	return e, strings.ContainsFunc(e.Title, unicode.IsLetter)
+}
+
+// addLinks takes the web pages behind the words of a line, and those written in it.
+func (e *Entry) addLinks(l line) {
+	add := func(words, url string) {
+		if isWeb(url) && !slices.ContainsFunc(e.Links, func(o link.Link) bool { return bare(o.URL) == bare(url) }) {
+			e.Links = append(e.Links, link.Link{Words: words, URL: url})
+		}
+	}
+	for _, b := range l.links {
+		add(b.Words, b.URL)
+	}
+	for _, shown := range linkRE.FindAllString(l.text, -1) {
+		add(shown, address(shown))
+	}
 }
 
 var (

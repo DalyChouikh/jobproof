@@ -8,6 +8,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/DalyChouikh/jobproof/internal/link"
 	"github.com/DalyChouikh/jobproof/internal/place"
 	"github.com/DalyChouikh/jobproof/internal/terms"
 )
@@ -19,12 +20,15 @@ type Found struct {
 	Skills    []string // known by name
 	Mentioned []string // listed as skills, but not known by name
 	Languages []Language
-	Links     []string
+	Links     []string // to the user's own pages
 	Study     Study
 	Degree    string   // the highest one, finished or not
 	Countries []string // named at the top, next to the user's name
 	Areas     []string // named at the top
 	Unsplit   []Kind   // sections that are there, but whose entries can't be told apart
+	Sheet     Sheet
+
+	links []link.Link // all of them, also those of the entries
 }
 
 // Language has no level when the resume doesn't state one. Exact is false when the
@@ -43,8 +47,10 @@ type section string
 
 const (
 	top       section = ""
-	skills    section = "skills"
-	languages section = "languages"
+	skills            = section(SkillList)
+	languages         = section(LanguageList)
+	about     section = "about"
+	contact   section = "contact"
 	ignored   section = "ignored"
 )
 
@@ -56,13 +62,15 @@ var headings = []struct {
 	re      *regexp.Regexp
 }{
 	{section(Certificate), heading(`certificat(?:e|ion)s?|licen[sc]es?|courses|training|trainings|zertifikate|zertifizierungen|certificados|certificaciones|formations complémentaires`)},
-	{section(Other), heading(`volunteer(?:ing)?|volunteer experience|activities|extra-?curriculars?|extra-?curricular activities|leadership|awards?|hono(?:u)?rs|achievements|hackathons?|competitions?|publications?|engagements?|bénévolat|vie associative|activités|prix|distinctions|ehrenamt|auszeichnungen|voluntariado|premios`)},
+	{section(Other), heading(`volunteer(?:ing)?|volunteer experience|activities|extra-?curriculars?|extra-?curricular activities|leadership|awards?|hono(?:u)?rs|achievements|hackathons?|competitions?|community|publications?|engagements?|bénévolat|vie associative|activités|prix|distinctions|ehrenamt|auszeichnungen|voluntariado|premios`)},
 	{section(Job), heading(`experiences?|history|employment|employment history|internships?|career|expériences?|stages?|parcours|berufserfahrung|erfahrung(?:en)?|praktika|werdegang|experiencia|prácticas`)},
 	{section(Project), heading(`projects?|projets?|projekte?|proyectos?|open[ -]source(?: projects| contributions)?|realisations|réalisations|portfolio`)},
 	{section(Education), heading(`education|studies|academic background|qualifications|formations?|études|cursus|diplômes?|scolarité|ausbildung|studium|bildung|bildungsweg|educación|formación|estudios`)},
 	{languages, heading(`languages?|language skills|langues?|sprachen|sprachkenntnisse|idiomas|lenguas`)},
 	{skills, heading(`skills?|skill set|technologies|technology|tools|stack|tech stack|frameworks|programming languages|languages (?:and|&) (?:frameworks|technologies|tools)|databases|compétences?|outils|technologien|kenntnisse|fähigkeiten|it-kenntnisse|edv-kenntnisse|habilidades|competenc(?:es|ies)|competencias|tecnologías|expertise`)},
-	{ignored, heading(`summary|professional summary|profile|about|about me|objective|career objective|profil|à propos|à propos de moi|über mich|perfil|resumen|sobre mí|contact|contact me|contact information|coordonnées|kontakt|contacto|personal information|personal details|persönliche daten|informations personnelles|interests?|hobbies|centres? d['’]intérêts?|loisirs|interessen|hobbys|intereses|references?|références?|referenzen|referencias|résumé|links|liens`)},
+	{about, heading(`summary|professional summary|profile|about|about me|objective|career objective|profil|kurzprofil|à propos|à propos de moi|über mich|perfil|resumen|sobre mí|résumé|accroche`)},
+	{contact, heading(`contact|contact me|contact information|coordonnées|kontakt|contacto|links|liens`)},
+	{ignored, heading(`personal information|personal details|persönliche daten|informations personnelles|interests?|hobbies|centres? d['’]intérêts?|loisirs|interessen|hobbys|intereses|references?|références?|referenzen|referencias`)},
 }
 
 func heading(words string) *regexp.Regexp {
@@ -94,49 +102,58 @@ var allSkills = regexp.MustCompile(`(?i)^\W*(?:[\pL]+ )?(?:skills|compétences|k
 
 type part struct {
 	section section
-	lines   []string
+	heading string
+	lines   []line
 }
 
-func split(text string) []part {
+func split(text string, links []link.Link) []part {
 	parts := []part{{}}
 	lines := strings.Split(text, "\n")
+	at := make([][]link.Link, len(lines))
+	for _, l := range links {
+		if l.Line >= 0 && l.Line < len(at) {
+			at[l.Line] = append(at[l.Line], l)
+		}
+	}
 	for i := 0; i < len(lines); i++ {
-		line := lines[i]
-		if line == "" {
+		words, behind := lines[i], at[i]
+		if words == "" {
 			continue
 		}
-		at := &parts[len(parts)-1]
-		s, rest, ok := headingOf(line)
-		if !ok && i+1 < len(lines) && !strings.ContainsAny(line, "0123456789") { // a narrow column breaks a heading over two lines
-			if s, rest, ok = headingOf(line + " " + lines[i+1]); ok && rest == "" {
+		now := &parts[len(parts)-1]
+		s, rest, ok := headingOf(words)
+		if !ok && i+1 < len(lines) && !strings.ContainsAny(words, "0123456789") { // a narrow column breaks a heading over two lines
+			if s, rest, ok = headingOf(words + " " + lines[i+1]); ok && rest == "" {
 				i++
+				words += " " + lines[i]
 			} else {
 				ok = false
 			}
 		}
 		if ok && rest != "" && len(terms.FindLanguages(rest)) == 0 {
-			switch at.section {
+			switch now.section {
 			case skills: // "Languages: Go, Python" and "Tools: Git" are lines of the skills
 				ok = false
 			case section(Job), section(Project):
-				if ok = allSkills.MatchString(line); ok { // one line, and the section may go on after it
-					parts = append(parts, part{skills, []string{rest}}, part{section: at.section})
+				if ok = allSkills.MatchString(words); ok { // one line, and the section may go on after it
+					parts = append(parts, part{section: skills, lines: []line{{rest, behind}}}, part{section: now.section})
 					continue
 				}
 			}
 		}
 		if !ok {
-			at.lines = append(at.lines, line)
+			now.lines = append(now.lines, line{words, behind})
 			continue
 		}
-		next := part{section: s}
+		next := part{section: s, heading: strings.TrimSpace(strings.TrimSuffix(strings.TrimSuffix(words, rest), ":"))}
 		if rest != "" {
-			next.lines = []string{rest}
+			next.heading = strings.TrimRight(next.heading, ": ")
+			next.lines = []line{{rest, behind}}
 		}
 		parts = append(parts, next)
 	}
 	for i, p := range parts {
-		body := strings.Join(p.lines, "\n")
+		body := strings.Join(wordsOf(p.lines), "\n")
 		if p.section == languages && len(terms.FindLanguages(body)) == 0 && len(terms.FindSkills(body)) > 0 {
 			parts[i].section = skills
 		}
@@ -144,25 +161,48 @@ func split(text string) []part {
 	return parts
 }
 
+func wordsOf(lines []line) []string {
+	out := make([]string, len(lines))
+	for i, l := range lines {
+		out[i] = l.text
+	}
+	return out
+}
+
 // Read finds what a resume says, with fixed rules.
-func Read(file, text string, links []string, now time.Time) Found {
-	f := Found{File: file, Skills: terms.FindSkills(text), Links: findLinks(text, links)}
-	parts := split(text)
+func Read(file, text string, links []link.Link, now time.Time) Found {
+	f := Found{File: file, Skills: terms.FindSkills(text), links: links}
+	parts := split(text, links)
 	longest := 0
 	for _, l := range strings.Split(text, "\n") {
 		longest = max(longest, utf8.RuneCountInString(l))
 	}
 	var spoken []string
 	for _, p := range parts {
+		words := wordsOf(p.lines)
+		s := Section{Kind: Kind(p.section), Heading: p.heading}
 		switch p.section {
 		case top:
-			head := strings.Join(p.lines, "\n")
+			head := strings.Join(words, "\n")
 			f.Countries, f.Areas = place.Find(head), terms.AreasIn(head)
-		case skills:
-			f.mention(p.lines)
-		case languages:
-			spoken = append(spoken, p.lines...)
+			f.Sheet.readTop(p.lines)
+			continue
+		case contact:
+			for _, l := range p.lines {
+				f.Sheet.readContact(l)
+			}
+			continue
+		case about:
+			f.Sheet.Summary = strings.TrimSpace(f.Sheet.Summary + " " + strings.Join(withoutBullets(words), " "))
+			continue
 		case ignored:
+			continue
+		case skills:
+			s.Groups = groupsOf(p.lines, longest)
+			f.mention(s.Groups)
+		case languages:
+			s.Lines = withoutBullets(words)
+			spoken = append(spoken, words...)
 		default:
 			if len(p.lines) == 0 {
 				continue
@@ -172,24 +212,38 @@ func Read(file, text string, links []string, now time.Time) Found {
 				entries[i].File = file
 			}
 			f.Entries = Merge(f.Entries, entries)
-			if !clear && !slices.Contains(f.Unsplit, Kind(p.section)) {
-				f.Unsplit = append(f.Unsplit, Kind(p.section))
+			s.Entries = entries
+			if !clear {
+				s.Lines = words
+				if !slices.Contains(f.Unsplit, s.Kind) {
+					f.Unsplit = append(f.Unsplit, s.Kind)
+				}
 			}
 		}
+		f.Sheet.Sections = append(f.Sheet.Sections, s)
 	}
 	if len(spoken) > 0 {
-		f.Languages = readLanguages(strings.Join(spoken, " \n"))
+		f.Languages = Languages(strings.Join(spoken, " \n"))
 	} else {
 		for _, p := range parts {
 			for _, l := range p.lines {
-				if found := readLanguages(l); p.section != section(Job) && p.section != section(Project) && len(found) > 0 && found[0].Level != "" {
+				if found := Languages(l.text); p.section != section(Job) && p.section != section(Project) && len(found) > 0 && found[0].Level != "" {
 					f.Languages = append(f.Languages, found...)
 				}
 			}
 		}
 	}
+	f.Links = f.ownPages(text)
 	f.Study, f.Degree = readStudy(f.Entries, now), highestDegree(f.Entries)
 	return f
+}
+
+func withoutBullets(lines []string) []string {
+	out := make([]string, len(lines))
+	for i, l := range lines {
+		out[i] = withoutBullet(l)
+	}
+	return out
 }
 
 var (
@@ -204,15 +258,12 @@ const (
 )
 
 // mention keeps the skills that the resume lists and that no list of skills knows.
-func (f *Found) mention(lines []string) {
-	joined := ""
-	for _, l := range lines {
-		if joined != "" && !strings.HasSuffix(joined, ",") {
-			joined += ";"
-		}
-		joined += label.ReplaceAllString(strings.TrimLeft(l, bullets+" "), "")
+func (f *Found) mention(groups []Group) {
+	var listed []string
+	for _, g := range groups {
+		listed = append(listed, g.Skills...)
 	}
-	for _, x := range betweenSkills.Split(joined, -1) {
+	for _, x := range listed {
 		x = strings.Trim(inBrackets.ReplaceAllString(x, ""), " .:")
 		words := len(strings.Fields(x))
 		switch {
@@ -227,9 +278,9 @@ func (f *Found) mention(lines []string) {
 	}
 }
 
-// readLanguages gives each language the level written next to it. Most resumes
+// Languages gives each language the level written next to it. Most resumes
 // write it after the name; some write it before ("Native Arabic, fluent English").
-func readLanguages(text string) []Language {
+func Languages(text string) []Language {
 	at := terms.FindLanguages(text)
 	if len(at) == 0 {
 		return nil
@@ -317,31 +368,37 @@ func highestDegree(entries []Entry) string {
 	return best
 }
 
-var linkRE = regexp.MustCompile(`(?i)\b(?:https?://)?(?:www\.)?((?:github\.com|gitlab\.com|linkedin\.com/in|bitbucket\.org|behance\.net|dribbble\.com|kaggle\.com|huggingface\.co|stackoverflow\.com/users)/[\w./~%-]*[\w/])|\bhttps?://[^\s|,;)]+[\w/]`)
+var (
+	linkRE    = regexp.MustCompile(`(?i)\b(?:https?://)?(?:www\.)?(?:(?:github\.com|gitlab\.com|linkedin\.com/in|bitbucket\.org|behance\.net|dribbble\.com|kaggle\.com|huggingface\.co|stackoverflow\.com/users)/[\w./~%-]*[\w/])|\bhttps?://[^\s|,;)]+[\w/]`)
+	personsRE = regexp.MustCompile(`(?i)^(?:(?:github\.com|gitlab\.com|bitbucket\.org|behance\.net|dribbble\.com|kaggle\.com|huggingface\.co)/[^/?#]+|linkedin\.com/in/[^/?#]+|stackoverflow\.com/users/.+)$`)
+)
 
-func findLinks(text string, behind []string) []string {
+// ownPages are the links next to the user's name, those of icons, and the user's pages
+// on well-known sites. A link to a project or a certificate belongs to its entry.
+func (f *Found) ownPages(text string) []string {
 	var out []string
-	add := func(l string) {
-		l = strings.TrimSuffix(l, "/")
-		if !strings.Contains(l, "://") {
-			l = "https://" + l
-		}
-		if strings.HasPrefix(l, "http") && !slices.ContainsFunc(out, func(o string) bool { return bare(o) == bare(l) }) {
-			out = append(out, l)
+	add := func(url string) {
+		if url = address(url); !slices.ContainsFunc(out, func(o string) bool { return bare(o) == bare(url) }) {
+			out = append(out, url)
 		}
 	}
-	for _, l := range behind {
-		if strings.HasPrefix(strings.ToLower(l), "http") {
-			add(l)
+	for _, l := range f.Sheet.Links {
+		add(l.URL)
+	}
+	for _, l := range f.links {
+		if isWeb(l.URL) && (l.Line == link.NoLine || personsRE.MatchString(bare(l.URL))) {
+			add(l.URL)
 		}
 	}
 	for _, l := range linkRE.FindAllString(text, -1) {
-		add(l)
+		if personsRE.MatchString(bare(address(l))) {
+			add(l)
+		}
 	}
 	return out
 }
 
-func bare(l string) string {
-	_, l, _ = strings.Cut(strings.ToLower(l), "://")
-	return strings.TrimPrefix(l, "www.")
+func bare(url string) string {
+	_, url, _ = strings.Cut(strings.ToLower(url), "://")
+	return strings.TrimSuffix(strings.TrimPrefix(url, "www."), "/")
 }

@@ -31,6 +31,6 @@ func prints(t *testing.T, b *Browser) {
 		}
 	}
 	if document.Pages(pdf) != 1 || len(links) != 2 {
-		t.Errorf("%d pages, links %q", document.Pages(pdf), links)
+		t.Errorf("%d pages, links %+v", document.Pages(pdf), links)
 	}
 }

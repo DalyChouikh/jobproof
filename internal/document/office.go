@@ -10,91 +10,91 @@ import (
 	"strings"
 )
 
+const listMark = "• "
+
 var errOffice = errors.New("isn't a working document; open it, save it again, and try once more")
 
-func readWord(path string) (string, []string, error) {
+func readWord(path string, links *marked) (string, error) {
 	z, err := zip.OpenReader(path)
 	if err != nil {
-		return "", nil, errOffice
+		return "", errOffice
 	}
 	defer z.Close()
+	targets := map[string]string{}
+	for _, f := range z.File {
+		if f.Name == "word/_rels/document.xml.rels" {
+			if err := eachStart(f, func(e xml.StartElement) {
+				if attr(e, "TargetMode") == "External" {
+					targets[attr(e, "Id")] = attr(e, "Target")
+				}
+			}); err != nil {
+				return "", errOffice
+			}
+		}
+	}
+	link := func(e xml.StartElement) string { return targets[attr(e, "id")] }
 	var headers, body, footers strings.Builder
-	var links []string
 	for _, f := range z.File {
 		var out *strings.Builder
+		behind := func(xml.StartElement) string { return "" }
 		switch {
 		case f.Name == "word/document.xml":
-			out = &body
+			out, behind = &body, link
 		case strings.HasPrefix(f.Name, "word/header"):
 			out = &headers
 		case strings.HasPrefix(f.Name, "word/footer"):
 			out = &footers
-		case f.Name == "word/_rels/document.xml.rels":
-			err = eachStart(f, func(e xml.StartElement) {
-				if attr(e, "TargetMode") == "External" {
-					links = append(links, attr(e, "Target"))
-				}
-			})
 		}
-		if out != nil {
-			err = readParts(f, out, wordParts)
-		}
-		if err != nil {
-			return "", nil, errOffice
+		if out != nil && readParts(f, out, wordParts, links, behind) != nil {
+			return "", errOffice
 		}
 	}
-	return headers.String() + "\n" + body.String() + "\n" + footers.String(), links, nil
+	return headers.String() + "\n" + body.String() + "\n" + footers.String(), nil
 }
 
-func readOpenDocument(path string) (string, []string, error) {
+func readOpenDocument(path string, links *marked) (string, error) {
 	z, err := zip.OpenReader(path)
 	if err != nil {
-		return "", nil, errOffice
+		return "", errOffice
 	}
 	defer z.Close()
 	var body strings.Builder
-	var links []string
 	for _, f := range z.File {
 		if f.Name != "content.xml" {
 			continue
 		}
-		if err := readParts(f, &body, openParts); err != nil {
-			return "", nil, errOffice
-		}
-		if err := eachStart(f, func(e xml.StartElement) {
-			if e.Name.Local == "a" {
-				links = append(links, attr(e, "href"))
-			}
-		}); err != nil {
-			return "", nil, errOffice
+		if err := readParts(f, &body, openParts, links, func(e xml.StartElement) string { return attr(e, "href") }); err != nil {
+			return "", errOffice
 		}
 	}
-	return body.String(), links, nil
+	return body.String(), nil
 }
 
 // parts names the elements that matter in one kind of document.
 type parts struct {
 	text, paragraph, cell, row, skip []string
+	link                             string
 	opens                            map[string]string // what an element stands for
 }
 
 var (
 	wordParts = parts{
 		text: []string{"t"}, paragraph: []string{"p"}, cell: []string{"tc"}, row: []string{"tr"},
-		skip:  []string{"Fallback", "instrText", "delText"},
+		skip: []string{"Fallback", "instrText", "delText"}, link: "hyperlink",
 		opens: map[string]string{"tab": "\t", "br": "\n", "cr": "\n", "noBreakHyphen": "-"},
 	}
 	openParts = parts{
 		text: []string{"p", "h"}, paragraph: []string{"p", "h"}, cell: []string{"table-cell"}, row: []string{"table-row"},
-		skip:  []string{"tracked-changes", "annotation", "sequence-decls"},
+		skip: []string{"tracked-changes", "annotation", "sequence-decls"}, link: "a",
 		opens: map[string]string{"tab": "\t", "line-break": "\n"},
 	}
 )
 
 // readParts writes one line for each paragraph, and one line for each row of a
 // table, because resumes use tables to put the dates next to the job.
-func readParts(f *zip.File, out *strings.Builder, p parts) error {
+func readParts(f *zip.File, out *strings.Builder, p parts, links *marked, behind func(xml.StartElement) string) error {
 	inText, inCell := 0, 0
+	endOfLink := ""
 	return each(f, func(d *xml.Decoder, t xml.Token) error {
 		switch e := t.(type) {
 		case xml.StartElement:
@@ -109,6 +109,14 @@ func readParts(f *zip.File, out *strings.Builder, p parts) error {
 				n, _ := strconv.Atoi(attr(e, "c"))
 				out.WriteString(strings.Repeat(" ", min(max(1, n), 10)))
 			}
+			if name == "list-item" || name == "numId" && attr(e, "val") != "0" || name == "pStyle" && strings.HasPrefix(attr(e, "val"), "ListBullet") {
+				out.WriteString(listMark)
+			}
+			if name == p.link {
+				before, after, _ := links.add(behind(e))
+				out.WriteString(before)
+				endOfLink = after
+			}
 			if slices.Contains(p.text, name) {
 				inText++
 			}
@@ -117,6 +125,9 @@ func readParts(f *zip.File, out *strings.Builder, p parts) error {
 			}
 		case xml.EndElement:
 			name := e.Name.Local
+			if name == p.link {
+				out.WriteString(endOfLink)
+			}
 			if slices.Contains(p.text, name) {
 				inText--
 			}
@@ -130,7 +141,7 @@ func readParts(f *zip.File, out *strings.Builder, p parts) error {
 			}
 		case xml.CharData:
 			if inText > 0 {
-				out.Write(e)
+				out.WriteString(withoutSigns(string(e)))
 			}
 		}
 		return nil

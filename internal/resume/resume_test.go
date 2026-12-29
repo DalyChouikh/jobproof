@@ -106,7 +106,7 @@ func TestEveryLineIsTheUsersOwn(t *testing.T) {
 		}
 	}
 	back := career.Read("r.docx", d.Text, d.Links, now)
-	if len(back.Entries) != 6 || len(back.Languages) != 2 || !slices.Contains(d.Links, "https://www.example.com/sami/") {
+	if len(back.Entries) != 6 || len(back.Languages) != 2 || len(d.Links) != 2 {
 		t.Errorf("jobproof can't read its own resume: %+v", back)
 	}
 }
