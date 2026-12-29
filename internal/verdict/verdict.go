@@ -47,6 +47,7 @@ type Result struct {
 	Verdict  Level             `json:"verdict"`
 	Quick    bool              `json:"quick"` // made without AI
 	Rows     []Row             `json:"rows"`
+	Pay      *Pay              `json:"pay,omitempty"`
 	Notes    []Note            `json:"notes,omitempty"`
 	Warnings []string          `json:"warnings,omitempty"`
 	Dropped  []reading.Dropped `json:"dropped,omitempty"`
@@ -81,6 +82,8 @@ func Decide(p *posting.Posting, f facts.Facts, ai *reading.Reading, dropped []re
 		if intern {
 			r.length(f, ai, u)
 		}
+		r.office(f, u)
+		r.pay(p, f, u)
 	}
 	if strings.TrimSpace(p.Text) == "" {
 		r.row("Text", Ask, "", "I have no text of this job, so I couldn't check anything in it")

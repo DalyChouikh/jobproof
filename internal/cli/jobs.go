@@ -132,6 +132,12 @@ func recordData(d *check.Record) map[string]any {
 	if d.Checked {
 		v := d.Assessment.Verdict
 		out["verdict"], out["rows"], out["ask_employer"], out["quick"] = v.Verdict, v.Rows, v.Notes, v.Quick
+		if v.Pay != nil {
+			out["pay"] = v.Pay
+		}
+		if len(v.Warnings) > 0 {
+			out["warnings"] = v.Warnings
+		}
 		out["score"], out["resume"], out["resume_path"] = d.Assessment.Score, d.Assessment.Resume, d.Assessment.ResumePath
 	}
 	return out

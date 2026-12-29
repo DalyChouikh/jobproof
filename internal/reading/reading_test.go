@@ -14,6 +14,7 @@ const ad = `We're looking for an intern.
 Good German and/or English skills.
 You’re enrolled at a university in Berlin.
 Start: February 2027, for six months.
+You get 1,200 euros gross monthly, and two days at home each week.
 We can't sponsor visas.`
 
 func TestCheck(t *testing.T) {
@@ -26,6 +27,13 @@ func TestCheck(t *testing.T) {
 		{"place not in the quote", `{"enrolment":{"need":"specific_place","places":["France"],"quote":"You’re enrolled at a university in Berlin"}}`, "doesn't name that place"},
 		{"one word", `{"languages":[{"name":"German","need":"required","quote":"German"}]}`, "too short"},
 		{"no quote", `{"right_to_work":{"need":"company_helps","quote":""}}`, "no quote"},
+		{"pay", `{"pay":{"quote":"You get 1,200 euros gross monthly"}}`, ""},
+		{"pay without an amount", `{"pay":{"quote":"Good German and/or English skills"}}`, "an amount of pay"},
+		{"office", `{"office":{"place":"hybrid","days":3,"quote":"two days at home each week"}}`, ""},
+		{"office, wrong number", `{"office":{"place":"hybrid","days":4,"quote":"two days at home each week"}}`, "that many days"},
+		{"office, remote with days", `{"office":{"place":"remote","days":3,"quote":"two days at home each week"}}`, "days that don't fit"},
+		{"office, other subject", `{"office":{"place":"onsite","days":0,"quote":"We can't sponsor visas."}}`, "where the work is done"},
+		{"office, unknown place", `{"office":{"place":"moon","days":0,"quote":"two days at home each week"}}`, "unknown place"},
 		{"unknown word", `{"right_to_work":{"need":"maybe","quote":"We can't sponsor visas."}}`, "unknown need"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -39,7 +47,7 @@ func TestCheck(t *testing.T) {
 				t.Errorf("dropped a true claim: %+v", d)
 			case tt.dropped != "" && (len(d) != 1 || !strings.Contains(d[0].Why, tt.dropped)):
 				t.Errorf("got %+v, want %q", d, tt.dropped)
-			case tt.dropped != "" && (len(r.Languages) > 0 || r.Length != nil || r.Start != nil || r.Enrolment != nil || r.RightToWork != nil):
+			case tt.dropped != "" && (len(r.Languages) > 0 || r.Length != nil || r.Start != nil || r.Enrolment != nil || r.RightToWork != nil || r.Pay != nil || r.Office != nil):
 				t.Error("the dropped claim is still there")
 			}
 		})
@@ -108,5 +116,16 @@ func TestIntoKeepsWhatTheAIOverlooked(t *testing.T) {
 	}
 	if got := (*Reading)(nil).Into(f); len(got.SkillNeeds) != 2 {
 		t.Error("a quick check has no reading")
+	}
+}
+
+func TestPayAndOfficeReachTheFacts(t *testing.T) {
+	r, err := Parse([]byte(`{"pay":{"quote":"You get 1,200 euros gross monthly"},"office":{"place":"hybrid","days":2,"quote":"two days at home each week"}}`))
+	if err != nil || len(Check(r, ad, now)) != 0 {
+		t.Fatal(err)
+	}
+	f := r.Into(facts.Facts{})
+	if len(f.Pay) != 1 || f.Pay[0].String() != "€1,200 a month" || f.Office == nil || f.Office.Days != 3 {
+		t.Errorf("the numbers must come from the ad's words, not from the AI: %+v %+v", f.Pay, f.Office)
 	}
 }

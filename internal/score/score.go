@@ -263,6 +263,9 @@ func location(p *posting.Posting, r verdict.Result, u *profile.Profile) share {
 	if permit := rows(r, "", "", "Right to work"); permit.known && permit.part < 1 {
 		return known(permit.part, "you picked %s, but the right to work isn't settled", where)
 	}
+	if office := rows(r, "", "", "Office"); office.known && office.part < 1 {
+		return known(office.part, "you picked %s, but the days in the office aren't settled", where)
+	}
 	return known(1, "you picked %s", where)
 }
 

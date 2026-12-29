@@ -39,6 +39,8 @@ func TestGuideSaysWhatTheChatSays(t *testing.T) {
 		{"timing", "February to April 2027, for 4 to 6 months", [][]string{{"2027-02"}, {"2027-04"}, {"4"}, {"6"}}},
 		{"languages", "English B2, Arabic native", [][]string{{"English", "Arabic"}, {"B2"}, {"native"}}},
 		{"places", "Germany, or remote", [][]string{{"DE", "remote"}}},
+		{"pay", "at least 1.500 € par mois", [][]string{{"month"}, {"EUR"}, {"1.500"}}},
+		{"pay", "whatever", [][]string{{"any"}}},
 		{"skills", "Go, Fortran", [][]string{{"Go", "Fortran"}}},
 		{"career", "Backend intern at Northwind Labs, June to August 2026", [][]string{{"Backend intern at Northwind Labs"}, {"job"}, {"2026-06"}, {"2026-08"}, {}}},
 		{"links", "github.com/sami-exemple", [][]string{{"github.com/sami-exemple"}}},

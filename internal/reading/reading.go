@@ -14,7 +14,9 @@ import (
 	"time"
 
 	"github.com/DalyChouikh/jobproof/internal/facts"
+	"github.com/DalyChouikh/jobproof/internal/pay"
 	"github.com/DalyChouikh/jobproof/internal/place"
+	"github.com/DalyChouikh/jobproof/internal/posting"
 	"github.com/DalyChouikh/jobproof/internal/quote"
 	"github.com/DalyChouikh/jobproof/internal/terms"
 	"github.com/DalyChouikh/jobproof/internal/when"
@@ -34,6 +36,8 @@ type Reading struct {
 	Degree      *Degree     `json:"degree,omitempty"`
 	Skills      []Skill     `json:"skills,omitempty"`
 	Area        *Area       `json:"area,omitempty"`
+	Pay         *Claim      `json:"pay,omitempty"` // code reads the amounts from the quote
+	Office      *Office     `json:"office,omitempty"`
 }
 
 type Claim struct {
@@ -107,6 +111,13 @@ type Area struct {
 	Quote string `json:"quote"`
 }
 
+// Office has Days 0 when the posting gives no number.
+type Office struct {
+	Place posting.Workplace `json:"place"`
+	Days  int               `json:"days,omitempty"`
+	Quote string            `json:"quote"`
+}
+
 // UnmarshalJSON also reads the older form, a bare word, which proves nothing.
 func (a *Area) UnmarshalJSON(b []byte) error {
 	type plain Area
@@ -116,7 +127,10 @@ func (a *Area) UnmarshalJSON(b []byte) error {
 	return json.Unmarshal(b, (*plain)(a))
 }
 
-const notAsked = "not_asked"
+const (
+	notAsked = "not_asked"
+	workWeek = 5
+)
 
 const Form = `{
   "languages": [{"name": "German", "level": "B1", "need": "required | plus | one_of | not_required | unclear", "quote": "exact words"}],
@@ -129,7 +143,9 @@ const Form = `{
   "experience": {"years": 2, "quote": "exact words"},
   "degree": {"lowest": "vocational | bachelor | master | phd", "or_experience": false, "quote": "exact words"},
   "skills": [{"any_of": ["AWS", "Google Cloud"], "need": "required | plus | not_asked", "quote": "exact words"}],
-  "area": {"is": "backend | frontend | fullstack | ai | data | cloud | mobile | security", "quote": "exact words"}
+  "area": {"is": "backend | frontend | fullstack | ai | data | cloud | mobile | security", "quote": "exact words"},
+  "pay": {"quote": "exact words"},
+  "office": {"place": "remote | hybrid | onsite", "days": 3, "quote": "exact words"}
 }`
 
 type Dropped struct {
@@ -300,6 +316,22 @@ func Check(r *Reading, text string, now time.Time) []Dropped {
 	}) {
 		r.Area = nil
 	}
+	if p := r.Pay; p != nil && !ok("pay", p.Quote, "an amount of pay", func(q string) bool { return len(pay.In(q)) > 0 }) {
+		r.Pay = nil
+	}
+	if o := r.Office; o != nil {
+		o.Place = posting.WorkplaceOf(string(o.Place))
+		if o.Place == "" || o.Days < 0 || o.Days > workWeek || o.Place == posting.Remote && o.Days > 0 {
+			out = append(out, Dropped{"office", "unknown place, or days that don't fit it", o.Quote})
+			r.Office = nil
+		} else if !ok("office", o.Quote, "that many days, or where the work is done", func(q string) bool {
+			return facts.TalksOfOffice(q) && (o.Days == 0 || hasNumber(q, o.Days) || hasNumber(q, workWeek-o.Days))
+		}) {
+			r.Office = nil
+		} else if read, known := facts.OfficeDays(o.Quote); known {
+			o.Place, o.Days = read.Place, read.Days
+		}
+	}
 
 	fewest = 1 // many ads list one skill on each line
 	r.Skills = slices.DeleteFunc(r.Skills, func(s Skill) bool {
@@ -347,6 +379,13 @@ func (r *Reading) Into(f facts.Facts) facts.Facts {
 	}
 	if a := r.Area; a != nil && len(f.Areas) == 0 {
 		f.Areas, f.AreaQuote = []string{a.Is}, a.Quote
+	}
+	if p := r.Pay; p != nil {
+		f.AddPay(pay.In(p.Quote)...)
+	}
+	// Between two numbers of days, the higher one stays, so the user hears about it.
+	if o := r.Office; o != nil && (f.Office == nil || o.Days >= f.Office.Days) {
+		f.Office = &facts.Office{Place: o.Place, Days: o.Days, Quote: o.Quote}
 	}
 	var needs []facts.SkillNeed
 	named := map[string]bool{}
