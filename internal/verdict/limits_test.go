@@ -31,6 +31,15 @@ func TestJobsForPeopleOfOnePlace(t *testing.T) {
 	}
 }
 
+func TestRemoteJobsForAnotherPartOfTheWorld(t *testing.T) {
+	for location, want := range map[string]Level{"Remote, APAC": Ask, "Remote, EMEA": "", "Remote, Global": ""} {
+		job := &posting.Posting{Title: "Intern", Location: location, Remote: true, Text: "You write Go.", Status: posting.Open}
+		if x := row(Decide(job, facts.Find(job, now), nil, nil, student(), now), "Right to work"); x.Level != want {
+			t.Errorf("%s: %+v", location, x)
+		}
+	}
+}
+
 func TestAStartWithoutAYearNeverMeansCantIfOneYearFits(t *testing.T) {
 	for _, tt := range []struct {
 		posted, text string
