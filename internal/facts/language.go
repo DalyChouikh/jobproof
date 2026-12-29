@@ -9,22 +9,32 @@ import (
 )
 
 var (
-	languageTalk = regexp.MustCompile(`(?i)(languages?|skills?|fluen|proficien|speak|spoken|written|\blevel\b|knowledge|native|command of|communicat|kenntnis|sprach|\bniveau\b|ma[iî]tris|courant|parl(?:e|é|ez)|idioma|nivel|\b[ABC][12]\b|required|mandatory|\bplus\b|advantage|asset|helpful|useful|not needed|bilingu|in Wort und Schrift|verhandlungssicher|fließend|environnement)`)
+	languageTalk = regexp.MustCompile(`(?i)(languages?|skills?|fluen|proficien|speak|\bsprech|\bsprich|spoken|written|\blevel\b|knowledge|native|command of|communicat|kenntnis|sprach|\bniveau\b|ma[iî]tris|courant|parl(?:e|é|ez)|idioma|nivel|\b[ABC][12]\b|required|mandatory|\bplus\b|advantage|asset|helpful|useful|not needed|bilingu|in Wort und Schrift|verhandlungssicher|fließend|environnement)`)
 	// "German: Not required", as the job boards list it.
 	boardLine    = regexp.MustCompile(`(?i)^(\pL+): (not required|required|fluent|native|basic|good|a plus|optional|[abc][12])\b`)
 	notRequired  = regexp.MustCompile(`(?i)(not (?:a )?(?:strict )?(?:required|requirement|needed|necessary|mandatory|a must)|\bno (?:\pL+ )?(?:german|french|spanish|polish|dutch)\b|nicht (?:erforderlich|notwendig)|keine deutschkenntnisse|pas (?:requis|nécessaire|obligatoire)|n['’]est pas (?:requis|nécessaire|obligatoire)|without (?:any )?(?:german|french))`)
 	plusWords    = regexp.MustCompile(`(?i)(\bplus\b|advantage|\basset\b|nice[ -]to[ -]have|\bbonus\b|\bhelpful\b|\buseful\b|optional|beneficial|preferred|\bideally\b|appreciated|welcome|von vorteil|wünschenswert|idealerweise|gerne auch|un atout|apprécié|souhaité|serait un|valorable|se valorar|would love)`)
 	softWords    = regexp.MustCompile(`(?i)(\buseful\b|\bhelpful\b|preferred|\bideally\b|idealerweise|souhaité)`)
 	notALanguage = regexp.MustCompile(`(?i)\b(german|french|spanish|english|polish|dutch|italian)\s+(aerospace|engineers?|company|companies|market|customers?|clients?|team|office|government|law|tech|startups?|scale-?ups?|cities|city|machine|railway|association|train|lessons?|classes|courses?|banks?|economy|leader|universit(?:y|ies)|states?|teaching)\b|(german|french|spanish|english) (?:and|&) \pL+ (?:markets?|teams?|customers?)|(?:language )?(?:courses?|classes|lessons?)[^.]{0,40}\b(?:in|incl\.?|including)\b[^.]{0,30}(german|french|english|spanish)|équipes? (?:françaises?|francophones? et)|bancaires? français`)
-	orJoin       = regexp.MustCompile(`(?i)(and\s*/\s*or|\bor\b|\boder\b|und\s*/\s*oder|\bou\b|et\s*/\s*ou)`)
+	// These words stand before what is only a plus; the other ones stand behind it.
+	aheadOfPlus = regexp.MustCompile(`(?i)(\bideally\b|idealerweise|idéalement|idealmente|preferably|vorzugsweise|de préférence)`)
+	otherOnes   = regexp.MustCompile(`(?i)(?:\bany |\ban |\beach |\bevery )?\b(?:additional|other|further|more|weitere\w*|andere\w*|autres?)\s+(?:foreign |european )?(?:languages?|sprachen?|fremdsprachen?|langues?)\b[^.;)]*`)
+	orJoin      = regexp.MustCompile(`(?i)(and\s*/\s*or|\bor\b|\boder\b|und\s*/\s*oder|\bou\b|et\s*/\s*ou)`)
 )
 
 func (f *Facts) languages(s string) {
 	clean := notALanguage.ReplaceAllStringFunc(s, func(m string) string { return strings.Repeat(" ", len(m)) })
+	clean = otherOnes.ReplaceAllStringFunc(clean, func(m string) string {
+		if len(terms.FindLanguages(m)) > 0 {
+			return m
+		}
+		return strings.Repeat(" ", len(m))
+	})
 	at := terms.FindLanguages(clean)
 	if len(at) == 0 || !(languageTalk.MatchString(clean) || boardLine.MatchString(strings.TrimSpace(clean)) || onlyLevelAndLanguage(clean)) {
 		return
 	}
+	plus := plusOnes(clean, at)
 	var alternatives []Language
 	for i, l := range at {
 		// What belongs to this language: from the end of the one before to the start
@@ -58,9 +68,11 @@ func (f *Facts) languages(s string) {
 		switch {
 		case notRequired.MatchString(clean[l.From:to]) || (len(at) == 1 && notRequired.MatchString(clean)):
 			x.Need, x.Level, x.Exact = NotRequired, "", false
+		case plus[i] && x.Level == "":
+			x.Need = Plus
 		case i+1 < len(at) && meansOneOf(clean[l.To:at[i+1].From]), i > 0 && meansOneOf(clean[at[i-1].To:l.From]):
 			x.Need = OneOf
-		case plusWords.MatchString(clean[l.From:to]) || (len(at) == 1 && plusWords.MatchString(clean)):
+		case plusWords.MatchString(untilIdeal(clean[l.From:to])) || (len(at) == 1 && plusWords.MatchString(clean)):
 			x.Need = Plus
 			if softWords.MatchString(clean) && x.Level != "" {
 				x.Need = Unclear // "German (B1), useful for …": wanted, but how much?
@@ -76,6 +88,48 @@ func (f *Facts) languages(s string) {
 		}
 		f.add(x)
 	}
+}
+
+// plusOnes finds the languages in "Spanish, French or Italian is a plus" and in
+// "ideally French or Italian", where one word speaks for all of them.
+func plusOnes(s string, at []terms.LanguageAt) []bool {
+	out := make([]bool, len(at))
+	for first := 0; first < len(at); {
+		last, either := first, false
+		for last+1 < len(at) {
+			joint := strings.TrimSpace(s[at[last].To:at[last+1].From])
+			if joint != "," && !orOnly.MatchString(joint) {
+				break
+			}
+			either = either || joint != ","
+			last++
+		}
+		if either {
+			before, after := 0, len(s)
+			if first > 0 {
+				before = at[first-1].To
+			}
+			if last+1 < len(at) {
+				after = at[last+1].From
+			}
+			if aheadOfPlus.MatchString(s[before:at[first].From]) || plusWords.MatchString(untilIdeal(s[at[last].To:after])) {
+				for i := first; i <= last; i++ {
+					out[i] = true
+				}
+			}
+		}
+		first = last + 1
+	}
+	return out
+}
+
+var orOnly = regexp.MustCompile(`(?i)^,?\s*(?:and\s*/\s*or|or|oder|und\s*/\s*oder|ou|et\s*/\s*ou|o|/)$`)
+
+func untilIdeal(s string) string {
+	if at := aheadOfPlus.FindStringIndex(s); at != nil {
+		return s[:at[0]]
+	}
+	return s
 }
 
 var between = regexp.MustCompile(`(?i)^(in|and|or|very|both|und|oder|sehr|en|et|ou|très|y|o|muy)$`)

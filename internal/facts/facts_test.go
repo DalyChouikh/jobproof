@@ -37,6 +37,13 @@ func TestLanguages(t *testing.T) {
 		{"English", ""},
 		{"Our researchers come from the German Aerospace Center.", ""},
 		{"Our French engineers would love to meet you.", ""},
+		{"English is a must, and an additional language such as Spanish, French or Italian is an advantage.", "English  required, Spanish  plus, French  plus, Italian  plus"},
+		{"Sie sprechen Deutsch, sehr gutes Englisch und idealerweise auch Französisch oder Italienisch.", "German  required, English C1 required, French  plus, Italian  plus"},
+		{"Fluent in written and spoken English (any additional language is a plus).", "English C1 required"},
+		{"Fluent in German and English, with other languages considered a plus.", "German C1 required, English  required"},
+		{"Gute Deutsch- und Englischkenntnisse, weitere Sprachen von Vorteil", "German B2 required, English  required"},
+		{"Fluent German and English, French is a plus.", "German C1 required, English  required, French  plus"},
+		{"Good German, French or Italian is a plus.", "German B2 required, French  plus, Italian  plus"},
 		{"We offer language courses in German and Mandarin.", ""},
 	} {
 		got := ""
