@@ -329,8 +329,8 @@ var (
 		{"native", regexp.MustCompile(`(?i)\b(native|mother tongue|bilingual|bilingue|langue maternelle|muttersprach\w*|first language)\b`)},
 		{"A2", regexp.MustCompile(`(?i)\b(basic|beginner|a little|a bit|grundkenntnisse|notions|débutant|elementary)\b`)},
 		{"B1", regexp.MustCompile(`(?i)\b(conversational|intermediate|moyen|intermédiaire|working knowledge)\b`)},
-		{"C1", regexp.MustCompile(`(?i)\b(advanced|very good|excellent|sehr gute?n?|avancé|verhandlungssicher\w*|fließend\w*|fluent|fluently|fluency|courant|couramment|fluide|proficient|proficiency)\b`)},
-		{"B2", regexp.MustCompile(`(?i)\b(good|gute?n?|bon|bonne|upper intermediate|professional)\b`)},
+		{"C1", regexp.MustCompile(`(?i)\b(advanced|very good|excellent|sehr gute?[ns]?|avancé|verhandlungssicher\w*|fließend\w*|fluent|fluently|fluency|courant|couramment|fluide|proficient|proficiency)\b`)},
+		{"B2", regexp.MustCompile(`(?i)\b(good|gute?[ns]?|bon|bonne|upper intermediate|professional)\b`)},
 	}
 )
 
