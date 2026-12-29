@@ -131,9 +131,9 @@ func TestAnswers(t *testing.T) {
 			if !c.agent.Installed() {
 				t.Fatal("not found")
 			}
-			got, err := c.agent.Ask(context.Background(), question, schema)
-			if err != nil || strings.TrimSpace(string(got)) != `{"area":"ai"}` {
-				t.Fatalf("%s, %v", got, err)
+			got, err := c.agent.Ask(context.Background(), "", question, schema)
+			if err != nil || strings.TrimSpace(string(got.Text)) != `{"area":"ai"}` {
+				t.Fatalf("%+v, %v", got, err)
 			}
 			s := given(t, log)
 			asked := s.Stdin
@@ -157,6 +157,52 @@ func TestAnswers(t *testing.T) {
 				t.Errorf("its folder holds %v, want %v", s.Files, want)
 			}
 		})
+	}
+}
+
+func TestModels(t *testing.T) {
+	const answer = `{"is_error":false,"result":"{}","modelUsage":{"claude-haiku-5-5":{"outputTokens":9},"claude-sonnet-5-6":{"outputTokens":900}}}`
+	for name, c := range map[string]struct {
+		agent             *Agent
+		asked, says, used string
+	}{
+		"claude, as asked":       {claude, "claude-haiku-5-5", answer, "claude-haiku-5-5"},
+		"claude, another":        {claude, "claude-opus-5-6", answer, "claude-sonnet-5-6"},
+		"claude, its own":        {claude, "", answer, "claude-sonnet-5-6"},
+		"claude, says nothing":   {claude, "claude-opus-5-6", `{"result":"{}"}`, ""},
+		"codex, as asked":        {codex, "gpt-6.3-astra", `{}`, ""},
+		"codex, its own":         {codex, "", `{}`, ""},
+		"opencode never gets it": {opencode, "x", `{"type":"text","part":{"text":"{}"}}`, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			log := installAlone(t, c.agent, map[string]string{"FAKE_OUT": c.says})
+			got, err := c.agent.Ask(context.Background(), c.asked, question, schema)
+			if err != nil || got.Model != c.used {
+				t.Fatalf("%+v, %v", got, err)
+			}
+			args := given(t, log).Args
+			at := slices.Index(args, "--model")
+			if wanted := c.asked != "" && c.agent != opencode; wanted != (at >= 0) || wanted && args[at+1] != c.asked {
+				t.Errorf("%q", args)
+			}
+		})
+	}
+	if claude.Models()[0].ID != "claude-opus-5-6" || codex.Models()[0].ID != "gpt-6.3-astra" {
+		t.Error("the usual models changed")
+	}
+}
+
+func TestAModelThatThePlanDoesntHave(t *testing.T) {
+	for _, problem := range []string{
+		"The 'gpt-6.3-astra' model is not supported when using Codex with a ChatGPT account.",
+		"The model `gpt-6.3-astra` does not exist or you do not have access to it.",
+		"The 'gpt-6.3-astra' model requires a newer version of Codex. Please upgrade to the latest app or CLI and try again.",
+		"There's an issue with the selected model (gpt-6.3-astra). It may not exist or you may not have access to it.",
+	} {
+		installAlone(t, codex, map[string]string{"FAKE_ERR": "ERROR: " + problem, "FAKE_EXIT": "1"})
+		if _, err := codex.Ask(context.Background(), "gpt-6.3-astra", question, schema); err == nil || !strings.Contains(err.Error(), "can't use the model GPT-6.3 Astra") {
+			t.Errorf("%s: %v", problem, err)
+		}
 	}
 }
 
@@ -186,16 +232,16 @@ func TestProblems(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			installAlone(t, c.agent, c.env)
-			got, err := c.agent.Ask(context.Background(), question, schema)
+			got, err := c.agent.Ask(context.Background(), "", question, schema)
 			if err == nil || !strings.Contains(err.Error(), c.want) {
-				t.Errorf("got %q and %v, want %q", got, err, c.want)
+				t.Errorf("got %+v and %v, want %q", got, err, c.want)
 			}
 		})
 	}
 }
 
 func TestOpenCodeGetsOnlyTheQuestion(t *testing.T) {
-	args, env, err := opencode.command("empty", schema)
+	args, env, err := opencode.command("empty", "", schema)
 	if err != nil || !strings.Contains(strings.Join(args, " "), "--pure --agent jobproof") {
 		t.Errorf("%q, %v", args, err)
 	}
@@ -215,7 +261,7 @@ func TestOpenCodeGetsOnlyTheQuestion(t *testing.T) {
 
 func TestAntigravityGetsNoToolsAndIsForgotten(t *testing.T) {
 	dir := t.TempDir()
-	args, _, err := antigravity.command(dir, schema)
+	args, _, err := antigravity.command(dir, "", schema)
 	if err != nil || !strings.Contains(strings.Join(args, " "), "--agent jobproof") {
 		t.Errorf("%q, %v", args, err)
 	}
@@ -233,7 +279,7 @@ func TestAntigravityGetsNoToolsAndIsForgotten(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := antigravity.Ask(context.Background(), question, schema); err != nil {
+	if _, err := antigravity.Ask(context.Background(), "", question, schema); err != nil {
 		t.Fatal(err)
 	}
 	if b, _ := os.ReadFile(log + ".deleted"); string(b) != "conversations clean --yes "+run {
@@ -271,7 +317,7 @@ func TestStops(t *testing.T) {
 		cancel()
 	}()
 	begin := time.Now()
-	if _, err := codex.Ask(ctx, question, schema); !errors.Is(err, context.Canceled) {
+	if _, err := codex.Ask(ctx, "", question, schema); !errors.Is(err, context.Canceled) {
 		t.Errorf("got %v", err)
 	}
 	if d := time.Since(begin); d > 20*time.Second {
@@ -285,7 +331,7 @@ func TestNotInstalled(t *testing.T) {
 		if a.Installed() {
 			t.Errorf("%s was found in an empty folder", a.Name())
 		}
-		if _, err := a.Ask(context.Background(), question, schema); err == nil || !strings.Contains(err.Error(), "can't find "+a.Name()) {
+		if _, err := a.Ask(context.Background(), "", question, schema); err == nil || !strings.Contains(err.Error(), "can't find "+a.Name()) {
 			t.Errorf("got %v", err)
 		}
 	}

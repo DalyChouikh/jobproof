@@ -3,15 +3,16 @@
 package application
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/DalyChouikh/jobproof/internal/career"
 	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/document"
 	"github.com/DalyChouikh/jobproof/internal/facts"
@@ -27,7 +28,8 @@ const patience = 10 // days without an answer before asking is welcome
 
 type Desk struct {
 	Dir     string // the user's jobproof folder
-	Files   string // where letters and resumes go
+	Files   string // where letters and resumes go, unless the user chose a folder
+	Spare   string // when that one can't be written
 	Printer Printer
 	Now     func() time.Time
 }
@@ -59,8 +61,10 @@ type Case struct {
 	Pieces      []Piece
 	Suggestions []Suggestion
 	Need        resume.Need
-	OwnResume   *store.Event // the last one that was made for this job
+	OwnResume   *OwnFile // that was made for this job
+	OwnLetter   *OwnFile
 	earlier     []writing.Earlier
+	plan        *resume.Plan
 	now         time.Time
 }
 
@@ -102,14 +106,11 @@ func (d *Desk) Open(job int64) (*Case, error) {
 		c.earlier = append(c.earlier, writing.Earlier{Company: company, Texts: texts})
 	}
 	slices.SortFunc(c.earlier, func(a, b writing.Earlier) int { return strings.Compare(a.Company, b.Company) })
-	history, err := st.History(job)
-	if err != nil {
+	if c.OwnResume, err = own(st, job, resumeFile); err != nil {
 		return nil, err
 	}
-	for i := range history {
-		if history[i].What == madeResume {
-			c.OwnResume = &history[i]
-		}
+	if c.OwnLetter, err = own(st, job, letterFile); err != nil {
+		return nil, err
 	}
 	c.Need = c.need()
 	c.Suggestions = c.suggest()
@@ -139,6 +140,26 @@ func (c *Case) need() resume.Need {
 		text = d.Text
 	}
 	return resume.Look(c.Score, r.Name, text)
+}
+
+// Plan reads the user's resumes again, for a new one that starts from the closest.
+func (c *Case) Plan() *resume.Plan {
+	if c.plan != nil {
+		return c.plan
+	}
+	c.plan = &resume.Plan{Profile: c.Profile, Score: c.Score, Title: c.Posting.Title, Ad: c.Posting.Text, Now: c.now}
+	for _, r := range c.Profile.Resumes {
+		sheet, err := sheetOf(r, c.now)
+		if err != nil {
+			continue
+		}
+		if r.Name == c.Resume && r.Path == c.ResumePath {
+			c.plan.File, c.plan.Sheet = r.Name, sheet
+		} else {
+			c.plan.Others = append(c.plan.Others, sheet)
+		}
+	}
+	return c.plan
 }
 
 func (c *Case) suggest() []Suggestion {
@@ -203,10 +224,58 @@ func (c *Case) Brief(o writing.Order) (*writing.Brief, error) {
 	if o.Kind == writing.Question && len(o.Questions) == 0 {
 		o.Questions = c.FirstQuestions(o.Language)
 	}
-	return writing.New(o, writing.About{
+	about := writing.About{
 		Posting: c.Posting, Score: c.Score, Open: c.Verdict.Notes, AppliedOn: c.Job.AppliedOn, Profile: c.Profile,
 		HasLetter: c.Piece(writing.Order{Kind: writing.Letter}) != nil, Earlier: c.earlier, Now: c.now,
-	})
+	}
+	if o.Kind == writing.Summary {
+		about.Headline, about.Summary = c.Plan().Sheet.Headline, c.Plan().Sheet.Summary
+	}
+	return writing.New(o, about)
+}
+
+// Person is who the ad names as the contact, or nobody.
+func (c *Case) Person() string { return writing.PersonIn(c.Posting.Text, c.Posting.Company) }
+
+// Top orders a headline and a summary for a resume with these entries.
+func (c *Case) Top(choice resume.Choice) writing.Order {
+	return writing.Order{Kind: writing.Summary, Language: c.Plan().Language(choice), Use: choice.Entries}
+}
+
+// Choice is what the last resume for this job was made with, or else a suggestion.
+func (c *Case) Choice() resume.Choice {
+	if c.OwnResume != nil {
+		var before resume.Choice
+		if err := json.Unmarshal(c.OwnResume.MadeWith, &before); err == nil {
+			if before = c.Plan().Still(before); len(before.Entries) > 0 {
+				return before
+			}
+		}
+	}
+	return c.Plan().Suggest()
+}
+
+// CheckTop looks at a headline and a summary that aren't those of the user's own resume.
+func (c *Case) CheckTop(choice resume.Choice) ([]writing.Finding, error) {
+	own := c.Plan().Sheet
+	if (choice.Headline == "" || choice.Headline == own.Headline) && (choice.Summary == "" || choice.Summary == own.Summary) {
+		return nil, nil
+	}
+	return c.Check(c.TopPiece(choice))
+}
+
+// TopPiece is the headline and the summary as one text.
+func (c *Case) TopPiece(choice resume.Choice) *Piece {
+	o := c.Top(choice)
+	o.Confirmed = slices.Clone(choice.Confirmed)
+	return &Piece{Order: o, Text: writing.JoinTop(choice.Headline, choice.Summary), By: choice.TopBy}
+}
+
+// WithTop puts that text into the choice.
+func (p *Piece) WithTop(choice resume.Choice) resume.Choice {
+	choice.Headline, choice.Summary = writing.Top(p.Text)
+	choice.TopBy, choice.Confirmed = p.By, slices.Clone(p.Order.Confirmed)
+	return choice
 }
 
 // Start is the whole text for a short email, and otherwise a start with gaps for the user.
@@ -264,16 +333,18 @@ func (c *Case) Replaces(o writing.Order) *Piece {
 
 // Draft has an AI write a first draft. What the check finds goes back to it once, and
 // the better one of the two stays.
-func (c *Case) Draft(ctx context.Context, o writing.Order, by check.Agent) (*Piece, error) {
+func (c *Case) Draft(ctx context.Context, o writing.Order, by *check.AI) (*Piece, error) {
 	b, err := c.Brief(o)
 	if err != nil {
 		return nil, err
 	}
+	who := by.Label()
 	ask := func(before *writing.Draft, found []writing.Finding) (*writing.Draft, []writing.Finding, error) {
-		answer, err := by.Ask(ctx, b.Prompt(before, found), writing.Schema)
+		answer, used, err := by.Ask(ctx, b.Prompt(before, found), writing.Schema)
 		if err != nil {
 			return nil, nil, err
 		}
+		who = used
 		d, err := writing.ParseDraft(answer)
 		if err != nil {
 			return nil, nil, fmt.Errorf("%s didn't write a draft that I can use: %w", by.Name(), err)
@@ -293,7 +364,7 @@ func (c *Case) Draft(ctx context.Context, o writing.Order, by check.Agent) (*Pie
 			best = second
 		}
 	}
-	return c.piece(b, best, by.Name()), nil
+	return c.piece(b, best, who), nil
 }
 
 // Judge takes a draft that an agent wrote with the same facts and rules.
@@ -371,7 +442,14 @@ func (d *Desk) Save(job int64, p *Piece) error {
 	return nil
 }
 
-func (d *Desk) Remove(p *Piece) error {
+// Remove forgets a text. A letter takes its Word and PDF file along, and over says that the
+// user's own changes in them may go.
+func (d *Desk) Remove(c *Case, p *Piece, over bool) error {
+	if p.Order.Kind == writing.Letter && c.OwnLetter != nil {
+		if err := d.RemoveLetter(c, over); err != nil {
+			return err
+		}
+	}
 	st, err := store.Open(d.Dir, d.Now)
 	if err != nil {
 		return err
@@ -381,37 +459,84 @@ func (d *Desk) Remove(p *Piece) error {
 }
 
 func (d *Desk) SaveContact(contact profile.Contact) error {
+	return d.change(func(p *profile.Profile) { p.Contact = contact })
+}
+
+func (d *Desk) SaveAI(ai profile.AI) error {
+	return d.change(func(p *profile.Profile) { p.AI = ai })
+}
+
+func (d *Desk) change(how func(*profile.Profile)) error {
 	p, err := profile.Load(d.Dir)
 	if err != nil {
 		return err
 	}
-	p.Contact = contact
+	how(p)
 	return p.Save(d.Dir)
 }
 
-var (
-	mail     = regexp.MustCompile(`[\w.+-]+@[\w-]+(?:\.[\w-]+)+`)
-	fullName = regexp.MustCompile(`^\p{Lu}[\pL'’-]+(?:\s+[\pL'’-]+){1,4}$`)
-)
+const shortestSample = 200 // characters; less doesn't show how somebody writes
 
-// Contact proposes the name and email at the top of the user's resume, for them to confirm.
-func (c *Case) Contact() profile.Contact {
-	out := c.Profile.Contact
-	for _, r := range c.Profile.Resumes {
-		if out.Name != "" && out.Reach != "" {
-			break
-		}
-		d, err := document.Read(r.Path)
-		if err != nil {
-			continue
-		}
-		first, _, _ := strings.Cut(strings.TrimSpace(d.Text), "\n")
-		if first = strings.Join(strings.Fields(first), " "); out.Name == "" && fullName.MatchString(first) {
-			out.Name = first
-		}
-		if out.Reach == "" {
-			out.Reach = mail.FindString(d.Text)
+// SaveSample keeps a text that the user wrote on their own, so that a draft can sound like
+// them. An empty one takes it away.
+func (d *Desk) SaveSample(text string) error {
+	if n := len([]rune(strings.TrimSpace(text))); n > 0 && n < shortestSample {
+		return fmt.Errorf("this is too short to show how you write: it has %d characters, and I need %d", n, shortestSample)
+	}
+	return profile.SaveSample(d.Dir, text)
+}
+
+// SampleFrom takes the text of a file, such as an old letter.
+func (d *Desk) SampleFrom(path string) error {
+	doc, err := document.Read(path)
+	if err != nil {
+		return err
+	}
+	return d.SaveSample(doc.Text)
+}
+
+// Reach is what can stand on top of a letter and a resume: a name, and all the ways to
+// reach the user. What they saved comes first, then what their resumes say.
+type Reach struct {
+	Name string
+	Ways []string
+}
+
+func (c *Case) Reach() Reach {
+	return reachOf(c.Profile, append([]career.Sheet{c.Plan().Sheet}, c.Plan().Others...))
+}
+
+func (d *Desk) Reach(p *profile.Profile) Reach {
+	var sheets []career.Sheet
+	for _, r := range p.Resumes {
+		if sheet, err := sheetOf(r, d.Now()); err == nil {
+			sheets = append(sheets, sheet)
 		}
 	}
+	return reachOf(p, sheets)
+}
+
+func reachOf(p *profile.Profile, sheets []career.Sheet) Reach {
+	out := Reach{Name: p.Contact.Name}
+	add := func(ways []string) {
+		for _, w := range ways {
+			if w = strings.TrimSpace(w); w != "" && !slices.Contains(out.Ways, w) {
+				out.Ways = append(out.Ways, w)
+			}
+		}
+	}
+	add(strings.Split(p.Contact.Reach, profile.Between))
+	for _, sheet := range sheets {
+		out.Name = cmp.Or(out.Name, sheet.Name)
+		add(sheet.Reach)
+	}
 	return out
+}
+
+func sheetOf(r profile.Resume, now time.Time) (career.Sheet, error) {
+	d, err := document.Read(r.Path)
+	if err != nil {
+		return career.Sheet{}, err
+	}
+	return career.Read(r.Name, d.Text, d.Links, now).Sheet, nil
 }

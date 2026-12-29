@@ -117,12 +117,17 @@ func newApp(env Env) (*app, error) {
 	if err != nil {
 		return nil, err
 	}
-	if q, _, _ := s.Next(); q != nil {
+	switch q, _, _ := s.Next(); {
+	case q != nil:
 		interview, err := newInterview(env, a.look, s)
 		if err != nil {
 			return nil, err
 		}
 		a.stack = append(a.stack, interview)
+	case len(s.Waiting()) > 0:
+		a.stack = append(a.stack, newFound(env, a.look, s))
+	case s.Profile().Outdated():
+		a.stack = append(a.stack, newAgain(env, a.look, s))
 	}
 	return a, nil
 }

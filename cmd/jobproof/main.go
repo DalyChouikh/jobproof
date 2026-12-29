@@ -29,12 +29,12 @@ func main() {
 	if info, ok := debug.ReadBuildInfo(); ok && version == "dev" && regexp.MustCompile(`^v\d+\.\d+\.\d+$`).MatchString(info.Main.Version) {
 		version = strings.TrimPrefix(info.Main.Version, "v") // go install
 	}
-	files, err := application.Folder()
+	files, spare, err := application.Folders()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	app := &cli.App{In: os.Stdin, Out: os.Stdout, Err: os.Stderr, Color: color(), Version: version, Now: time.Now, Reader: source.New(version), Agents: agents(), Files: files}
+	app := &cli.App{In: os.Stdin, Out: os.Stdout, Err: os.Stderr, Color: color(), Version: version, Now: time.Now, Reader: source.New(version), Agents: agents(), Files: files, Spare: spare}
 	if b := browser.Find(); b != nil {
 		app.Reader.Browser, app.Printer = b, b
 	}
@@ -46,7 +46,7 @@ func main() {
 			}
 			return tui.Run(tui.Env{
 				Dir: dir, Now: app.Now, Reader: app.Reader, Agents: app.Agents, Show: browser.Show, Copy: clipboard.WriteAll,
-				Desk: &application.Desk{Dir: dir, Files: files, Printer: app.Printer, Now: app.Now},
+				Desk: &application.Desk{Dir: dir, Files: files, Spare: spare, Printer: app.Printer, Now: app.Now},
 			})
 		}
 	}

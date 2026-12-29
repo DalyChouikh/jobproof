@@ -16,7 +16,6 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/application"
 	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/profile"
-	"github.com/DalyChouikh/jobproof/internal/resume"
 	"github.com/DalyChouikh/jobproof/internal/store"
 	"github.com/DalyChouikh/jobproof/internal/when"
 	"github.com/DalyChouikh/jobproof/internal/writing"
@@ -43,13 +42,17 @@ func (a *App) openCase(rest []string, example string) (*application.Desk, *appli
 	if err != nil {
 		return nil, nil, err
 	}
-	dir, err := profile.Dir()
+	d, err := a.desk()
 	if err != nil {
 		return nil, nil, err
 	}
-	d := &application.Desk{Dir: dir, Files: a.Files, Printer: a.Printer, Now: a.Now}
 	c, err := d.Open(id)
 	return d, c, err
+}
+
+func (a *App) desk() (*application.Desk, error) {
+	dir, err := profile.Dir()
+	return &application.Desk{Dir: dir, Files: a.Files, Spare: a.Spare, Printer: a.Printer, Now: a.Now}, err
 }
 
 // contactFlags save the name and address that go on letters and resumes.
@@ -71,7 +74,7 @@ func contactFlags(fs *flag.FlagSet) func(*application.Desk, *application.Case) e
 }
 
 func contactMissing(c *application.Case) error {
-	now, found := c.Profile.Contact, c.Contact()
+	now, found := c.Profile.Contact, c.Reach()
 	var flags, guesses []string
 	add := func(have, guess, name, example string) {
 		if have != "" {
@@ -83,7 +86,7 @@ func contactMissing(c *application.Case) error {
 		flags = append(flags, fmt.Sprintf("--%s %q", name, example))
 	}
 	add(now.Name, found.Name, "name", "Sami Ben Ali")
-	add(now.Reach, found.Reach, "reach", "sami@example.com")
+	add(now.Reach, strings.Join(found.Ways, profile.Between), "reach", "sami@example.com")
 	if len(flags) == 0 {
 		return nil
 	}
@@ -97,14 +100,16 @@ func contactMissing(c *application.Case) error {
 // request is one "write" command line.
 type request struct {
 	order              writing.Order // only what the user gave now
-	text, draft, ai    string
+	text, draft        string
+	by                 *check.AI
 	truths             list
 	file, anew, remove bool
+	replace, sure      bool
 }
 
 func (a *App) writeText(args []string) error {
 	fs := flag.NewFlagSet("write", flag.ContinueOnError)
-	saveContact := contactFlags(fs)
+	saveContact, chooseAI := contactFlags(fs), aiFlags(fs)
 	var r request
 	var questions, use list
 	var limit, language, order string
@@ -114,10 +119,9 @@ func (a *App) writeText(args []string) error {
 	for name, value := range map[string]*list{"question": &questions, "use": &use, "true": &r.truths} {
 		fs.Var(value, name, "")
 	}
-	for name, value := range map[string]*bool{"file": &r.file, "new": &r.anew, "remove": &r.remove} {
+	for name, value := range map[string]*bool{"file": &r.file, "new": &r.anew, "remove": &r.remove, "replace": &r.replace, "yes": &r.sure} {
 		fs.BoolVar(value, name, false, "")
 	}
-	fs.BoolFunc("ai", "", func(s string) error { r.ai = s; return nil })
 	rest, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -160,12 +164,15 @@ func (a *App) writeText(args []string) error {
 	if err := saveContact(d, c); err != nil {
 		return err
 	}
+	if r.by, err = chooseAI(a.Agents, c.Profile.AI); err != nil {
+		return err
+	}
 	if len(rest) == 1 {
 		return a.showTexts(c)
 	}
 	saved := c.Find(r.order)
 	if r.remove {
-		return a.removeText(d, saved)
+		return a.removeText(d, c, saved, r.sure)
 	}
 	p, err := a.piece(c, saved, r)
 	if err != nil {
@@ -182,8 +189,8 @@ func (a *App) writeText(args []string) error {
 		if err := contactMissing(c); err != nil {
 			return err
 		}
-		if made, err = d.Letter(context.Background(), c, p); err != nil {
-			return err
+		if made, err = d.Letter(context.Background(), c, p, r.replace); err != nil {
+			return changedByUser(err, "--replace")
 		}
 	}
 	return a.reportText(c, p, made)
@@ -206,13 +213,25 @@ func (a *App) readOrder(from string, o *writing.Order) error {
 	return nil
 }
 
-func (a *App) removeText(d *application.Desk, p *application.Piece) error {
+// changedByUser tells what to add when the user's own changes in a file may go.
+func changedByUser(err error, flag string) error {
+	if errors.Is(err, application.ErrChanged) {
+		return fmt.Errorf("%w. If your changes may go, add %s", err, flag)
+	}
+	return err
+}
+
+func (a *App) removeText(d *application.Desk, c *application.Case, p *application.Piece, sure bool) error {
 	if p == nil {
 		return errors.New("there is no such text")
 	}
-	if err := d.Remove(p); err != nil {
-		return err
+	if err := d.Remove(c, p, sure); err != nil {
+		return changedByUser(err, "--yes")
 	}
+	return a.removed()
+}
+
+func (a *App) removed() error {
 	if a.json {
 		return a.write(map[string]any{"removed": true})
 	}
@@ -242,7 +261,7 @@ func (a *App) piece(c *application.Case, saved *application.Piece, r request) (*
 		return c.Rewrite(saved, order, string(b))
 	}
 	changed := saved != nil && !reflect.DeepEqual(order, saved.Order)
-	if saved != nil && !changed && !r.anew && r.ai == "" && r.draft == "" {
+	if saved != nil && !changed && !r.anew && r.by == nil && r.draft == "" {
 		return saved, nil
 	}
 	if c.Replaces(order) != nil && !r.anew {
@@ -267,8 +286,8 @@ func (a *App) newPiece(c *application.Case, order writing.Order, r request) (*ap
 			return nil, err
 		}
 		return c.Judge(order, d, anAgent)
-	case r.ai != "":
-		return a.draftBy(c, order, r.ai)
+	case r.by != nil:
+		return a.draftBy(c, order, r.by)
 	}
 	return c.Start(order)
 }
@@ -285,18 +304,11 @@ func languageNamed(s string) (string, error) {
 	return "", fmt.Errorf("I can't write in %q yet; use one of: %s", s, strings.Join(writing.Languages, ", "))
 }
 
-func (a *App) draftBy(c *application.Case, o writing.Order, id string) (*application.Piece, error) {
+func (a *App) draftBy(c *application.Case, o writing.Order, by *check.AI) (*application.Piece, error) {
 	if o.Kind.Ready() {
 		return nil, usageError{errors.New("this email needs no AI. Run the same command without --ai")}
 	}
-	if id == flagWithoutValue {
-		id = c.Profile.AI.Use
-	}
-	by, err := check.Choose(a.Agents, id)
-	if err != nil {
-		return nil, err
-	}
-	a.showProgress(by.Name() + " is writing a first draft…")
+	a.showProgress(by.Label() + " is writing a first draft…")
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	p, err := c.Draft(ctx, o, by)
@@ -331,7 +343,7 @@ func (a *App) showTexts(c *application.Case) error {
 	fmt.Fprintf(a.Out, "\n%s\n\n%s\n", joinFilled(c.Posting.Title, c.Posting.Company), "Resume: "+c.Need.Why)
 	switch m := c.OwnResume; {
 	case m != nil:
-		fmt.Fprintf(a.Out, "You made one for this job on %s: %s\n", when.InWords(m.Day()), m.Detail)
+		fmt.Fprintf(a.Out, "You made one for this job on %s: %s\n", when.InWords(m.Day()), m.Name())
 	case c.Need.Needed:
 		fmt.Fprintf(a.Out, "  jobproof resume %d\n", c.Job.ID)
 	}
@@ -375,6 +387,9 @@ func (a *App) reportText(c *application.Case, p *application.Piece, made *applic
 	}
 	if !a.json {
 		a.printText(b, p, made, fix, advice)
+		if person := c.Person(); person != "" && p.Order.To == "" && p.Order.Kind != writing.Answer {
+			fmt.Fprintf(a.Out, "The ad names %s. To greet them: jobproof write %d %s --to %q\n", person, c.Job.ID, p.Order.Kind, person)
+		}
 		return nil
 	}
 	out := map[string]any{
@@ -396,14 +411,24 @@ func (a *App) reportText(c *application.Case, p *application.Piece, made *applic
 	if made != nil {
 		out["files"] = made
 	}
+	if p.By != "" {
+		out["written_by"] = p.By
+	}
+	if person := c.Person(); person != "" && p.Order.To == "" {
+		out["contact_in_ad"] = person
+	}
 	if ask := toAsk(p.Order); ask != "" {
 		out["ask_user"] = ask
 	}
 	if writing.Gap(p.Text) != "" && len(p.Proofs) == 0 && !p.Order.Kind.Ready() {
-		out["next_step"] = map[string]any{
+		next := map[string]any{
 			"do": doWithADraft, "send": fmt.Sprintf("jobproof write %d %s%s --draft - --json", c.Job.ID, p.Order.Kind, questionFlag(p.Order)),
 			"form": json.RawMessage(writing.Form), "facts": b.Facts, "their_words": append([]writing.Fact{}, b.Own()...), "rules": b.Rules(), "ad": b.Ad(),
 		}
+		if s := b.Sample(); s != "" {
+			next["write_the_way_they_do_here"] = s
+		}
+		out["next_step"] = next
 	}
 	return a.write(out)
 }
@@ -432,6 +457,9 @@ func (a *App) printText(b *writing.Brief, p *application.Piece, made *applicatio
 		fmt.Fprintf(w, "\n%s %s\n", a.paint(dim, "Subject:"), p.Subject)
 	}
 	fmt.Fprintf(w, "\n%s\n", p.Text)
+	if p.By != "" {
+		fmt.Fprintf(w, "\n%s\n", a.paint(dim, "First draft by "+p.By+"."))
+	}
 	if len(fix) > 0 {
 		fmt.Fprint(w, "\nFix this before it goes out:\n")
 	}
@@ -458,10 +486,8 @@ func (a *App) printText(b *writing.Brief, p *application.Piece, made *applicatio
 }
 
 func findingLine(f writing.Finding) string {
-	if f.Words == "" {
-		return f.Why
-	}
-	return "“" + shorten(f.Words, 60) + "”: " + f.Why
+	f.Words = shorten(f.Words, 60)
+	return f.Line()
 }
 
 func (a *App) printFiles(m *application.Made) {
@@ -474,87 +500,7 @@ func (a *App) printFiles(m *application.Made) {
 			fmt.Fprintf(a.Out, "%s %s\n", a.paint(colors["can_apply"], "✓"), path)
 		}
 	}
-	for _, n := range m.Notes() {
+	for _, n := range m.Remarks() {
 		fmt.Fprintf(a.Out, "%s %s\n", a.paint(warning, "!"), n)
 	}
-}
-
-func (a *App) resume(args []string) error {
-	fs := flag.NewFlagSet("resume", flag.ContinueOnError)
-	saveContact := contactFlags(fs)
-	var use, skills list
-	fs.Var(&use, "use", "")
-	fs.Var(&skills, "skill", "")
-	makeIt := fs.Bool("make", false, "")
-	rest, err := parse(fs, args)
-	if err != nil {
-		return err
-	}
-	d, c, err := a.openCase(rest, "resume 12")
-	if err != nil {
-		return err
-	}
-	if err := saveContact(d, c); err != nil {
-		return err
-	}
-	best := resume.Suggest(c.Profile, c.Score)
-	if !*makeIt {
-		return a.showResume(c, best)
-	}
-	if err := contactMissing(c); err != nil {
-		return err
-	}
-	choice := best
-	if len(use) > 0 {
-		choice.Entries = use
-	}
-	if len(skills) > 0 {
-		choice.Skills = skills
-	}
-	made, err := d.Resume(context.Background(), c, choice)
-	if err != nil {
-		return err
-	}
-	if a.json {
-		return a.write(map[string]any{"job": c.Job.ID, "files": made, "used": choice})
-	}
-	a.printFiles(made)
-	fmt.Fprintln(a.Out, "Every line is your own. Change the Word file as you like.")
-	return nil
-}
-
-func resumeData(c *application.Case) map[string]any {
-	n := c.Need
-	out := map[string]any{"new_one_helps": n.Needed && c.OwnResume == nil, "why": n.Why}
-	if n.Send != "" {
-		out["send"], out["path"] = n.Send, c.ResumePath
-	}
-	if len(n.Absent) > 0 {
-		out["leaves_out"] = n.Absent
-	}
-	if m := c.OwnResume; m != nil {
-		out["made_for_this_job"] = map[string]string{"file": m.Detail, "on": m.Day()}
-	}
-	return out
-}
-
-func (a *App) showResume(c *application.Case, best resume.Choice) error {
-	if a.json {
-		entries := []map[string]any{}
-		for _, p := range c.Proofs() {
-			entries = append(entries, map[string]any{"name": p.Name(), "kind": p.Kind, "dates": p.Dates(), "shows": append([]string{}, p.Skills...)})
-		}
-		return a.write(map[string]any{"job": c.Job.ID, "resume": resumeData(c), "entries": entries, "suggested": best, "make": fmt.Sprintf("jobproof resume %d --make --json", c.Job.ID)})
-	}
-	fmt.Fprintf(a.Out, "\n%s\n", c.Need.Why)
-	if !c.Need.Needed {
-		fmt.Fprintf(a.Out, "Send this one: %s\n", c.ResumePath)
-	}
-	fmt.Fprint(a.Out, "\nA resume for this job would have:\n")
-	for _, name := range best.Entries {
-		fmt.Fprintf(a.Out, "  · %s\n", name)
-	}
-	fmt.Fprintf(a.Out, "  · Skills: %s\n\nTo make it: jobproof resume %d --make\n%s\n", strings.Join(best.Skills, ", "), c.Job.ID,
-		a.paint(dim, "Your own choice: --use \"<name>\" for each entry and --skill <skill> for each skill."))
-	return nil
 }

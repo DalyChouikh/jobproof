@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 
@@ -31,7 +32,7 @@ type draft struct {
 	piece  *application.Piece
 	found  []writing.Finding
 	order  writing.Order
-	by     check.Agent
+	by     *check.AI
 	reader *reader
 	wait   spinner.Model
 	page   viewport.Model
@@ -67,7 +68,7 @@ func newDraft(env Env, l *look, c *application.Case, p *application.Piece) *draf
 }
 
 // newOrder starts a new text, in place of the one for the same purpose.
-func newOrder(env Env, l *look, c *application.Case, o writing.Order, by check.Agent) *draft {
+func newOrder(env Env, l *look, c *application.Case, o writing.Order, by *check.AI) *draft {
 	return &draft{env: env, look: l, file: c, order: o, by: by, page: viewport.New(), wait: spinner.New(spinner.WithSpinner(spinner.MiniDot))}
 }
 
@@ -103,7 +104,7 @@ func (d *draft) write() tea.Cmd {
 		}
 		return d.replace(p)
 	}
-	ctx, r := newReader(d.by.Name())
+	ctx, r := newReader(d.by.Label())
 	by := d.by
 	d.reader = r
 	return tea.Batch(d.wait.Tick, func() tea.Msg {
@@ -160,10 +161,19 @@ func (d *draft) update(msg tea.Msg) tea.Cmd {
 			return nil
 		}
 		d.making = false
+		if errors.Is(msg.err, application.ErrChanged) {
+			d.ask(changedQuestion("Make a new file in its place?"), func(v []string) tea.Cmd {
+				if v[0] == yes {
+					return d.make(true)
+				}
+				return nil
+			})
+			return nil
+		}
 		if msg.err != nil {
 			return fail(msg.err)
 		}
-		d.made = newFiles(d.env, d.look, "Your letter is ready. Send it yourself, together with your resume.", msg.made)
+		d.made = newFiles(d.env, d.look, "Your letter is ready. Send it yourself, together with your resume.", msg.made, nil)
 		return nil
 	case spinner.TickMsg:
 		if d.reader == nil && !d.making {
@@ -260,11 +270,18 @@ func (d *draft) press(msg tea.KeyPressMsg) tea.Cmd {
 	case "n":
 		return replace(newCompose(d.env, d.look, d.file, d.piece.Order))
 	case "x":
-		d.ask(&setup.Field{Ask: "Remove this text?", Hint: "You can't get it back.", Options: []setup.Option{{Value: no, Label: "No, keep it"}, {Value: yes, Label: "Yes, remove it"}}}, func(v []string) tea.Cmd {
+		hint := "You can't get it back."
+		if own := d.file.OwnLetter; d.order.Kind == writing.Letter && own != nil {
+			hint += " It also deletes " + bothFiles(own) + "."
+			if own.Changed {
+				hint += " You changed that file yourself."
+			}
+		}
+		d.ask(&setup.Field{Ask: "Remove this text?", Hint: hint, Options: []setup.Option{{Value: no, Label: "No, keep it"}, {Value: yes, Label: "Yes, remove it"}}}, func(v []string) tea.Cmd {
 			if v[0] == no {
 				return nil
 			}
-			if err := d.env.Desk.Remove(d.piece); err != nil {
+			if err := d.env.Desk.Remove(d.file, d.piece, true); err != nil {
 				return fail(err)
 			}
 			return leave("Removed.")
@@ -309,7 +326,7 @@ func (d *draft) answered(msg tea.Msg) tea.Cmd {
 		d.asker = nil
 	case finished:
 		d.asker = nil
-		return d.make()
+		return d.make(false)
 	}
 	return nil
 }
@@ -340,19 +357,24 @@ func (d *draft) askTrue() {
 }
 
 func (d *draft) askFile() tea.Cmd {
-	d.questions, d.then = contact(d.env, d.look, d.file, true), nil
+	d.questions, d.then = contact(d.env, d.look, d.file.Profile, d.file.Reach(), true, false), nil
 	if !d.begin() {
 		d.asker = nil
-		return d.make()
+		return d.make(false)
 	}
 	return nil
 }
 
-func (d *draft) make() tea.Cmd {
+// changedQuestion protects what the user wrote into a file that jobproof made.
+func changedQuestion(ask string) *setup.Field {
+	return &setup.Field{Ask: ask, Hint: "You changed the Word file yourself after I made it. Your changes are gone then.", Options: []setup.Option{{Value: no, Label: "No, keep my file"}, {Value: yes, Label: "Yes, my changes may go"}}}
+}
+
+func (d *draft) make(over bool) tea.Cmd {
 	d.making = true
 	env, file, piece := d.env, d.file, d.piece
 	return tea.Batch(d.wait.Tick, func() tea.Msg {
-		made, err := env.Desk.Letter(context.Background(), file, piece)
+		made, err := env.Desk.Letter(context.Background(), file, piece, over)
 		return madeMsg{piece, made, err}
 	})
 }
@@ -365,7 +387,7 @@ func (d *draft) editing(msg tea.Msg) tea.Cmd {
 		if strings.TrimSpace(text) == strings.TrimSpace(before) {
 			return nil
 		}
-		d.ask(&setup.Field{Ask: "Keep your changes?", Options: []setup.Option{{Value: yes, Label: "Yes, save them"}, {Value: no, Label: "No, go back to the text before"}}}, func(v []string) tea.Cmd {
+		d.ask(keepChanges(), func(v []string) tea.Cmd {
 			if v[0] == yes {
 				return d.saveEdit(text)
 			}
@@ -379,6 +401,10 @@ func (d *draft) editing(msg tea.Msg) tea.Cmd {
 	}
 	d.edit = nil
 	return d.saveEdit(values[0])
+}
+
+func keepChanges() *setup.Field {
+	return &setup.Field{Ask: "Keep your changes?", Options: []setup.Option{{Value: yes, Label: "Yes, keep them"}, {Value: no, Label: "No, go back to the text before"}}}
 }
 
 func (d *draft) saveEdit(text string) tea.Cmd {
@@ -483,6 +509,12 @@ func (d *draft) state() string {
 	line := d.look.good.Render("✓") + " Nothing to fix. Read it once more, then send it yourself."
 	if n := writing.ToFix(d.found); n > 0 {
 		line = d.look.bad.Render("!") + " " + counted(n, "thing to fix", "things to fix") + ", listed below the text"
+	}
+	if d.piece.By != "" {
+		line += "\n" + d.look.dim.Render("First draft by "+d.piece.By+".")
+	}
+	if own := d.file.OwnLetter; d.order.Kind == writing.Letter && own != nil {
+		line += "\n" + d.look.dim.Render("As a file since "+when.InWords(own.Day())+": "+own.Name())
 	}
 	if d.making {
 		line += "\n" + d.look.chosen.Render(d.wait.View()) + " Making the files…"

@@ -63,6 +63,67 @@ func (s *Session) ConfirmAll() error {
 	return nil
 }
 
+// Refuse forgets everything that waits, so the profile stays as it is.
+func (s *Session) Refuse() error {
+	s.state.Pending = nil
+	return s.write()
+}
+
+// ReadAgain reads the same files as before, and puts what is new in line for a yes.
+func (s *Session) ReadAgain() error {
+	var a files
+	var gone []profile.Resume
+	for _, r := range s.p.Resumes {
+		if d, err := document.Read(r.Path); r.Path != "" && err == nil {
+			a.found = append(a.found, resumeFile{Document: d})
+		} else {
+			r.Reader = career.Version
+			gone = append(gone, r)
+		}
+	}
+	if len(a.found) == 0 {
+		return errors.New("I can't find your resume files any more. Give me their paths again")
+	}
+	a.interpret(s.now)
+	misread := a.misread(s.p.Resumes)
+	a.save(s.p)
+	s.p.Resumes = append(s.p.Resumes, gone...)
+	if err := s.p.Save(s.dir); err != nil {
+		return err
+	}
+	if err := s.suggest(a.found, misread...); err != nil {
+		return err
+	}
+	return s.write()
+}
+
+// misread compares with an older reading of files that haven't changed since.
+func (a *files) misread(before []profile.Resume) []string {
+	var now, out []string
+	for _, f := range a.found {
+		now = union(now, f.Skills, f.Mentioned)
+	}
+	for _, r := range before {
+		if d, err := document.Date(r.Path); err != nil || d.Format(fileDate) != r.Date || r.Reader >= career.Version {
+			continue
+		}
+		for _, skill := range r.Skills {
+			if !slices.Contains(now, skill) {
+				out = append(out, skill)
+			}
+		}
+	}
+	return out
+}
+
+// KeepReading leaves the resumes as an older jobproof read them.
+func (s *Session) KeepReading() error {
+	for i := range s.p.Resumes {
+		s.p.Resumes[i].Reader = career.Version
+	}
+	return s.p.Save(s.dir)
+}
+
 // draft is the profile as it would be if the user confirmed everything.
 func (s *Session) draft() *profile.Profile {
 	p := *s.p
@@ -75,8 +136,9 @@ func (s *Session) draft() *profile.Profile {
 }
 
 // suggest puts what the resumes say in line for a yes, next to what is already
-// saved. It never replaces something the user has said.
-func (s *Session) suggest(found []resumeFile) error {
+// saved. It never replaces something the user has said. Misread are skills that an older
+// jobproof saw in these files, and that aren't there.
+func (s *Session) suggest(found []resumeFile, misread ...string) error {
 	if len(found) == 0 {
 		return nil
 	}
@@ -106,6 +168,7 @@ func (s *Session) suggest(found []resumeFile) error {
 	shown = union(shown, pages)
 	mine := slices.DeleteFunc(slices.Clone(p.Career), func(e career.Entry) bool { return slices.Contains(read, e.File) })
 	entries = career.Merge(mine, entries)
+	known = slices.DeleteFunc(known, func(s string) bool { return slices.Contains(misread, s) })
 	known = slices.DeleteFunc(known, func(s string) bool { return strings.Count(s, "(") != strings.Count(s, ")") })
 	shown = slices.DeleteFunc(shown, func(url string) bool { return !slices.Contains(pages, url) && ofAnEntry(entries, url) })
 	if !slices.Equal(known, p.Skills) {
@@ -175,12 +238,13 @@ func addLanguages(have []profile.Language, more []career.Language) []profile.Lan
 }
 
 type AI interface {
-	Name() string
-	Ask(ctx context.Context, prompt, schema string) ([]byte, error)
+	// Ask also names the program and the model that gave the answer.
+	Ask(ctx context.Context, prompt, schema string) (answer []byte, by string, err error)
 }
 
 // Second is what an AI found in the user's resumes. It changes nothing until Take.
 type Second struct {
+	By      string
 	found   []resumeFile
 	Dropped []string // claims whose words aren't in the resume
 }
@@ -204,13 +268,14 @@ func (s *Session) ReadWith(ctx context.Context, ai AI) (*Second, error) {
 	second := &Second{found: a.found}
 	for i := range second.found {
 		f := &second.found[i]
-		answer, err := ai.Ask(ctx, career.Prompt(f.Text), career.Schema)
+		answer, by, err := ai.Ask(ctx, career.Prompt(f.Text), career.Schema)
 		if err != nil {
 			return nil, err
 		}
+		second.By = by
 		dropped, err := f.Improve(answer, f.Text, s.now)
 		if err != nil {
-			return nil, fmt.Errorf("%s didn't fill the form, so I kept what I found myself: %w", ai.Name(), err)
+			return nil, fmt.Errorf("%s didn't fill the form, so I kept what I found myself: %w", by, err)
 		}
 		second.Dropped = append(second.Dropped, dropped...)
 	}

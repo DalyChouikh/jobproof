@@ -148,11 +148,11 @@ func (j *job) show(msg recordMsg) tea.Cmd {
 }
 
 func (j *job) read() tea.Cmd {
-	by, err := check.Choose(j.env.Agents, j.ai.Use)
+	by, err := check.Choose(j.env.Agents, j.ai.Use, j.ai.Models)
 	if err != nil {
 		return fail(err)
 	}
-	ctx, r := newReader(by.Name())
+	ctx, r := newReader(by.Label())
 	j.reader = r
 	env, id := j.env, j.id
 	return tea.Batch(j.wait.Tick, func() tea.Msg {
@@ -208,20 +208,24 @@ func (j *job) keys() []key.Binding {
 	return []key.Binding{bind("↑↓", "scroll", "up", "down"), full, write, bind("s", "change status", "s"), page, again, leave}
 }
 
-func (j *job) view(width, height int) string { return j.draw(width, height, j.note()) }
+func (j *job) view(width, height int) string { return j.draw(width, height, j.note(width)) }
 
-func (j *job) note() string {
+func (j *job) note(width int) string {
 	switch {
 	case j.reader != nil:
 		return j.look.chosen.Render(j.wait.View()) + " " + j.reader.name + " is reading the job. This is the quick check meanwhile."
 	case j.record == nil || !j.record.Checked:
 		return ""
-	case j.record.NeedsReading():
-		return j.look.dim.Render("Quick check without AI: it can miss details. Press a for the full check.")
-	case !j.record.Verdict.Quick:
-		return j.look.dim.Render("Full check: an AI read the ad, and fixed rules decided.")
 	}
-	return ""
+	how := j.record.How()
+	if j.record.NeedsReading() {
+		how += "\nPress a for the full check"
+		if j.ai.Use != "" {
+			how += " with " + labelOf(j.env.Agents, j.ai)
+		}
+		how += "."
+	}
+	return j.look.hint(how, width)
 }
 
 // status changes the status of one job, then asks for a note.

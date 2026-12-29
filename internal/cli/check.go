@@ -28,8 +28,7 @@ func (a *App) check(args []string) error {
 	text, title := fs.String("text", "", ""), fs.String("title", "", "")
 	company, location := fs.String("company", "", ""), fs.String("location", "", "")
 	open := fs.Bool("open", false, "")
-	ai := ""
-	fs.BoolFunc("ai", "", func(s string) error { ai = s; return nil })
+	choose := aiFlags(fs)
 	rest, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -44,11 +43,9 @@ func (a *App) check(args []string) error {
 	if err != nil {
 		return err
 	}
-	var by check.Agent
-	if ai != "" {
-		if by, err = a.agent(c, ai); err != nil {
-			return err
-		}
+	by, err := choose(a.Agents, c.PreferredAI())
+	if err != nil {
+		return err
 	}
 	link := ""
 	if len(rest) == 1 {
@@ -75,15 +72,34 @@ func (a *App) check(args []string) error {
 
 const flagWithoutValue = "true"
 
-func (a *App) agent(c *check.Checker, id string) (check.Agent, error) {
-	if id == flagWithoutValue {
-		return check.Choose(a.Agents, c.PreferredAI())
+// aiFlags return no AI when the user asked for none.
+func aiFlags(fs *flag.FlagSet) func([]check.Agent, profile.AI) (*check.AI, error) {
+	id, model := "", fs.String("model", "", "")
+	fs.BoolFunc("ai", "", func(s string) error { id = s; return nil })
+	return func(agents []check.Agent, saved profile.AI) (*check.AI, error) {
+		switch id {
+		case "":
+			if *model != "" {
+				return nil, usageError{errors.New("--model goes with --ai")}
+			}
+			return nil, nil
+		case flagWithoutValue:
+			id = saved.Use
+		}
+		by, err := check.Choose(agents, id, saved.Models)
+		if err != nil || *model == "" {
+			return by, err
+		}
+		if len(by.Models()) == 0 {
+			return nil, fmt.Errorf("choose the model of %s inside the program itself", by.Name())
+		}
+		by.Model = check.ModelNamed(by.Agent, *model)
+		return by, nil
 	}
-	return check.Choose(a.Agents, id)
 }
 
-func (a *App) readOrKeepQuick(c *check.Checker, by check.Agent, quick *check.Outcome) error {
-	a.showProgress(by.Name() + " is reading the job…")
+func (a *App) readOrKeepQuick(c *check.Checker, by *check.AI, quick *check.Outcome) error {
+	a.showProgress(by.Label() + " is reading the job…")
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	full, err := c.Read(ctx, quick.Job.ID, by)
@@ -123,7 +139,7 @@ func (a *App) checkLink(c *check.Checker, link string) (*check.Outcome, error) {
 
 func (a *App) judge(args []string) error {
 	fs := flag.NewFlagSet("judge", flag.ContinueOnError)
-	from := fs.String("reading", "-", "")
+	from, by := fs.String("reading", "-", ""), fs.String("by", anAgent, "")
 	rest, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -147,7 +163,7 @@ func (a *App) judge(args []string) error {
 	if err != nil {
 		return err
 	}
-	o, err := c.Judge(id, ai)
+	o, err := c.Judge(id, ai, *by)
 	if err != nil {
 		return err
 	}

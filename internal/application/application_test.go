@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -15,7 +16,6 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/document"
 	"github.com/DalyChouikh/jobproof/internal/profile"
-	"github.com/DalyChouikh/jobproof/internal/resume"
 	"github.com/DalyChouikh/jobproof/internal/store"
 	"github.com/DalyChouikh/jobproof/internal/verdict"
 	"github.com/DalyChouikh/jobproof/internal/writing"
@@ -85,12 +85,21 @@ func (w *writer) ID() string      { return "test" }
 func (w *writer) Name() string    { return "Test AI" }
 func (w *writer) Installed() bool { return true }
 func (w *writer) Caution() string { return "" }
-func (w *writer) Ask(_ context.Context, prompt, _ string) ([]byte, error) {
+func (w *writer) Models() []check.Model {
+	return []check.Model{{ID: "test-2", Name: "Two"}, {ID: "test-1", Name: "One"}}
+}
+func (w *writer) Ask(_ context.Context, model, prompt, _ string) (*check.Answer, error) {
 	w.prompts = append(w.prompts, prompt)
 	if len(w.answers) < len(w.prompts) {
 		return nil, errors.New("no answer left")
 	}
-	return []byte(w.answers[len(w.prompts)-1]), nil
+	return &check.Answer{Text: []byte(w.answers[len(w.prompts)-1]), Model: model}, nil
+}
+
+func ai(answers ...string) (*writer, *check.AI) {
+	w := &writer{answers: answers}
+	by := check.With(w, "")
+	return w, &by
 }
 
 const (
@@ -102,24 +111,24 @@ func TestADraftThatInventsGoesBackOnce(t *testing.T) {
 	d, job := desk(t)
 	c := open(t, d, job)
 	order := writing.Order{Kind: writing.Letter, Why: "I take the bus every day"}
-	w := &writer{answers: []string{invented, honest}}
-	p, err := c.Draft(context.Background(), order, w)
+	w, by := ai(invented, honest)
+	p, err := c.Draft(context.Background(), order, by)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(w.prompts) != 2 || !strings.Contains(w.prompts[1], "- Kubernetes: The ad names it") {
 		t.Errorf("the second prompt says nothing about the finding:\n%s", w.prompts[len(w.prompts)-1])
 	}
-	if !strings.Contains(p.Text, "API in Go") || p.By != "Test AI" || len(p.Proofs) != 2 {
+	if !strings.Contains(p.Text, "API in Go") || p.By != "Test AI (Two)" || len(p.Proofs) != 2 {
 		t.Errorf("%+v", p)
 	}
 	for name, answers := range map[string][]string{"worse": {honest, invented}, "failed": {invented}, "nonsense": {invented, "{}"}} {
-		w := &writer{answers: answers}
-		if _, err := c.Draft(context.Background(), order, w); err != nil || len(w.prompts) > 2 {
+		w, by := ai(answers...)
+		if _, err := c.Draft(context.Background(), order, by); err != nil || len(w.prompts) > 2 {
 			t.Errorf("%s: %v after %d prompts", name, err, len(w.prompts))
 		}
 	}
-	if _, err := c.Draft(context.Background(), order, &writer{answers: []string{"{}"}}); err == nil {
+	if _, err := c.Draft(context.Background(), order, second(ai("{}"))); err == nil {
 		t.Error("took an empty draft")
 	}
 }
@@ -243,42 +252,230 @@ func TestTheResumeOfTheUserIsReadAgain(t *testing.T) {
 	}
 }
 
-func TestFiles(t *testing.T) {
+func second[A, B any](_ A, b B) B { return b }
+
+func TestTheContactComesFromTheResume(t *testing.T) {
 	d, job := desk(t)
 	c := open(t, d, job)
-	proposed := c.Contact()
-	if proposed != (profile.Contact{Name: "Sami Ben Ali", Reach: "sami@example.com"}) {
-		t.Errorf("contact: %+v", proposed)
+	if got := c.Reach(); got.Name != "Sami Ben Ali" || !slices.Equal(got.Ways, []string{"sami@example.com", "Tunis"}) {
+		t.Errorf("proposed %+v", got)
 	}
-	if _, err := d.Resume(context.Background(), c, resume.Suggest(c.Profile, c.Score)); err == nil {
-		t.Error("made a resume without a name")
+	c.Profile.Contact.Reach = "sami@example.org"
+	for _, got := range []Reach{c.Reach(), d.Reach(c.Profile)} {
+		if !slices.Equal(got.Ways, []string{"sami@example.org", "sami@example.com", "Tunis"}) {
+			t.Errorf("%q", got)
+		}
 	}
-	if err := d.SaveContact(proposed); err != nil {
+}
+
+// known has the name and the address that a file needs.
+func known(t *testing.T) (*Desk, *Case) {
+	t.Helper()
+	d, job := desk(t)
+	if err := d.SaveContact(profile.Contact{Name: "Sami Ben Ali", Reach: "sami@example.com"}); err != nil {
 		t.Fatal(err)
 	}
-	c = open(t, d, job)
-	made, err := d.Resume(context.Background(), c, resume.Suggest(c.Profile, c.Score))
-	if err != nil || made.PDF != "" || made.NoPDF == "" || filepath.Base(made.Word) != "Sami Ben Ali - Resume - Acme Vans.docx" {
+	return d, open(t, d, job)
+}
+
+func names(t *testing.T, folder string) []string {
+	t.Helper()
+	list, err := os.ReadDir(folder)
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, e := range list {
+		out = append(out, e.Name())
+	}
+	return out
+}
+
+const resumeName = "Sami Ben Ali - Resume - Acme Vans"
+
+func TestOneResumeForOneJob(t *testing.T) {
+	d, c := known(t)
+	ctx := context.Background()
+	c.Profile.Contact = profile.Contact{}
+	if _, err := d.Resume(ctx, c, c.Plan().Suggest(), false); err == nil {
+		t.Error("made a resume without a name")
+	}
+	c = open(t, d, c.Job.ID)
+	made, err := d.Resume(ctx, c, c.Plan().Suggest(), false)
+	if err != nil || made.PDF != "" || made.NoPDF == "" || filepath.Base(made.Word) != resumeName+".docx" {
 		t.Fatalf("%+v %v", made, err)
 	}
 	d.Printer = printer{}
-	if m := open(t, d, job).OwnResume; m == nil || m.Detail != filepath.Base(made.Word) {
-		t.Errorf("the history says %+v", m)
+	c = open(t, d, c.Job.ID)
+	if c.OwnResume == nil || c.OwnResume.Changed || c.OwnResume.Word != made.Word {
+		t.Fatalf("it remembers %+v", c.OwnResume)
 	}
-	again, err := d.Resume(context.Background(), c, resume.Suggest(c.Profile, c.Score))
-	if err != nil || filepath.Base(again.Word) != "Sami Ben Ali - Resume - Acme Vans (2).docx" || filepath.Base(again.PDF) != "Sami Ben Ali - Resume - Acme Vans (2).pdf" {
-		t.Fatalf("%+v %v", again, err)
+	if _, err = d.Resume(ctx, c, c.Plan().Suggest(), false); err != nil {
+		t.Fatal(err)
 	}
+	if got := names(t, d.Files); !slices.Equal(got, []string{resumeName + ".docx", resumeName + ".pdf"}) {
+		t.Errorf("after the second one: %q", got)
+	}
+
+	if err := os.WriteFile(made.Word, []byte("changed in Word"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c = open(t, d, c.Job.ID)
+	if _, err := d.Resume(ctx, c, c.Plan().Suggest(), false); !errors.Is(err, ErrChanged) || !c.OwnResume.Changed {
+		t.Errorf("the user's own changes: %v", err)
+	}
+	if b, _ := os.ReadFile(made.Word); string(b) != "changed in Word" {
+		t.Error("the user's own changes are gone")
+	}
+	if _, err := d.Resume(ctx, c, c.Plan().Suggest(), true); err != nil {
+		t.Error(err)
+	}
+	if err := os.WriteFile(made.Word, []byte("changed again"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c = open(t, d, c.Job.ID)
+	if err := d.RemoveResume(c, false); !errors.Is(err, ErrChanged) || c.OwnResume == nil {
+		t.Errorf("removed the user's own changes: %v", err)
+	}
+	if err := d.RemoveResume(c, true); err != nil || c.OwnResume != nil {
+		t.Errorf("%v, %+v", err, c.OwnResume)
+	}
+	if got := names(t, d.Files); len(got) != 0 {
+		t.Errorf("after removing it: %q", got)
+	}
+	if c = open(t, d, c.Job.ID); c.OwnResume != nil {
+		t.Errorf("it still knows %+v", c.OwnResume)
+	}
+	if err := d.RemoveResume(c, false); err == nil {
+		t.Error("removed what isn't there")
+	}
+}
+
+func TestAFileOfAnotherJobIsNeverReplaced(t *testing.T) {
+	d, c := known(t)
+	if err := os.MkdirAll(d.Files, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	other := filepath.Join(d.Files, resumeName+".pdf")
+	if err := os.WriteFile(other, []byte("for another job"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	made, err := d.Resume(context.Background(), c, c.Plan().Suggest(), false)
+	if err != nil || filepath.Base(made.Word) != resumeName+" (2).docx" {
+		t.Fatalf("%+v %v", made, err)
+	}
+	if err := d.RemoveResume(c, false); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(other); string(b) != "for another job" {
+		t.Error("the other file is gone")
+	}
+}
+
+func TestTheSpareFolder(t *testing.T) {
+	d, c := known(t)
+	blocked := filepath.Join(t.TempDir(), "Documents")
+	if err := os.WriteFile(blocked, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d.Files, d.Spare = filepath.Join(blocked, "jobproof"), filepath.Join(t.TempDir(), "jobproof")
+	made, err := d.Resume(context.Background(), c, c.Plan().Suggest(), false)
+	if err != nil || filepath.Dir(made.Word) != d.Spare || !strings.Contains(strings.Join(made.Remarks(), " "), "I can't write in "+d.Files) {
+		t.Fatalf("%+v %v", made, err)
+	}
+	if got, _ := d.Folder(); got != d.Spare {
+		t.Errorf("the next file goes to %s", got)
+	}
+	if made, err = d.Resume(context.Background(), c, c.Plan().Suggest(), false); err != nil || strings.Contains(strings.Join(made.Remarks(), " "), "I can't write") {
+		t.Errorf("it tells the same again: %+v %v", made, err)
+	}
+	if err := d.ChooseFolder(filepath.Join(blocked, "x")); err == nil {
+		t.Error("took a folder that can't be written")
+	}
+	mine := filepath.Join(t.TempDir(), "My files")
+	if err := d.ChooseFolder(` "` + mine + `" `); err != nil {
+		t.Fatal(err)
+	}
+	c = open(t, d, c.Job.ID)
+	if made, err = d.Resume(context.Background(), c, c.Plan().Suggest(), false); err != nil || filepath.Dir(made.Word) != mine || len(names(t, d.Spare)) != 0 {
+		t.Errorf("%+v %v, and %q stays", made, err, names(t, d.Spare))
+	}
+	if err := d.ChooseFolder(""); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := d.Folder(); got != d.Files {
+		t.Errorf("the usual folder isn't back: %s", got)
+	}
+	d.Spare = ""
+	c = open(t, d, c.Job.ID)
+	if _, err := d.Resume(context.Background(), c, c.Plan().Suggest(), false); err == nil || !strings.Contains(err.Error(), "jobproof settings --folder") {
+		t.Errorf("%v", err)
+	}
+	if got := names(t, mine); len(got) != 1 {
+		t.Errorf("a failed one leaves %q of the one before", got)
+	}
+}
+
+// pages prints a PDF with one page for this many letters.
+type pages struct{ letters int }
+
+func (p pages) Print(_ context.Context, html string) ([]byte, error) {
+	n := 1 + len(html)/p.letters
+	objects := []string{"<</Type/Catalog/Pages 2 0 R>>", fmt.Sprintf("<</Type/Pages/Count %d/Kids[%s]>>", n, func() (kids string) {
+		for i := range n {
+			kids += fmt.Sprintf("%d 0 R ", i+3)
+		}
+		return kids
+	}())}
+	for range n {
+		objects = append(objects, "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>")
+	}
+	out, table := "%PDF-1.4\n", fmt.Sprintf("xref\n0 %d\n0000000000 65535 f \n", len(objects)+1)
+	for i, o := range objects {
+		table += fmt.Sprintf("%010d 00000 n \n", len(out))
+		out += fmt.Sprintf("%d 0 obj%sendobj\n", i+1, o)
+	}
+	return fmt.Appendf(nil, "%s%strailer<</Size %d/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF", out, table, len(objects)+1, len(out)), nil
+}
+
+func TestAResumeGetsShorterUntilItFits(t *testing.T) {
+	d, c := known(t)
+	for i := range 6 {
+		c.Profile.Career = append(c.Profile.Career, career.Entry{Kind: career.Project, Title: fmt.Sprintf("Bus map number %d", i+1), From: "2025", To: "2025", Lines: []string{"Shows the stops of one town on a map", "Tells when the next bus comes"}})
+	}
+	c.Profile.Career[0].Lines = append(c.Profile.Career[0].Lines, "Wrote the guide for the warehouses", "Answered the questions of the drivers")
+	choice := c.Plan().Suggest()
+	choice.Pages = 1
+	html := func() int {
+		draft, err := c.Plan().Make(choice)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(draft.Page().HTML())
+	}
+	d.Printer = pages{html() - 100}
+	made, err := d.Resume(context.Background(), c, choice, false)
+	if err != nil || made.Pages != 1 || !strings.HasPrefix(strings.Join(made.Remarks(), " "), "To stay on one page I left out what fits this job least: ") {
+		t.Fatalf("%+v %v", made, err)
+	}
+	d.Printer = pages{100}
+	if made, err = d.Resume(context.Background(), c, choice, false); err != nil || !strings.Contains(strings.Join(made.Remarks(), " "), "Take out what fits this job least") {
+		t.Errorf("%+v %v", made, err)
+	}
+}
+
+func TestALetterAsAFile(t *testing.T) {
+	d, c := known(t)
 	d.Printer = printer{errors.New("Edge didn't start")}
 	p, err := c.Start(writing.Order{Kind: writing.Letter, Language: "German", Why: "Ich fahre jeden Tag Bus"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.Letter(context.Background(), c, p); err == nil {
+	if _, err := d.Letter(context.Background(), c, p, false); err == nil {
 		t.Error("made a file of a letter with a gap")
 	}
 	p.Text = regexp.MustCompile(`\[[^]]+\]`).ReplaceAllString(p.Text, "Bei Contoso habe ich eine API in Go gebaut.")
-	letter, err := d.Letter(context.Background(), c, p)
+	letter, err := d.Letter(context.Background(), c, p, false)
 	if err != nil || filepath.Base(letter.Word) != "Sami Ben Ali - Anschreiben - Acme Vans.docx" || !strings.Contains(letter.NoPDF, "Edge didn't start") {
 		t.Fatalf("%+v %v", letter, err)
 	}
@@ -286,27 +483,73 @@ func TestFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"29. Dezember 2026", "Bewerbung als Backend Intern", "ich fahre jeden Tag Bus.", "Mit freundlichen Grüßen\nSami Ben Ali"} {
+	for _, want := range []string{"29. Dezember 2026", "Bewerbung als Backend Intern", "Sehr geehrtes Team von Acme: Vans,", "ich fahre jeden Tag Bus.", "Mit freundlichen Grüßen\nSami Ben Ali"} {
 		if !strings.Contains(text.Text, want) {
 			t.Errorf("the letter has no %q:\n%s", want, text.Text)
 		}
 	}
+	if c = open(t, d, c.Job.ID); c.OwnLetter == nil || c.OwnResume != nil {
+		t.Errorf("it remembers %+v and %+v", c.OwnLetter, c.OwnResume)
+	}
+	if err := d.Remove(c, p, false); err != nil || len(names(t, d.Files)) != 0 {
+		t.Errorf("%v, left %q", err, names(t, d.Files))
+	}
 }
 
-func TestAStoppedPrintLeavesNoFile(t *testing.T) {
-	d, job := desk(t)
-	if err := d.SaveContact(profile.Contact{Name: "Sami Ben Ali", Reach: "sami@example.com"}); err != nil {
+func TestAStoppedPrintLeavesTheOldFile(t *testing.T) {
+	d, c := known(t)
+	if _, err := d.Resume(context.Background(), c, c.Plan().Suggest(), false); err != nil {
 		t.Fatal(err)
 	}
-	c := open(t, d, job)
+	before := names(t, d.Files)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	d.Printer = printer{ctx.Err()}
-	if _, err := d.Resume(ctx, c, resume.Suggest(c.Profile, c.Score)); !errors.Is(err, context.Canceled) {
+	if _, err := d.Resume(ctx, c, c.Plan().Suggest(), false); !errors.Is(err, context.Canceled) {
 		t.Error(err)
 	}
-	if left, _ := os.ReadDir(d.Files); len(left) != 0 {
+	if left := names(t, d.Files); !slices.Equal(left, before) {
 		t.Errorf("left %v", left)
+	}
+}
+
+const aTop = `{"sentences":[{"text":"Software Engineering Student | Go, PostgreSQL","paragraph":1,"from":["F1"],"quote":null},{"text":"Built an API in Go for 12 warehouses at Contoso.","paragraph":2,"from":["F2"],"quote":null}]}`
+
+func TestTheTopOfAResumeIsWrittenAndChecked(t *testing.T) {
+	d, c := known(t)
+	choice := c.Plan().Suggest()
+	_, by := ai(aTop)
+	p, err := c.Draft(context.Background(), c.Top(choice), by)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if found, err := c.Check(p); err != nil || writing.ToFix(found) != 0 {
+		t.Errorf("%+v %v", found, err)
+	}
+	choice = p.WithTop(choice)
+	made, err := d.Resume(context.Background(), c, choice, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := document.Read(made.Word)
+	if err != nil || !strings.HasPrefix(text.Text, "Sami Ben Ali\nSoftware Engineering Student | Go, PostgreSQL\nsami@example.com") || !strings.Contains(text.Text, "Built an API in Go for 12 warehouses at Contoso.") {
+		t.Errorf("%v\n%s", err, text.Text)
+	}
+	c = open(t, d, c.Job.ID)
+	if again := c.Choice(); again.Headline != choice.Headline || again.TopBy != "Test AI (Two)" {
+		t.Errorf("it forgot what the resume was made with: %+v", again)
+	}
+	choice.Summary = "Expert in Kubernetes."
+	var u *Unproven
+	if _, err := d.Resume(context.Background(), c, choice, false); !errors.As(err, &u) || len(u.Found) != 2 {
+		t.Errorf("%v", err)
+	}
+	choice.Confirmed = []string{"Expert", "Kubernetes"}
+	if _, err := d.Resume(context.Background(), c, choice, false); err != nil {
+		t.Errorf("confirmed: %v", err)
+	}
+	if found, _ := c.CheckTop(c.Plan().Suggest()); found != nil {
+		t.Errorf("the user's own words: %+v", found)
 	}
 }
 

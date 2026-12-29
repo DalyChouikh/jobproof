@@ -195,9 +195,12 @@ func (f *fakeAgent) ID() string      { return f.id }
 func (f *fakeAgent) Name() string    { return strings.ToUpper(f.id) }
 func (f *fakeAgent) Caution() string { return "" }
 func (f *fakeAgent) Installed() bool { return true }
-func (f *fakeAgent) Ask(context.Context, string, string) ([]byte, error) {
+func (f *fakeAgent) Models() []check.Model {
+	return []check.Model{{ID: "big-2", Name: "Big 2"}, {ID: "small-1", Name: "Small 1"}}
+}
+func (f *fakeAgent) Ask(_ context.Context, model, _, _ string) (*check.Answer, error) {
 	f.asked++
-	return []byte(f.answer), f.err
+	return &check.Answer{Text: []byte(f.answer), Model: model}, f.err
 }
 
 func TestCheckWithAnAI(t *testing.T) {
@@ -221,12 +224,12 @@ func TestCheckWithAnAI(t *testing.T) {
 		t.Error("agents get errors as data:", out)
 	}
 	out := r.do("", 0, "check", "--ai=good", link)
-	for _, want := range []string{"CAN'T APPLY", "“Fluent German is a must.”", "the ad doesn't prove it", "Dutch"} {
+	for _, want := range []string{"CAN'T APPLY", "“Fluent German is a must.”", "the ad doesn't prove it", "Dutch", "GOOD (Big 2) read the ad on"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("%q is missing:\n%s", want, out)
 		}
 	}
-	if m := r.data("", "check", link, "--ai=good"); m["verdict"] != "cant_apply" || m["next_step"] != nil || good.asked != 1 {
+	if m := r.data("", "check", link, "--ai=good"); m["verdict"] != "cant_apply" || m["next_step"] != nil || good.asked != 1 || m["read_by"] != "GOOD (Big 2)" {
 		t.Errorf("the same ad was read %d times: %v", good.asked, m)
 	}
 }
@@ -288,4 +291,26 @@ func TestMistakesGetAnAnswer(t *testing.T) {
 	if m := r.do("", 1, "show", "99", "--json"); !strings.HasPrefix(m, `{"error":`) {
 		t.Error("agents get errors as data:", m)
 	}
+}
+
+func TestSettings(t *testing.T) {
+	r := start(t)
+	r.setup()
+	r.app.Files = filepath.Join(t.TempDir(), "usual")
+	r.app.Agents = []check.Agent{&fakeAgent{id: "one"}, &fakeAgent{id: "two"}}
+	has(t, r.do("", 0, "settings"), "ONE (Big 2)", "Models: Big 2, Small 1", r.app.Files, "A text of your own: none")
+	has(t, r.do("", 0, "settings", "--ai", "two", "--model", "small 1"), "✓ two", "TWO (Small 1)")
+	mine := filepath.Join(t.TempDir(), "mine")
+	got := r.data(strings.Repeat("I count the buses every day. ", 10), "settings", "--folder", mine, "--sample", "-")
+	if got["folder"] != mine || got["has_sample"] != true || got["ais"].([]any)[1].(map[string]any)["model"] != "Small 1" {
+		t.Errorf("%v", got)
+	}
+	got = r.data("", "settings", "--folder", "usual", "--sample", "none", "--ai", "none")
+	if got["folder"] != r.app.Files || got["has_sample"] != false || got["ais"].([]any)[1].(map[string]any)["in_use"] != false {
+		t.Errorf("%v", got)
+	}
+	has(t, r.do("too short", 1, "settings", "--sample", "-"), "too short to show how you write")
+	has(t, r.do("", 1, "settings", "--ai", "three"), "use one of: one, two")
+	has(t, r.do("", 2, "settings", "folder"), "--folder <path>")
+	has(t, r.do("", 2, "check", "https://acme.example.com/jobs/1", "--model", "Small 1"), "--model goes with --ai")
 }

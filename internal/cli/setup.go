@@ -15,6 +15,7 @@ func (a *App) setup(args []string) error {
 	next, show := fs.Bool("next", false, ""), fs.Bool("show", false, "")
 	answer, values, text := fs.String("answer", "", ""), fs.String("values", "", ""), fs.String("text", "", "")
 	confirm, redo := fs.String("confirm", "", ""), fs.String("redo", "", "")
+	again := fs.Bool("read-again", false, "")
 	rest, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -37,6 +38,18 @@ func (a *App) setup(args []string) error {
 		return a.answerSetup(s, *answer, *values, *text)
 	case *confirm != "":
 		return a.confirmSetup(s, strings.Split(*confirm, ","))
+	case *again:
+		if err := s.ReadAgain(); err != nil {
+			return err
+		}
+		if a.json {
+			return a.write(waitingData(s, map[string]any{}))
+		}
+		if len(s.Waiting()) == 0 {
+			fmt.Fprintln(a.Out, "I found nothing new.")
+		}
+		a.printWaiting(s)
+		return nil
 	case *redo != "":
 		if err := s.Redo(*redo); err != nil {
 			return err
@@ -73,10 +86,8 @@ func (a *App) answerSetup(s *setup.Session, id, values, text string) error {
 		if !u.Saved {
 			out["ask_user"] = "Show this sentence as it is and ask if it's right."
 			out["after_yes"] = "jobproof setup --confirm " + u.ID + " --json"
-		} else if found := s.Waiting(); len(found) > 0 {
-			out["waiting"] = found
-			out["ask_user"] = "Show each \"understood\" as it is and ask which ones are right. Those with \"missing\" come back as a question."
-			out["after_yes"] = "jobproof setup --confirm " + strings.Join(complete(found), ",") + " --json"
+		} else {
+			out = waitingData(s, out)
 		}
 		return a.write(out)
 	}
@@ -85,13 +96,28 @@ func (a *App) answerSetup(s *setup.Session, id, values, text string) error {
 		fmt.Fprintf(a.Out, "Not saved yet. If it's right: jobproof setup --confirm %s\n", u.ID)
 		return nil
 	}
-	if ids := complete(s.Waiting()); len(ids) > 0 {
-		for _, w := range s.Waiting() {
-			fmt.Fprintf(a.Out, "\n%s: %s%s\n", w.ID, w.Sentence, w.Missing)
-		}
-		fmt.Fprintf(a.Out, "\nNot saved yet. If all of it is right: jobproof setup --confirm %s\n", strings.Join(ids, ","))
-	}
+	a.printWaiting(s)
 	return nil
+}
+
+func waitingData(s *setup.Session, out map[string]any) map[string]any {
+	if found := s.Waiting(); len(found) > 0 {
+		out["waiting"] = found
+		out["ask_user"] = "Show each \"understood\" as it is and ask which ones are right. Those with \"missing\" come back as a question."
+		out["after_yes"] = "jobproof setup --confirm " + strings.Join(complete(found), ",") + " --json"
+	}
+	return out
+}
+
+func (a *App) printWaiting(s *setup.Session) {
+	ids := complete(s.Waiting())
+	if len(ids) == 0 {
+		return
+	}
+	for _, w := range s.Waiting() {
+		fmt.Fprintf(a.Out, "\n%s: %s%s\n", w.ID, w.Sentence, w.Missing)
+	}
+	fmt.Fprintf(a.Out, "\nNot saved yet. If all of it is right: jobproof setup --confirm %s\n", strings.Join(ids, ","))
 }
 
 func complete(found []setup.Waiting) []string {

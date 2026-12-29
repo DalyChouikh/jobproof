@@ -233,6 +233,7 @@ type about struct {
 	env     Env
 	look    *look
 	session *setup.Session
+	folder  string // for letters and resumes
 	list    scroll
 }
 
@@ -246,6 +247,9 @@ func newProfile(env Env, l *look) *about { return &about{env: env, look: l} }
 func (a *about) start() tea.Cmd {
 	s, err := a.env.setup()
 	if err != nil {
+		return fail(err)
+	}
+	if a.folder, err = a.env.Desk.Folder(); err != nil {
 		return fail(err)
 	}
 	a.session = s
@@ -265,8 +269,15 @@ func (a *about) rows() []aboutRow {
 		}
 		out = append(out, aboutRow{title(q.ID), q.Ask, answer, func() (screen, error) { return a.change(q.ID) }})
 	}
-	ai := a.session.Profile().AI
-	return append(out, aboutRow{"AI", "Which AI should read the jobs?", aiSentence(a.env.Agents, ai), func() (screen, error) { return newChooser(a.env, a.look, ai), nil }})
+	p := a.session.Profile()
+	return append(out,
+		aboutRow{"AI", "Which AI should read the jobs, and with which model?", aiSentence(a.env.Agents, p.AI), func() (screen, error) { return newChooser(a.env, a.look, p.AI), nil }},
+		aboutRow{"Contact", "What goes on top of your letters and resumes?", contactSentence(p.Contact), func() (screen, error) {
+			return newFew(contact(a.env, a.look, p, a.env.Desk.Reach(p), true, true)), nil
+		}},
+		aboutRow{"Own text", "A text you wrote yourself, for drafts that sound like you", sampleSentence(p.Sample), func() (screen, error) { return newFew(sample(a.env, a.look, p.Sample)), nil }},
+		aboutRow{"Folder", "Where do your letters and resumes go?", a.folder, func() (screen, error) { return newFew(folder(a.env, a.look, a.folder)), nil }},
+	)
 }
 
 func (a *about) change(id string) (screen, error) {
@@ -314,7 +325,11 @@ func (a *about) view(width, height int) string {
 	head := a.look.title.Render("What you told me") + "\n"
 	foot := "\n" + a.look.dim.Width(width).Render(chosen.ask) + "\n" + lipgloss.NewStyle().Width(width).Render(chosen.answer) +
 		"\n\n" + a.look.dim.Width(width).Render("Your files: "+a.session.Dir())
-	from, to := a.list.window(len(rows), height-lipgloss.Height(head)-lipgloss.Height(foot))
+	room := height - lipgloss.Height(head) - lipgloss.Height(foot)
+	if len(rows) > room {
+		room-- // for "more"
+	}
+	from, to := a.list.window(len(rows), room)
 	var lines []string
 	for i := from; i < to; i++ {
 		name := fmt.Sprintf("%-*s", nameColumn, rows[i].name)
@@ -322,6 +337,9 @@ func (a *about) view(width, height int) string {
 			name = a.look.chosen.Render(name)
 		}
 		lines = append(lines, a.look.row(i == a.list.at, name+short(rows[i].answer, width-nameColumn-margin)))
+	}
+	if s := more(a.look, len(rows)-to); s != "" {
+		lines = append(lines, s)
 	}
 	return head + "\n" + strings.Join(lines, "\n") + "\n" + foot
 }

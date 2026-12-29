@@ -79,17 +79,27 @@ func (f *found) rows() []foundRow {
 	if len(f.installed()) > 0 {
 		out = append(out, foundRow{text: "Something is missing or wrong: let an AI read it too", open: f.askWhich})
 	}
+	if f.finished() {
+		out = append(out, foundRow{text: "None of it. Keep what I have", open: f.refuse})
+	}
 	return out
 }
 
-func (f *found) installed() []check.Agent {
-	var out []check.Agent
-	for _, a := range f.env.Agents {
-		if a.Installed() {
-			out = append(out, a)
-		}
+func (f *found) installed() []check.AI {
+	return check.Installed(f.env.Agents, f.session.Profile().AI.Models)
+}
+
+// finished says that the setup has nothing left to ask, so what isn't saved here is lost.
+func (f *found) finished() bool {
+	q, _, _ := f.session.Next()
+	return q == nil
+}
+
+func (f *found) refuse() tea.Cmd {
+	if err := f.session.Refuse(); err != nil {
+		return fail(err)
 	}
-	return out
+	return leave("Nothing has changed.")
 }
 
 func (f *found) save() tea.Cmd {
@@ -106,7 +116,7 @@ func keepItHere() []setup.Option {
 func (f *found) askWhich() tea.Cmd {
 	options := keepItHere()
 	for _, a := range f.installed() {
-		options = append(options, setup.Option{Value: a.ID(), Label: "Yes, " + a.Name()})
+		options = append(options, setup.Option{Value: a.ID(), Label: "Yes, " + a.Label()})
 	}
 	f.prompt = newPrompt(f.look, &setup.Field{
 		Ask: "May an AI read your resume?", Options: options,
@@ -117,20 +127,20 @@ func (f *found) askWhich() tea.Cmd {
 }
 
 func (f *found) read(id string) tea.Cmd {
-	agent, err := check.Choose(f.env.Agents, id)
+	agent, err := check.Choose(f.env.Agents, id, f.session.Profile().AI.Models)
 	if err != nil {
 		return fail(err)
 	}
 	if agent.Caution() != "" && !f.warned {
 		f.warned = true
 		f.prompt = newPrompt(f.look, &setup.Field{
-			Ask: "Let " + agent.Name() + " read your resume?", Hint: agent.Caution(),
+			Ask: "Let " + agent.Label() + " read your resume?", Hint: agent.Caution(),
 			Options: append(keepItHere(), setup.Option{Value: id, Label: "Yes, go on"}),
 		})
 		return nil
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	f.cancel, f.reading = cancel, agent.Name()
+	f.cancel, f.reading = cancel, agent.Label()
 	return tea.Batch(f.wait.Tick, func() tea.Msg {
 		second, err := f.session.ReadWith(ctx, agent)
 		return secondMsg{f, second, err}
@@ -151,7 +161,7 @@ func (f *found) finish(msg secondMsg) tea.Cmd {
 		return fail(err)
 	}
 	f.unread, f.list = nil, scroll{at: len(f.session.Waiting())}
-	f.news = f.reading + " read it too."
+	f.news = msg.second.By + " read it too."
 	if n := len(msg.second.Dropped); n > 0 {
 		f.news += fmt.Sprintf(" I dropped %d of its claims, because these words aren't in the file: %s.", n, strings.TrimRight(strings.Join(msg.second.Dropped[:min(n, mostDropped)], "; "), "."))
 	}
@@ -195,6 +205,9 @@ func (f *found) update(msg tea.Msg) tea.Cmd {
 	case "enter":
 		return rows[min(f.list.at, len(rows)-1)].open()
 	case "esc":
+		if f.finished() {
+			return leave("Nothing saved yet. I show you this again the next time you start jobproof.")
+		}
 		return leave("Nothing saved yet. I'll ask you, with these answers filled in.")
 	}
 	return nil
@@ -223,11 +236,14 @@ func (f *found) keys() []key.Binding {
 	case f.prompt != nil:
 		return append(f.prompt.keys(), bind("esc", "back", "esc"))
 	}
-	does := "change it"
+	does, out := "change it", "ask me one by one"
 	if f.list.at >= len(f.session.Waiting()) {
 		does = "choose"
 	}
-	return []key.Binding{bind("↑↓", "move", "up", "down"), bind("enter", does, "enter"), bind("esc", "ask me one by one", "esc")}
+	if f.finished() {
+		out = "later"
+	}
+	return []key.Binding{bind("↑↓", "move", "up", "down"), bind("enter", does, "enter"), bind("esc", out, "esc")}
 }
 
 func (f *found) view(width, height int) string {

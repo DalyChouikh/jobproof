@@ -16,12 +16,12 @@ import (
 const (
 	agentWithoutTools = `---
 name: jobproof
-description: Reads job ads and fills a form
+description: Helps with one job application
 tools: []
 excludeDefaultComponents: true
 subagent: false
 ---
-You read job ads and fill a form.
+` + role + `
 `
 	nothingAllowed = `{"permissions":{"allow":[],"ask":[],"deny":["command(*)","read_file(*)","write_file(*)","read_url(*)","execute_url(*)","download_url(*)","mcp(*)"]}}`
 )
@@ -31,7 +31,7 @@ var antigravity = &Agent{
 	caution:    "Google may use what Antigravity reads to improve its products, and people there may see it. You can turn that off in Antigravity's settings, under telemetry.",
 	loginCheck: []string{"login", "--status"},
 	genuine:    isCompiled,
-	command: func(dir, _ string) (args, env []string, err error) {
+	command: func(dir, _, _ string) (args, env []string, err error) {
 		agents, settings := filepath.Join(dir, ".agents", "agents"), filepath.Join(dir, "settings.json")
 		if err := os.MkdirAll(agents, 0o700); err != nil {
 			return nil, nil, err
