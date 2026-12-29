@@ -24,6 +24,7 @@ type found struct {
 	unread  []string
 	list    scroll
 	*prompt // asks which AI may read the resume
+	warned  bool
 	cancel  context.CancelFunc
 	reading string // the name of the AI
 	wait    spinner.Model
@@ -98,8 +99,12 @@ func (f *found) save() tea.Cmd {
 	return leave("Saved.")
 }
 
+func keepItHere() []setup.Option {
+	return []setup.Option{{Value: nobody, Label: "No, keep the resume on this computer"}}
+}
+
 func (f *found) askWhich() tea.Cmd {
-	options := []setup.Option{{Value: nobody, Label: "No, keep the resume on this computer"}}
+	options := keepItHere()
 	for _, a := range f.installed() {
 		options = append(options, setup.Option{Value: a.ID(), Label: "Yes, " + a.Name()})
 	}
@@ -107,6 +112,7 @@ func (f *found) askWhich() tea.Cmd {
 		Ask: "May an AI read your resume?", Options: options,
 		Hint: "Its whole text, with your name and contact details, goes to that AI under your own account. I check each answer against the file, and drop what isn't in it word for word.",
 	})
+	f.warned = false
 	return nil
 }
 
@@ -114,6 +120,14 @@ func (f *found) read(id string) tea.Cmd {
 	agent, err := check.Choose(f.env.Agents, id)
 	if err != nil {
 		return fail(err)
+	}
+	if agent.Caution() != "" && !f.warned {
+		f.warned = true
+		f.prompt = newPrompt(f.look, &setup.Field{
+			Ask: "Let " + agent.Name() + " read your resume?", Hint: agent.Caution(),
+			Options: append(keepItHere(), setup.Option{Value: id, Label: "Yes, go on"}),
+		})
+		return nil
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	f.cancel, f.reading = cancel, agent.Name()
