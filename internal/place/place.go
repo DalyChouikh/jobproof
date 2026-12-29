@@ -6,6 +6,7 @@ import (
 	_ "embed"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -215,4 +216,44 @@ func InEU(code string) bool { return Has(euMembers, code) }
 // Covers reports whether a list such as ["TN","EU"] includes country.
 func Covers(list []string, country string) bool {
 	return Has(list, country) || (InEU(country) && Has(list, EU))
+}
+
+const (
+	northAmerica = "US CA MX"
+	latinAmerica = "MX BR AR CL CO PE UY PY BO EC VE CR PA GT HN SV NI DO CU"
+	asiaPacific  = "AU NZ SG HK JP KR CN TW IN ID MY PH TH VN PK BD LK NP KH"
+)
+
+// region holds the countries in it or, for EMEA, the ones that aren't.
+type region struct{ in, out []string }
+
+var regions = map[string]region{
+	"amer": {in: strings.Fields(northAmerica + " " + latinAmerica)}, "americas": {in: strings.Fields(northAmerica + " " + latinAmerica)},
+	"north america": {in: strings.Fields(northAmerica)}, "latam": {in: strings.Fields(latinAmerica)}, "latin america": {in: strings.Fields(latinAmerica)},
+	"apac": {in: strings.Fields(asiaPacific)}, "emea": {out: strings.Fields(northAmerica + " " + latinAmerica + " " + asiaPacific)},
+	"dach": {in: strings.Fields("DE AT CH LI")}, "benelux": {in: strings.Fields("BE NL LU")}, "nordics": {in: strings.Fields("DK SE NO FI IS")},
+}
+
+var regionName = regexp.MustCompile(`(?i)(?:^|[^\pL])(amer|americas|north america|latam|latin america|apac|emea|dach|benelux|nordics)(?:$|[^\pL])`)
+
+func (r region) holds(country string) bool {
+	if r.out != nil {
+		return !Has(r.out, country)
+	}
+	return Has(r.in, country) || country == EU && slices.ContainsFunc(r.in, InEU)
+}
+
+// OutOfReach returns the region that a job is listed for, such as "APAC", when none
+// of the user's countries is in it.
+func OutOfReach(location string, homes []string) string {
+	first := ""
+	for _, m := range regionName.FindAllStringSubmatch(location, -1) {
+		if slices.ContainsFunc(homes, regions[strings.ToLower(m[1])].holds) {
+			return ""
+		}
+		if first == "" {
+			first = m[1]
+		}
+	}
+	return first
 }

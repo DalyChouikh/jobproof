@@ -251,17 +251,27 @@ func TestUnpaid(t *testing.T) {
 
 func TestWordsThatOnlyLookLikeAPermit(t *testing.T) {
 	for text, want := range map[string]bool{
-		"Implementar controles, visando a melhoria.":            false,
-		"Sponsor and guide global enablement programs.":         false,
-		"You manage the executive sponsorship of our projects.": false,
-		"We can't sponsor visas.":                               true,
-		"We are unable to sponsor candidates.":                  true,
-		"Sponsorship is not available.":                         true,
-		"You need a visa.":                                      true,
+		"Implementar controles, visando a melhoria.":                             false,
+		"Sponsor and guide global enablement programs.":                          false,
+		"You manage the executive sponsorship of our projects.":                  false,
+		"We can't sponsor visas.":                                                true,
+		"We are unable to sponsor candidates.":                                   true,
+		"Sponsorship is not available.":                                          true,
+		"You need a visa.":                                                       true,
+		"You connect card schemes such as Visa, Mastercard and Amex.":            false,
+		"For non-EU citizens, working from abroad is limited to 20 days a year.": false,
+		"Fluent German and already based in Munich (a big plus)":                 false,
+		"You can obtain and keep a government security clearance.":               true,
+		"Bereitschaft zur Sicherheitsüberprüfung":                                true,
+		"You will go through E-Verify to confirm your right to work.":            true,
 	} {
 		if got := len(find("Intern", text).Permit) > 0; got != want {
 			t.Errorf("%q: %v", text, got)
 		}
+	}
+	const eVerify = "You will go through E-Verify to confirm your right to work."
+	if f := Find(&posting.Posting{Title: "Engineer", Text: eVerify, Countries: []string{"DE"}}, now); len(f.Permit) > 0 {
+		t.Errorf("E-Verify is only for the US: %v", f.Permit)
 	}
 	if f := find("Intern", "Our US benefits include a 401(k), available to enroll after 30 days."); len(f.Enrolment) > 0 {
 		t.Errorf("an insurance isn't a school: %v", f.Enrolment)

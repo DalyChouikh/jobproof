@@ -26,6 +26,28 @@ func TestFind(t *testing.T) {
 	}
 }
 
+func TestOutOfReach(t *testing.T) {
+	for _, tt := range []struct{ location, homes, want string }{
+		{"Remote, APAC", "TN DE", "APAC"},
+		{"Remote, AMER", "TN", "AMER"},
+		{"Remote, AMER", "TN CA", ""},
+		{"Remote, EMEA", "TN", ""},
+		{"Remote, EMEA", "EU", ""},
+		{"Remote, EMEA", "IN", "EMEA"},
+		{"Remote (DACH)", "TN", "DACH"},
+		{"Remote (DACH)", "EU", ""},
+		{"Remote, LATAM", "US", "LATAM"},
+		{"Remote, EMEA or APAC", "JP", ""},
+		{"Remote, Global", "TN", ""},
+		{"Remote, North America", "MX", ""},
+		{"Hamerstraat 1, Amsterdam", "TN", ""},
+	} {
+		if got := OutOfReach(tt.location, strings.Fields(tt.homes)); got != tt.want {
+			t.Errorf("%s from %s: %q, want %q", tt.location, tt.homes, got, tt.want)
+		}
+	}
+}
+
 func TestNames(t *testing.T) {
 	for codes, want := range map[string]string{
 		"DE":             "Germany",

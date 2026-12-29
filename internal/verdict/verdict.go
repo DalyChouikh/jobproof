@@ -182,6 +182,10 @@ func (r *Result) enrolment(p *posting.Posting, f facts.Facts, ai *reading.Readin
 	}
 }
 
+func askFromHome(u *profile.Profile) string {
+	return "I live in " + place.Name(u.Country) + ". Can I do this job from there?"
+}
+
 func (r *Result) permit(p *posting.Posting, f facts.Facts, ai *reading.Reading, u *profile.Profile) {
 	const check = "Right to work"
 	for _, c := range p.Countries {
@@ -225,9 +229,14 @@ func (r *Result) permit(p *posting.Posting, f facts.Facts, ai *reading.Reading, 
 		ask()
 		return
 	}
+	if region := place.OutOfReach(p.Location, append([]string{u.Country}, u.WorkIn...)); region != "" {
+		r.row(check, Ask, "", "The job is listed for %s, and you live in %s", region, place.Name(u.Country))
+		r.note("working from abroad", askFromHome(u))
+		return
+	}
 	if p.OnlyFrom && len(p.Countries) > 0 {
 		r.row(check, Ask, "", "%s lists it only for people in %s", p.Source, place.Names(p.Countries))
-		r.note("working from abroad", "I live in "+place.Name(u.Country)+". Can I do this job from there?")
+		r.note("working from abroad", askFromHome(u))
 		return
 	}
 	if len(p.Countries) > 0 || !p.Remote {
