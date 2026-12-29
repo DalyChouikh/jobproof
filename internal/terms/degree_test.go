@@ -17,6 +17,7 @@ func TestFindDegrees(t *testing.T) {
 		"Bac +5 en informatique":                                                "master",
 		"Abgeschlossenes Studium (B.Sc. / M.Sc.)":                               "bachelor master",
 		"Engineering degree in Software Engineering":                            "master",
+		"National Engineering Diploma (Diplôme National d'Ingénieur)":           "master",
 		"You master the art of simple code. Scrum Master, MS Office and MS SQL": "",
 		"But we also care about people, and the BA team":                        "",
 	} {

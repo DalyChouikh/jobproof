@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/DalyChouikh/jobproof/internal/link"
 )
 
 func file(name string) string { return filepath.Join("testdata", name) }
@@ -16,8 +18,8 @@ func TestRead(t *testing.T) {
 		"latex.pdf":   {"Backend Engineering Intern June 2026 – August 2026", "Finds efficient flights", "Institut Supérieur", "C/C++"},
 		"sidebar.pdf": {"CONTACT", "COMPÉTENCES", "D'INTÉRÊT", "École Imaginaire de Lyon 2024 – 2027", "Python PyTorch\nFastAPI Docker SQL", "Anglais : courant (C1)"},
 		"columns.pdf": {"Frontend Developer, Dummy Works 2023 – 2026", "Vue, TypeScript, CSS, Figma, Cypress"},
-		"word.docx":   {"github.com/omar-sample", "DevOps Intern, Pretend Cloud 07/2026 - 09/2026", "Terraform\nKubernetes", "Arabic: native English: B2", "In a text box: Ansible", "page 1"},
-		"word.odt":    {"DevOps Intern, Pretend Cloud 07/2026 - 09/2026", "Terraform\nKubernetes", "Arabic: native English: B2"},
+		"word.docx":   {"github.com/omar-sample", "DevOps Intern, Pretend Cloud 07/2026 - 09/2026", "• Terraform\n• Kubernetes", "Arabic: native English: B2", "In a text box: Ansible", "page 1"},
+		"word.odt":    {"DevOps Intern, Pretend Cloud 07/2026 - 09/2026", "• Terraform\n• Kubernetes", "Arabic: native English: B2"},
 	} {
 		d, err := Read(file(name))
 		if err != nil {
@@ -32,11 +34,23 @@ func TestRead(t *testing.T) {
 			t.Errorf("%s: a text box counted twice, or deleted text is back", name)
 		}
 	}
-	if d, _ := Read(file("latex.pdf")); !slices.Contains(d.Links, "https://github.com/sami-exemple") {
-		t.Errorf("links: %v", d.Links)
-	}
-	if d, _ := Read(file("word.docx")); !slices.Contains(d.Links, "https://omar.example.org") {
-		t.Errorf("links: %v", d.Links)
+}
+
+func TestLinksKeepTheirWords(t *testing.T) {
+	for name, want := range map[string]link.Link{
+		"latex.pdf": {Words: "github.com/sami-exemple", URL: "https://github.com/sami-exemple", Line: 1},
+		"word.docx": {Words: "Portfolio", URL: "https://omar.example.org", Line: 4},
+	} {
+		d, err := Read(file(name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Contains(d.Links, want) {
+			t.Errorf("%s: %+v", name, d.Links)
+		}
+		if strings.ContainsFunc(d.Text, isSign) {
+			t.Errorf("%s: a sign stayed in the text", name)
+		}
 	}
 }
 

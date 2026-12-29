@@ -87,10 +87,12 @@ var (
 	endsRE  = regexp.MustCompile(`(?i)(?:^|[^\pL])\(?((?:expected|expected graduation:?|graduation:?|voraussichtlich|prévu(?:e)?(?: en)?|until|bis|jusqu['’]en)\s+` + oneDate + `)\)?(?:$|[^\pL\d/])`)
 	aloneRE = regexp.MustCompile(`(?i)(?:^|[\s(|,·•–—-])(` + oneDate + `)\)?\s*$`)
 	nowRE   = regexp.MustCompile(`(?i)^` + nowWord + `$`)
-	nameRE  = regexp.MustCompile(`(?i)^(` + monthName + `)\s*,?\s*(?:de\s+)?(` + fullYear + `)?$`)
-	dateRE  = regexp.MustCompile(`(?i)` + oneDate + `$`)
-	yearRE  = regexp.MustCompile(fullYear)
-	numRE   = regexp.MustCompile(`\d+`)
+
+	expectedRE = regexp.MustCompile(`(?i)^\)?[\s,]*\(?(?:expected|anticipated|voraussichtlich|geplant|prévue?|en cours|previst[oa])\)?\s*(?:$|([|·,]))`)
+	nameRE     = regexp.MustCompile(`(?i)^(` + monthName + `)\s*,?\s*(?:de\s+)?(` + fullYear + `)?$`)
+	dateRE     = regexp.MustCompile(`(?i)` + oneDate + `$`)
+	yearRE     = regexp.MustCompile(fullYear)
+	numRE      = regexp.MustCompile(`\d+`)
 )
 
 type dated struct {
@@ -103,7 +105,7 @@ type dated struct {
 func findDates(line string) (d dated, ok bool) {
 	cut := func(m []int) string {
 		from, to := m[2], m[len(m)-1]
-		left, right := strings.TrimRight(line[:from], " (|,·•–—-\t"), strings.TrimLeft(line[to:], " )|,·•–—-\t")
+		left, right := strings.TrimRight(line[:from], " (|,·•–—-\t"), strings.TrimLeft(expectedRE.ReplaceAllString(line[to:], "$1"), " )|,·•–—-\t")
 		if left == "" || right == "" {
 			return left + right
 		}
