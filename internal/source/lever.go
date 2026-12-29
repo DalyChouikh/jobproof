@@ -76,6 +76,6 @@ func (j leverJob) fill(p *posting.Posting) {
 	}
 	p.Text = strings.Join(append(text, j.SalaryDescriptionPlain, j.AdditionalPlain), "\n\n")
 	if j.CreatedAt > 0 {
-		p.PostedOn = time.UnixMilli(j.CreatedAt).UTC().Format("2006-01-02")
+		p.PostedOn = time.UnixMilli(j.CreatedAt).UTC().Format(time.DateOnly)
 	}
 }

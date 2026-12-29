@@ -25,7 +25,6 @@ import (
 )
 
 const (
-	dateLayout     = "2006-01-02"
 	shortestAd     = 80
 	longestTitle   = 120
 	pastedAdSource = "pasted text"
@@ -134,7 +133,7 @@ func (in Pasted) posting(now time.Time) (*posting.Posting, error) {
 		}
 	}
 	if in.SeenOpen {
-		p.Status, p.StatusProof, p.SeenOn = posting.Open, "seen open on its page today", now.Format(dateLayout)
+		p.Status, p.StatusProof, p.SeenOn = posting.Open, "seen open on its page today", now.Format(time.DateOnly)
 	}
 	return p, nil
 }
@@ -298,7 +297,7 @@ func assess(p *posting.Posting, ai *reading.Reading, dropped []reading.Dropped, 
 	if p.Deadline == "" {
 		p.Deadline = f.Deadline
 	}
-	if p.Deadline != "" && p.Deadline < now.Format(dateLayout) && p.Status != posting.Closed {
+	if p.Deadline != "" && p.Deadline < now.Format(time.DateOnly) && p.Status != posting.Closed {
 		p.Status, p.StatusProof = posting.Closed, "the deadline was "+p.Deadline
 	}
 	f = ai.Into(f)

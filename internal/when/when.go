@@ -84,6 +84,22 @@ func Range(from, to Month) string {
 	return from.String() + " to " + to.String()
 }
 
+// Shown is how people read a day, as in "Dec 26 2026".
+const Shown = "Jan 2 2006"
+
+var day = regexp.MustCompile(`\b20\d\d-\d\d-\d\d\b`)
+
+// InWords writes every YYYY-MM-DD in a text the way people read it.
+func InWords(text string) string {
+	return day.ReplaceAllStringFunc(text, func(s string) string {
+		t, err := time.Parse(time.DateOnly, s)
+		if err != nil {
+			return s
+		}
+		return t.Format(Shown)
+	})
+}
+
 func Dates(s string) []string {
 	type hit struct {
 		at int
@@ -93,7 +109,7 @@ func Dates(s string) []string {
 	add := func(at, y, m, d int) {
 		t := time.Date(y, time.Month(m), d, 0, 0, 0, 0, time.UTC)
 		if t.Year() == y && int(t.Month()) == m && t.Day() == d {
-			hits = append(hits, hit{at, t.Format("2006-01-02")})
+			hits = append(hits, hit{at, t.Format(time.DateOnly)})
 		}
 	}
 	n := func(x string) int { v, _ := strconv.Atoi(x); return v }

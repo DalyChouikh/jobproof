@@ -11,6 +11,7 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/store"
 	"github.com/DalyChouikh/jobproof/internal/verdict"
+	"github.com/DalyChouikh/jobproof/internal/when"
 )
 
 func (a *App) tracker() (*store.Store, error) {
@@ -156,11 +157,11 @@ func (a *App) printDetail(d *check.Record) {
 		fmt.Fprintf(a.Out, "\n%s", l)
 	}
 	if d.Job.Notes != "" {
-		fmt.Fprintf(a.Out, "\n\nNotes:\n%s", d.Job.Notes)
+		fmt.Fprintf(a.Out, "\n\nNotes:\n%s", when.InWords(d.Job.Notes))
 	}
 	fmt.Fprint(a.Out, "\n\nHistory:\n")
 	for _, e := range d.History {
-		fmt.Fprintf(a.Out, "  %s  %s  %s\n", e.At[:min(len(e.At), len("2006-01-02"))], e.What, strings.ReplaceAll(e.Detail, "_", " "))
+		fmt.Fprintf(a.Out, "  %-11s  %s  %s\n", when.InWords(e.Day()), e.What, strings.ReplaceAll(e.Detail, "_", " "))
 	}
 }
 

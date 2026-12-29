@@ -14,6 +14,7 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/place"
 	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/terms"
+	"github.com/DalyChouikh/jobproof/internal/when"
 )
 
 const (
@@ -21,7 +22,6 @@ const (
 	giveFile   = "give"
 	noFile     = "none"
 	fileDate   = time.RFC3339
-	shownDate  = "2 January 2006"
 	fileColumn = 34
 )
 
@@ -172,7 +172,7 @@ func filesPlan(p *profile.Profile) plan {
 func found(list []document.Candidate) []Option {
 	options := make([]Option, len(list))
 	for i, c := range list {
-		options[i] = Option{c.Path, fmt.Sprintf("%-*s  %s, %s", fileColumn, filepath.Base(c.Path), c.Modified.Format(shownDate), filepath.Base(filepath.Dir(c.Path)))}
+		options[i] = Option{c.Path, fmt.Sprintf("%-*s  %s, %s", fileColumn, filepath.Base(c.Path), c.Modified.Format(when.Shown), filepath.Base(filepath.Dir(c.Path)))}
 	}
 	return options
 }

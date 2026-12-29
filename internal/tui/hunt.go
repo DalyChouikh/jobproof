@@ -347,7 +347,7 @@ func hide(env Env, a check.Assessment) tea.Cmd {
 
 // age says roughly how old a job is. The day it was posted is all that sites tell.
 func age(posted string, now time.Time) string {
-	day, err := time.Parse("2006-01-02", posted)
+	day, err := time.Parse(time.DateOnly, posted)
 	if err != nil {
 		return ""
 	}

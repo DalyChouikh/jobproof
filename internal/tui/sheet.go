@@ -10,12 +10,13 @@ import (
 
 	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/verdict"
+	"github.com/DalyChouikh/jobproof/internal/when"
 )
 
 const (
 	scoreBarWidth = 20
 	checkColumn   = 17
-	dateLength    = len("2006-01-02")
+	dayColumn     = len(when.Shown) + 1
 )
 
 // sheet shows everything about one job.
@@ -67,7 +68,7 @@ func (sh *sheet) content(width int, note string) string {
 	}
 	parts = append(parts, sh.facts(width))
 	if r.Job.Notes != "" {
-		parts = append(parts, sh.section("Notes", lipgloss.NewStyle().Width(width).Render(plain(r.Job.Notes))))
+		parts = append(parts, sh.section("Notes", lipgloss.NewStyle().Width(width).Render(when.InWords(plain(r.Job.Notes)))))
 	}
 	if len(r.History) > 0 {
 		parts = append(parts, sh.section("History", sh.history(width)))
@@ -96,7 +97,7 @@ func (sh *sheet) proof(width int) string {
 	var out []string
 	for _, r := range sh.record.Verdict.Rows {
 		style, sign := sh.look.level(r.Level)
-		out = append(out, sh.row(style.Render(sign)+" "+r.Check, r.Why, r.Quote, width))
+		out = append(out, sh.row(style.Render(sign)+" "+r.Check, when.InWords(r.Why), r.Quote, width))
 	}
 	if p := sh.record.Verdict.Pay; p != nil {
 		out = append(out, sh.row("· Pay", p.String(), p.Quote, width))
@@ -196,7 +197,7 @@ func (sh *sheet) facts(width int) string {
 	var out []string
 	for _, f := range [][2]string{{"Posted", x.PostedOn}, {"Deadline", x.Deadline}, {"Checked", x.CheckedOn}, {"Applied", x.AppliedOn}} {
 		if f[1] != "" {
-			out = append(out, sh.look.dim.Render(fmt.Sprintf("%-10s", f[0]))+f[1])
+			out = append(out, sh.look.dim.Render(fmt.Sprintf("%-10s", f[0]))+when.InWords(f[1]))
 		}
 	}
 	for _, l := range sh.record.Links {
@@ -214,9 +215,9 @@ var spelled = strings.NewReplacer("cant_apply", "can't apply", "_", " ")
 func (sh *sheet) history(width int) string {
 	var out []string
 	for _, e := range sh.record.History {
-		day := e.At[:min(len(e.At), dateLength)]
+		day := fmt.Sprintf("%-*s", dayColumn, when.InWords(e.Day()))
 		text := oneLine(e.What + "  " + spelled.Replace(e.Detail))
-		out = append(out, sh.look.dim.Render(day)+"  "+short(text, width-dateLength-margin))
+		out = append(out, sh.look.dim.Render(day)+"  "+short(text, width-dayColumn-margin))
 	}
 	return strings.Join(out, "\n")
 }

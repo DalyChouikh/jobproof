@@ -54,6 +54,8 @@ type Event struct {
 	Detail string `json:"detail,omitempty"`
 }
 
+func (e Event) Day() string { return e.At[:min(len(e.At), len(time.DateOnly))] }
+
 type Store struct {
 	db  *sql.DB
 	now func() time.Time
@@ -107,7 +109,7 @@ func Open(dir string, now func() time.Time) (*Store, error) {
 
 func (s *Store) Close() error { return s.db.Close() }
 
-func (s *Store) today() string { return s.now().Format("2006-01-02") }
+func (s *Store) today() string { return s.now().Format(time.DateOnly) }
 
 const columns = "id, url, source, company, title, location, status, verdict, quick, score, resume, posted_on, deadline, open, text, result, notes, applied_on, checked_on, added_on"
 
