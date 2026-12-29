@@ -10,7 +10,10 @@ sources:
   mit-mail: {name: MIT career office, link: "https://capd.mit.edu/resources/professional-correspondence-samples/"}
   mit-resume: {name: MIT career office, link: "https://capd.mit.edu/resources/career-toolkit-crafting-an-effective-resume/"}
   paris: {name: Université Paris Cité, link: "https://u-paris.fr/lac/wp-content/uploads/sites/5/2025/11/Lettre-de-motivation-qq-conseils.pdf"}
+  pitt: {name: University of Pittsburgh, link: "https://careercentral.pitt.edu/resources/resume-building-guide/"}
   potsdam: {name: University of Potsdam, link: "https://www.uni-potsdam.de/de/praxisportal/bewerbung/bewerbungstipps/anschreiben"}
+  roche: {name: Roche, link: "https://careers.roche.com/global/en/resume-parsing-faq"}
+  santa-clara: {name: Santa Clara University, link: "https://www.scu.edu/careercenter/toolkit/job-scan-common-ats-resume-formatting-mistakes/"}
   wikipedia: {name: "Wikipedia, Signs of AI writing", link: "https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing"}
 
 tips:
@@ -23,10 +26,14 @@ tips:
   - {for: [answer], from: imperial, say: "Answer every part of the question, one after the other."}
   - {for: [answer], from: imperial, say: "For an example: the situation, your task, what you did yourself, and the result. Most of the answer is about what you did."}
   - {for: [answer], from: imperial, say: "Use the space you get. 100 words where 250 are allowed is usually too little detail."}
-  - {for: [answer], from: imperial, say: "Some employers don't allow AI in these answers, or want you to say that you used it. Look for that in the form."}
+  - {for: [letter], user: true, from: kassel, say: "If the ad names a contact person, greet them by their name."}
+  - {for: [answer], user: true, from: imperial, say: "Some employers don't allow AI in these answers, or want you to say that you used it. Look for that in the form."}
   - {for: [email], from: mit-mail, say: "Give the reason for your email first, keep it brief, and thank them for their time."}
   - {for: [application], from: letudiant, say: "The subject names the job, so that they know at once what it's about."}
   - {for: [question], from: mit-mail, say: "Keep it brief and polite. How you write leaves an impression too."}
+  - {for: [summary], from: pitt, say: "Three lines at most, written for this one job, with the two or three things that qualify you most."}
+  - {for: [summary], user: true, from: roche, say: "If the form takes Word and PDF, send the Word file. Programs read that one best."}
+  - {for: [summary], user: true, from: santa-clara, say: "Write a short form out once, such as “Continuous Integration (CI)”. A search can look for either."}
   - {for: [follow-up], from: letudiant-reply, say: "7 to 10 days is a usual time to wait for an answer, and 15 is still normal. After that, asking is welcome."}
   - {for: [thanks], from: mit-mail, say: "Send it within 24 hours, one to each person you spoke with."}
   - {for: [thanks], from: mit-mail, say: "Name something you really talked about."}
@@ -97,6 +104,22 @@ avoid:
     why: "This word is out of date in a subject line. Write only what it's about."
     words:
       German: ["betreff:", "betr.:", "bezug:"]
+  - from: pitt
+    for: [summary]
+    why: "A summary on a resume has no “I” and no “my”."
+    words:
+      English: [i, "i'm", "i've", my, me]
+      French: [je, "j'ai", mon, ma, mes]
+      German: [ich, mein, meine, meinem, meinen, meiner]
+      Spanish: [yo, mi, mis]
+  - from: kassel
+    for: [summary]
+    why: "Anybody can write this about themselves. Say what you did instead."
+    words:
+      English: [motivated, highly motivated, hard-working, hardworking, detail-oriented, team player, self-starter, fast learner, quick learner, dynamic, results-driven, proactive, passionate]
+      French: [motivé, motivée, dynamique, rigoureux, rigoureuse, polyvalent, polyvalente, passionné, passionnée]
+      German: [teamfähig*, motiviert*, hochmotiviert*, zuverlässig*, belastbar*, engagiert*]
+      Spanish: [motivado, motivada, dinámico, dinámica, proactivo, proactiva, apasionado, apasionada]
   - from: wikipedia
     why: "Chatbots use this far more often than people do. A plainer word is better."
     words:

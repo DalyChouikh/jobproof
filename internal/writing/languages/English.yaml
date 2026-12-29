@@ -6,8 +6,8 @@ one: "in {{.From}}"
 range: "between {{.From}} and {{.To}}"
 length: "{{if .Min}}{{.Min}} to {{end}}{{.Max}} {{if eq .Max 1}}month{{else}}months{{end}}"
 letter_file: "Cover letter"
-letter: {to: "Dear {{.To}},", all: "Dear Hiring Team,", end: "Kind regards,"}
-mail: {to: "Dear {{.To}},", all: "Hello,", end: "Kind regards,"}
+letter: {to: "Dear {{.To}},", company: "Dear {{.Company}} Hiring Team,", all: "Dear Hiring Team,", end: "Kind regards,"}
+mail: {to: "Dear {{.To}},", company: "Dear {{.Company}} Hiring Team,", all: "Hello,", end: "Kind regards,"}
 start: "I can start {{.Start}}{{if .Length}} and stay for {{.Length}}{{end}}."
 talk: "I'd be glad to talk about it with you."
 subject: "Application for {{.Title}}"

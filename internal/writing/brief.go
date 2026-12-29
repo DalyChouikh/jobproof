@@ -31,7 +31,9 @@ type About struct {
 	Open      []verdict.Note // what the ad leaves open
 	AppliedOn string
 	Profile   *profile.Profile
-	HasLetter bool      // a cover letter exists already
+	HasLetter bool   // a cover letter exists already
+	Headline  string // of the user's closest resume, for a new one
+	Summary   string
 	Earlier   []Earlier // what the user wrote for other jobs
 	Now       time.Time
 }
@@ -128,6 +130,14 @@ func (b *Brief) collect() error {
 			b.fact(e.Name(), "%s", l)
 		}
 	}
+	if b.Order.Kind == Summary {
+		if s := b.about.Headline; s != "" {
+			b.fact("The headline of their own resume", "%s", s)
+		}
+		for _, s := range posting.Sentences(b.about.Summary) {
+			b.fact("The summary of their own resume", "%s", s)
+		}
+	}
 	if s := p.Study; s != nil && s.School != "" {
 		b.fact("", "Studies at %s until %s", s.School, s.Until)
 	}
@@ -156,7 +166,7 @@ func (b *Brief) collect() error {
 // Subject is empty for what goes into a form.
 func (b *Brief) Subject() string {
 	switch b.Order.Kind {
-	case Answer, Email:
+	case Answer, Email, Summary:
 		return ""
 	case Letter:
 		return fill(b.in.Subject, map[string]any{"Title": b.Title})
@@ -172,6 +182,8 @@ func (b *Brief) Start() string {
 		return b.wrap(b.letterGaps())
 	case Answer:
 		return strings.Join(b.gaps(), "\n\n")
+	case Summary:
+		return JoinTop(b.about.Headline, b.about.Summary)
 	case Email:
 		return b.wrap(b.gaps())
 	}
@@ -180,10 +192,16 @@ func (b *Brief) Start() string {
 
 // wrap adds the greeting, the end and the name, which no AI has to write.
 func (b *Brief) wrap(paragraphs []string) string {
-	if b.Order.Kind == Answer {
+	switch b.Order.Kind {
+	case Answer:
 		return strings.Join(paragraphs, "\n\n")
+	case Summary:
+		if len(paragraphs) < 2 {
+			return JoinTop("", strings.Join(paragraphs, " "))
+		}
+		return JoinTop(strings.TrimRight(paragraphs[0], "."), strings.Join(paragraphs[1:], " "))
 	}
-	hello, bye := b.in.greet(b.Order)
+	hello, bye := b.in.greet(b.Order, b.Company)
 	if len(paragraphs) > 0 {
 		paragraphs[0] = b.in.afterGreeting(paragraphs[0])
 	}
@@ -193,6 +211,15 @@ func (b *Brief) wrap(paragraphs []string) string {
 	}
 	return strings.Join(append(append([]string{hello}, paragraphs...), bye+"\n"+name), "\n\n")
 }
+
+// Top splits the text of a Summary into its two parts.
+func Top(text string) (headline, summary string) {
+	headline, summary, _ = strings.Cut(text, "\n\n")
+	return strings.TrimSpace(headline), strings.TrimSpace(summary)
+}
+
+// JoinTop is the text of a Summary.
+func JoinTop(headline, summary string) string { return headline + "\n\n" + summary }
 
 func (b *Brief) letterGaps() []string {
 	reason := ended(b.Order.Why)

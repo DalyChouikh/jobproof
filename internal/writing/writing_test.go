@@ -317,11 +317,97 @@ func TestADraftHasToProveItself(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 	text := b.Text(d)
-	if !strings.HasPrefix(text, "Dear Hiring Team,\n\nI take the bus every day. Acme GmbH plans") || !strings.HasSuffix(text, "stay for 4 to 6 months. I'd be glad to talk about it with you.\n\nKind regards,\nSami Ben Ali") {
+	if !strings.HasPrefix(text, "Dear Acme Hiring Team,\n\nI take the bus every day. Acme GmbH plans") || !strings.HasSuffix(text, "stay for 4 to 6 months. I'd be glad to talk about it with you.\n\nKind regards,\nSami Ben Ali") {
 		t.Errorf("%s", text)
 	}
 	if got := b.Proofs(d)[2].From; !slices.Equal(got, []string{"Backend intern, Contoso: “Built an API in Go for 12 warehouses”"}) {
 		t.Errorf("%q", got)
+	}
+}
+
+func TestTheGreetingNamesTheReader(t *testing.T) {
+	for _, x := range []struct{ language, to, company, letter, mail string }{
+		{"English", "", "Acme GmbH", "Dear Acme Hiring Team,", "Dear Acme Hiring Team,"},
+		{"English", "Ms Weber", "Acme GmbH", "Dear Ms Weber,", "Dear Ms Weber,"},
+		{"English", "", "", "Dear Hiring Team,", "Hello,"},
+		{"German", "", "Acme GmbH", "Sehr geehrtes Team von Acme,", "Sehr geehrtes Team von Acme,"},
+		{"German", "Frau Weber", "Acme GmbH", "Sehr geehrte Frau Weber,", "Sehr geehrte Frau Weber,"},
+		{"Spanish", "", "Acme GmbH", "Estimado equipo de Acme:", "Estimado equipo de Acme:"},
+		{"French", "", "Acme GmbH", "Madame, Monsieur,", "Bonjour,"},
+	} {
+		for kind, want := range map[Kind]string{Letter: x.letter, Application: x.mail} {
+			a := about(person())
+			a.Posting.Company = x.company
+			b, err := New(Order{Kind: kind, Language: x.language, To: x.to}, a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, _, _ := strings.Cut(b.Start(), "\n"); got != want {
+				t.Errorf("%s %s to %q at %q: %q", x.language, kind, x.to, x.company, got)
+			}
+		}
+	}
+}
+
+func top(t *testing.T) *Brief {
+	t.Helper()
+	a := about(person())
+	a.Headline, a.Summary = "Software Engineering Student | Backend", "Student who built an API for 12 warehouses. Looks for an internship in backend work."
+	b, err := New(Order{Kind: Summary, Use: []string{"Backend intern, Contoso"}}, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func TestTheTopOfAResumeHasToProveItself(t *testing.T) {
+	b := top(t)
+	for text, want := range map[string][]string{
+		"Software Engineering Student | Go, PostgreSQL\n\nBuilt an API in Go for 12 warehouses at Contoso. Can start between February and March 2027.":            nil,
+		"Senior Go Expert\n\nBuilt an API in Go for 12 warehouses.":                                                                                               {"Expert"},
+		"Backend Student | Kubernetes\n\nBuilt an API for 50 warehouses.":                                                                                         {"Kubernetes", "50"},
+		"Software Engineering Student who built many things with Go and PostgreSQL and wants to build many more of these things every day\n\nBuilt an API in Go.": {"Software Engineering Student who built many things with Go and PostgreSQL and wants to build many more of these things every day"},
+	} {
+		got := fixes(b.Check(text))
+		slices.Sort(got)
+		slices.Sort(want)
+		if !slices.Equal(got, want) {
+			t.Errorf("%q: got %q, want %q", text, got, want)
+		}
+	}
+	if got := tips(b.Check("Student | Go\n\nI built an API in Go for my team.")); !slices.Equal(got, []string{"I", "my"}) {
+		t.Errorf("%q", got)
+	}
+	d := &Draft{[]Sentence{{"Student | Go.", 1, []string{"F1"}, ""}, {"Built an API in Go.", 2, []string{"F2"}, ""}, {"Looks for an internship.", 3, []string{"F2"}, ""}}}
+	if headline, summary := Top(b.Text(d)); headline != "Student | Go" || summary != "Built an API in Go. Looks for an internship." {
+		t.Errorf("%q\n%q", headline, summary)
+	}
+	if _, err := KindOf("summary"); err == nil {
+		t.Error("the top of a resume is offered as a text of its own")
+	}
+}
+
+func TestThePromptHasTheAdviceAndTheStyleOfTheUser(t *testing.T) {
+	p := person()
+	p.Sample = "Hi Karim, the bus was late again. I counted."
+	b, err := New(Order{Kind: Letter}, about(p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	prompt := b.Prompt(nil, nil)
+	for _, want := range []string{"University of Kassel tells applicants: Pick the two to four points", "I counted.", "take no fact from it"} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("the prompt has no %q", want)
+		}
+	}
+	if strings.Contains(prompt, "greet them by their name") {
+		t.Error("the prompt has advice that only the user can follow")
+	}
+	if got := fixes(b.Check("Karim takes the bus.\n\nHe knows Karim.")); !slices.Contains(got, "Karim") {
+		t.Errorf("the sample counts as a fact: %q", got)
+	}
+	if prompt := top(t).Prompt(nil, nil); !strings.Contains(prompt, "Write a first draft of the headline and the summary of a resume") || !strings.Contains(prompt, "(The headline of their own resume): Software Engineering Student | Backend") || strings.Contains(prompt, "in the first person") {
+		t.Errorf("%s", prompt)
 	}
 }
 
@@ -393,7 +479,7 @@ func TestTheGuideIsWhole(t *testing.T) {
 			}
 		}
 	}
-	for _, k := range Kinds {
+	for _, k := range append(slices.Clone(Kinds), Summary) {
 		if len(Tips(k, true)) == 0 {
 			t.Errorf("no tip for %s", k)
 		}

@@ -6,8 +6,8 @@ one: "im {{.From}}"
 range: "zwischen {{.From}} und {{.To}}"
 length: "{{if .Min}}{{.Min}} bis {{end}}{{.Max}} {{if eq .Max 1}}Monat{{else}}Monate{{end}}"
 letter_file: "Anschreiben"
-letter: {to: "{{if .Woman}}Sehr geehrte {{.To}}{{else if .Man}}Sehr geehrter {{.To}}{{else}}Guten Tag {{.To}}{{end}},", all: "Sehr geehrte Damen und Herren,", end: "Mit freundlichen Grüßen"}
-mail: {to: "{{if .Woman}}Sehr geehrte {{.To}}{{else if .Man}}Sehr geehrter {{.To}}{{else}}Guten Tag {{.To}}{{end}},", all: "Guten Tag,", end: "Mit freundlichen Grüßen"}
+letter: {to: "{{if .Woman}}Sehr geehrte {{.To}}{{else if .Man}}Sehr geehrter {{.To}}{{else}}Guten Tag {{.To}}{{end}},", company: "Sehr geehrtes Team von {{.Company}},", all: "Sehr geehrte Damen und Herren,", end: "Mit freundlichen Grüßen"}
+mail: {to: "{{if .Woman}}Sehr geehrte {{.To}}{{else if .Man}}Sehr geehrter {{.To}}{{else}}Guten Tag {{.To}}{{end}},", company: "Sehr geehrtes Team von {{.Company}},", all: "Guten Tag,", end: "Mit freundlichen Grüßen"}
 start: "Ich kann {{.Start}} anfangen{{if .Length}} und {{.Length}} bleiben{{end}}."
 talk: "Ich freue mich auf ein Gespräch mit Ihnen."
 subject: "Bewerbung als {{.Title}}"

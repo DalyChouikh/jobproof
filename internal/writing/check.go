@@ -37,6 +37,13 @@ type Finding struct {
 	Link  string `json:"link,omitempty"`
 }
 
+func (f Finding) Line() string {
+	if f.Words == "" {
+		return f.Why
+	}
+	return "“" + f.Words + "”: " + f.Why
+}
+
 // known is what may stand in a text without anybody having made it up.
 type known struct {
 	user    string // told by the user
@@ -228,6 +235,11 @@ func (b *Brief) checkFacts(text string, fix func(string, string, ...any)) {
 	for _, name := range b.strangers(withoutGreeting(text)) {
 		fix(name, unproven)
 	}
+	if b.Order.Kind == Summary {
+		if headline, _ := Top(text); utf8.RuneCountInString(headline) > longestHeadline {
+			fix(headline, "This headline is longer than one line. Keep what counts for this job.")
+		}
+	}
 }
 
 func says(text string, words []string) string {
@@ -262,17 +274,22 @@ func withoutGreeting(text string) string {
 	return text
 }
 
-// strangers are names that nobody mentioned. German writes every noun like a name, so
-// there it looks only at words such as "OpenAI" or "IBM".
+// strangers are names that nobody mentioned. German writes every noun like a name, and so
+// do headlines, so there it looks only at words such as "OpenAI" or "IBM".
 func (b *Brief) strangers(text string) []string {
 	var out []string
+	headline := ""
+	if b.Order.Kind == Summary {
+		headline, _ = Top(text)
+	}
 	for _, s := range posting.Sentences(text) {
 		first := true
+		everyNoun := b.Order.Language == "German" || headline != "" && strings.Contains(headline, s)
 		for _, w := range word.FindAllString(s, -1) {
 			w = strings.TrimRight(contraction.ReplaceAllString(w, ""), ".'’-&")
 			starts := first
 			first = false
-			if !looksLikeName(w, starts, b.Order.Language == "German") || b.knowsName(w) || slices.Contains(out, w) {
+			if !looksLikeName(w, starts, everyNoun) || b.knowsName(w) || slices.Contains(out, w) {
 				continue
 			}
 			out = append(out, w)
