@@ -83,6 +83,10 @@ func (l *look) row(chosen bool, s string) string {
 
 func (l *look) hint(s string, width int) string { return l.dim.Width(width).Render(s) }
 
+func (l *look) item(sign, text string, width int) string {
+	return lipgloss.JoinHorizontal(lipgloss.Top, sign+" ", lipgloss.NewStyle().Width(max(1, width-margin)).Render(oneLine(text)))
+}
+
 func (l *look) input() textinput.Model {
 	m := textinput.New()
 	m.Prompt = "› "

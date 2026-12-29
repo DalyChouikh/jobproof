@@ -21,7 +21,7 @@ func (r *Reader) devJobs(ctx context.Context, p *posting.Posting, host string) e
 		return err
 	}
 	p.URL = strings.TrimSuffix(p.URL, ".md")
-	if gone(p, pg.status, p.Source) {
+	if gone(p, pg, p.Source) {
 		return nil
 	}
 	md := string(pg.body)

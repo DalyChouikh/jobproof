@@ -26,9 +26,11 @@ const (
 	OnSite Workplace = "onsite"
 )
 
-// WorkplaceOf understands the labels of job sites, such as "OnSite" and "on-site".
+var joints = strings.NewReplacer("-", "", "_", "", " ", "")
+
+// WorkplaceOf understands the labels of job sites, such as "OnSite", "on-site" and "on_site".
 func WorkplaceOf(label string) Workplace {
-	switch w := Workplace(strings.ToLower(strings.ReplaceAll(label, "-", ""))); w {
+	switch w := Workplace(strings.ToLower(joints.Replace(label))); w {
 	case Remote, Hybrid, OnSite:
 		return w
 	}

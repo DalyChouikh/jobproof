@@ -5,8 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,6 +13,7 @@ import (
 
 	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/source"
+	"github.com/DalyChouikh/jobproof/internal/source/sourcetest"
 )
 
 const page = `<html><head><title>Backend Intern</title><script type="application/ld+json">{"@type":"JobPosting","title":"Backend Intern","datePosted":"2026-12-10","hiringOrganization":{"name":"Acme"},"jobLocation":{"address":{"addressLocality":"Berlin","addressCountry":"DE"}},"description":"<p>You write services in Go with Docker.</p><p>Fluent German is a must.</p><p>Good English skills.</p><p>Duration: 6 months. Start: March 2027.</p><p>We have a nice office in the middle of the city, and a small team that likes to share what it knows.</p>"}</script></head><body></body></html>`
@@ -30,15 +29,9 @@ func start(t *testing.T) *run {
 	t.Setenv("JOBPROOF_HOME", filepath.Join(dir, "jobproof"))
 	t.Setenv("HOME", dir)
 	t.Setenv("USERPROFILE", dir)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(page)) }))
-	t.Cleanup(srv.Close)
 	now := func() time.Time { return time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC) }
 	r := source.New("test")
-	empty := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write([]byte(`<html><body><div id="root"></div></body></html>`))
-	}))
-	t.Cleanup(empty.Close)
-	r.Now, r.Base = now, map[string]string{"acme.example.com": srv.URL, "empty.example.com": empty.URL}
+	r.Now, r.Client.Transport = now, sourcetest.Sites{"acme.example.com": sourcetest.Page(page), "empty.example.com": sourcetest.Page(`<html><body><div id="root"></div></body></html>`)}
 	return &run{t, &App{Version: "1.2.3", Now: now, Reader: r}}
 }
 

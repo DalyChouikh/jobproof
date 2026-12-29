@@ -1,14 +1,16 @@
-// Package source opens a job link. It prefers the employer's official job feed,
-// and falls back to reading the page.
+// Package source opens a job link. It prefers the employer's official job feed, then
+// reads the page, and last looks at the page through the user's own browser.
 package source
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/http/cookiejar"
 	"net/url"
 	"regexp"
 	"strings"
@@ -18,19 +20,26 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/posting"
 )
 
-const maxBody = 64 << 20 // one large company's job list on Ashby is 15 MB
+const (
+	maxBody  = 64 << 20 // one large company's job list on Ashby is 15 MB
+	mostHops = 5
+)
+
+// Browser shows a page the way a person sees it, for pages that stay empty without one.
+type Browser interface {
+	Open(ctx context.Context, link string) (address, content string, err error)
+}
 
 type Reader struct {
 	Client    *http.Client
 	Now       func() time.Time
 	UserAgent string
-	// Base replaces "https://" hosts in tests: host → server address.
-	Base map[string]string
+	Browser   Browser // nil on a computer without a usable one
 }
 
 func New(version string) *Reader {
 	return &Reader{
-		Client:    &http.Client{Timeout: 25 * time.Second},
+		Client:    &http.Client{Timeout: 25 * time.Second, CheckRedirect: checkRedirect},
 		Now:       time.Now,
 		UserAgent: "jobproof/" + version + " (+https://github.com/DalyChouikh/jobproof)",
 	}
@@ -38,29 +47,71 @@ func New(version string) *Reader {
 
 var ErrNeverOpened = errors.New("LinkedIn doesn't allow automatic reading, so jobproof never opens it")
 
-type page struct {
-	status int
-	final  *url.URL
-	body   []byte
+var ErrGeneralPage = errors.New("this is a general page, not one job. Open the job and copy its own link")
+
+func neverOpened(host string) bool {
+	host = strings.ToLower(host)
+	return host == "linkedin.com" || strings.HasSuffix(host, ".linkedin.com") || host == "lnkd.in"
 }
 
+func checkRedirect(next *http.Request, before []*http.Request) error {
+	if neverOpened(next.URL.Hostname()) {
+		return ErrNeverOpened
+	}
+	if len(before) >= 10 {
+		return errors.New("it sends me in circles")
+	}
+	return nil
+}
+
+type page struct {
+	status        int
+	final         *url.URL
+	body          []byte
+	contentType   string
+	asksForPerson bool
+}
+
+const secondTry = 700 * time.Millisecond
+
+// get asks once more after a hiccup of the site or the connection.
 func (r *Reader) get(ctx context.Context, link, accept string) (page, error) {
-	u, err := url.Parse(link)
-	if err != nil {
-		return page{}, err
+	pg, err := r.getOnce(ctx, link, accept)
+	if !hiccup(pg, err) {
+		return pg, err
 	}
-	if to, ok := r.Base[u.Host]; ok {
-		t, _ := url.Parse(to)
-		u.Scheme, u.Host = t.Scheme, t.Host
+	select {
+	case <-ctx.Done():
+		return page{}, ctx.Err()
+	case <-time.After(secondTry):
+		return r.getOnce(ctx, link, accept)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+}
+
+func hiccup(pg page, err error) bool {
+	if err == nil {
+		return pg.status == http.StatusBadGateway || pg.status == http.StatusServiceUnavailable || pg.status == http.StatusGatewayTimeout
+	}
+	var broken *net.OpError
+	return !slow(err) && (errors.As(err, &broken) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.EOF))
+}
+
+func slow(err error) bool {
+	var ne net.Error
+	return errors.As(err, &ne) && ne.Timeout() || errors.Is(err, context.DeadlineExceeded)
+}
+
+func (r *Reader) getOnce(ctx context.Context, link, accept string) (page, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, nil)
 	if err != nil {
 		return page{}, err
 	}
 	req.Header.Set("User-Agent", r.UserAgent)
 	req.Header.Set("Accept", accept)
 	req.Header.Set("Accept-Language", "en;q=0.9, *;q=0.5")
-	res, err := r.Client.Do(req)
+	client := *r.Client
+	client.Jar, _ = cookiejar.New(nil) // some sites go in circles until their cookie comes back
+	res, err := client.Do(req)
 	if err != nil {
 		return page{}, err
 	}
@@ -69,38 +120,7 @@ func (r *Reader) get(ctx context.Context, link, accept string) (page, error) {
 	if err != nil {
 		return page{}, err
 	}
-	return page{res.StatusCode, res.Request.URL, b}, nil
-}
-
-var trackers = regexp.MustCompile(`^(utm_.*|ref|refid|source|src|gh_src|lever-source|lever-origin|trk|fbclid|gclid|mc_.*)$`)
-
-// Clean removes tracking from a link, so that the same job has the same address.
-func Clean(link string) (string, error) {
-	link = strings.TrimSpace(link)
-	if !strings.Contains(link, "://") {
-		link = "https://" + link
-	}
-	u, err := url.Parse(link)
-	if err != nil || u.Host == "" || !strings.Contains(u.Host, ".") {
-		return "", fmt.Errorf("%q isn't a link", link)
-	}
-	if u.Scheme != "https" && u.Scheme != "http" {
-		return "", fmt.Errorf("only web links work, not %s", u.Scheme)
-	}
-	if ip := net.ParseIP(u.Hostname()); ip != nil && (ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast()) {
-		return "", errors.New("this link points to a private address")
-	}
-	u.Host, u.Fragment, u.User = strings.ToLower(u.Host), "", nil
-	q := u.Query()
-	for k := range q {
-		if trackers.MatchString(strings.ToLower(k)) {
-			q.Del(k)
-		}
-	}
-	u.RawQuery = q.Encode()
-	u.Path = strings.TrimSuffix(u.Path, "/")
-	u.Path = strings.TrimSuffix(strings.TrimSuffix(u.Path, "/application"), "/apply")
-	return u.String(), nil
+	return page{res.StatusCode, res.Request.URL, b, res.Header.Get("Content-Type"), res.Header.Get("Cf-Mitigated") == "challenge"}, nil
 }
 
 // Read opens a link and returns the job. A page that can't be read is not an
@@ -110,42 +130,90 @@ func (r *Reader) Read(ctx context.Context, link string) (*posting.Posting, error
 	if err != nil {
 		return nil, err
 	}
-	u, _ := url.Parse(link)
-	host := strings.TrimPrefix(u.Host, "www.")
-	p := &posting.Posting{URL: link, Status: posting.Unknown}
-	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
-	switch {
-	case host == "linkedin.com" || strings.HasSuffix(host, ".linkedin.com") || host == "lnkd.in":
-		return nil, ErrNeverOpened
-	case devJobs.MatchString(host) && len(parts) == 2 && parts[0] == "jobs":
-		err = r.devJobs(ctx, p, host)
-	case host == "jobs.ashbyhq.com" && len(parts) >= 2:
-		err = r.ashby(ctx, p, parts[0], parts[1])
-	case (host == "jobs.lever.co" || host == "jobs.eu.lever.co") && len(parts) >= 2:
-		err = r.lever(ctx, p, host, parts[0], parts[1])
-	case personioHost.MatchString(host) && len(parts) >= 2 && parts[0] == "job":
-		err = r.personio(ctx, p, host, parts[1])
-	default:
-		err = r.webPage(ctx, p)
-	}
-	if err != nil {
-		var ne net.Error
-		if errors.As(err, &ne) || errors.Is(err, context.DeadlineExceeded) {
-			p.Status, p.StatusProof = posting.Unknown, "the page didn't load: "+shortErr(err)
-			return p, nil
+	address := link
+	var p *posting.Posting
+	for hop := 0; ; hop++ {
+		u, _ := url.Parse(link)
+		if neverOpened(u.Hostname()) {
+			return nil, ErrNeverOpened
 		}
-		return nil, err
+		var next hopTo
+		if p, next, err = r.look(ctx, u); err != nil {
+			return r.failed(ctx, address, err)
+		}
+		if next.link == "" || next.link == link || hop == mostHops {
+			break
+		}
+		if link = next.link; next.moved {
+			address = link
+		}
 	}
+	p.URL = address
 	r.finish(p)
 	return p, nil
 }
 
-func shortErr(err error) string {
-	var ue *url.Error
-	if errors.As(err, &ue) {
-		err = ue.Err
+// hopTo is where a link leads: the page moved, or it shows the job from elsewhere.
+type hopTo struct {
+	link  string
+	moved bool
+}
+
+// look tries the official feed first. A feed can miss a job that has a page all the
+// same, so the page has the last word when a feed doesn't know the job.
+func (r *Reader) look(ctx context.Context, u *url.URL) (*posting.Posting, hopTo, error) {
+	p := &posting.Posting{URL: u.String(), Status: posting.Unknown}
+	read := feed(u)
+	if read == nil {
+		next, err := r.webPage(ctx, p, r.Browser)
+		return p, next, err
 	}
-	return err.Error()
+	feedErr := read(r, ctx, p)
+	if feedErr == nil && p.Text != "" || ctx.Err() != nil {
+		return p, hopTo{}, feedErr
+	}
+	open := r.Browser
+	if p.Status == posting.Closed {
+		open = nil
+	}
+	seen := &posting.Posting{URL: p.URL, Company: p.Company, Status: posting.Unknown}
+	next, err := r.webPage(ctx, seen, open)
+	switch {
+	case p.Status == posting.Closed && (err != nil || seen.Status != posting.Open || !looksLikeJob(seen.Text)):
+		return p, hopTo{}, nil
+	case err != nil && feedErr == nil:
+		return p, hopTo{}, nil
+	}
+	return seen, next, err
+}
+
+func (r *Reader) failed(ctx context.Context, address string, err error) (*posting.Posting, error) {
+	switch {
+	case errors.Is(err, ErrNeverOpened):
+		return nil, ErrNeverOpened
+	case errors.Is(err, ErrGeneralPage):
+		return nil, ErrGeneralPage
+	case errors.Is(ctx.Err(), context.Canceled):
+		return nil, ctx.Err()
+	}
+	return &posting.Posting{URL: address, Status: posting.Unknown, StatusProof: why(err)}, nil
+}
+
+func why(err error) string {
+	var name *net.DNSError
+	var certificate *tls.CertificateVerificationError
+	var request *url.Error
+	switch {
+	case errors.As(err, &name) && name.IsNotFound:
+		return "I can't find this site; check the link and your internet connection"
+	case slow(err):
+		return "the site took too long to answer"
+	case errors.As(err, &certificate):
+		return "the site's security certificate isn't valid"
+	case errors.As(err, &request):
+		err = request.Err
+	}
+	return "the page didn't load: " + err.Error()
 }
 
 var remote = regexp.MustCompile(`(?i)\bremote\b`)
@@ -158,8 +226,7 @@ func (r *Reader) finish(p *posting.Posting) {
 	if remote.MatchString(p.Location) {
 		p.Remote = true
 	}
-	today := r.Now().Format("2006-01-02")
-	if p.Status == posting.Open && p.Deadline != "" && p.Deadline < today {
+	if p.Status == posting.Open && p.Deadline != "" && p.Deadline < r.today() {
 		p.Status, p.StatusProof = posting.Closed, "the deadline was "+p.Deadline
 	}
 	if p.Status == posting.Open {
@@ -169,6 +236,16 @@ func (r *Reader) finish(p *posting.Posting) {
 	}
 }
 
+func joined(parts ...string) string {
+	var out []string
+	for _, s := range parts {
+		if s = strings.TrimSpace(s); s != "" && !(len(out) > 0 && out[len(out)-1] == s) {
+			out = append(out, s)
+		}
+	}
+	return strings.Join(out, ", ")
+}
+
 func first(l []string) string {
 	if len(l) == 0 {
 		return ""
@@ -176,10 +253,16 @@ func first(l []string) string {
 	return l[0]
 }
 
+const humanCheck = "the page asks for a human check, so I didn't go further"
+
 // gone handles the answers that mean "no job here". It returns true when the
 // posting is settled.
-func gone(p *posting.Posting, status int, who string) bool {
+func gone(p *posting.Posting, pg page, who string) bool {
+	status := pg.status
 	switch {
+	case pg.asksForPerson:
+		p.StatusProof = humanCheck
+		return true
 	case status == http.StatusNotFound || status == http.StatusGone:
 		p.Status, p.StatusProof = posting.Closed, fmt.Sprintf("the page is gone (%d) on %s", status, who)
 		return true
@@ -193,8 +276,10 @@ func gone(p *posting.Posting, status int, who string) bool {
 	return false
 }
 
+func (r *Reader) today() string { return r.Now().Format("2006-01-02") }
+
 func (r *Reader) seenToday(p *posting.Posting, proof string) {
-	p.Status, p.StatusProof, p.SeenOn = posting.Open, proof, r.Now().Format("2006-01-02")
+	p.Status, p.StatusProof, p.SeenOn = posting.Open, proof, r.today()
 }
 
 func title(slug string) string {
@@ -204,7 +289,8 @@ func title(slug string) string {
 	}
 	w := strings.FieldsFunc(s, func(c rune) bool { return c == '-' || c == '_' || c == ' ' })
 	for i := range w {
-		w[i] = strings.ToUpper(w[i][:1]) + w[i][1:]
+		letters := []rune(w[i])
+		w[i] = strings.ToUpper(string(letters[:1])) + string(letters[1:])
 	}
 	return strings.Join(w, " ")
 }

@@ -297,17 +297,13 @@ func (j *job) quote(s string, width int) string {
 	return strings.Join(lines, "\n")
 }
 
-func (j *job) item(sign, text string, width int) string {
-	return lipgloss.JoinHorizontal(lipgloss.Top, sign+" ", lipgloss.NewStyle().Width(max(1, width-margin)).Render(oneLine(text)))
-}
-
 func (j *job) warnings(width int) []string {
 	var out []string
 	for _, w := range j.record.Verdict.Warnings {
-		out = append(out, j.item(j.look.unsure.Render("!"), w, width))
+		out = append(out, j.look.item(j.look.unsure.Render("!"), w, width))
 	}
 	for _, x := range j.record.AppliedHere {
-		out = append(out, j.item(j.look.unsure.Render("!"), fmt.Sprintf("You already applied to %s: %s (%s)", x.Company, x.Title, strings.ToLower(x.Status)), width))
+		out = append(out, j.look.item(j.look.unsure.Render("!"), fmt.Sprintf("You already applied to %s: %s (%s)", x.Company, x.Title, strings.ToLower(x.Status)), width))
 	}
 	if out == nil {
 		return nil
@@ -318,7 +314,7 @@ func (j *job) warnings(width int) []string {
 func (j *job) dropped(width int) []string {
 	var out []string
 	for _, d := range j.record.Verdict.Dropped {
-		out = append(out, j.item("-", d.What+": "+d.Why, width))
+		out = append(out, j.look.item("-", d.What+": "+d.Why, width))
 	}
 	if out == nil {
 		return nil
@@ -329,7 +325,7 @@ func (j *job) dropped(width int) []string {
 func (j *job) questions(width int) []string {
 	var out []string
 	for _, n := range j.record.Verdict.Notes {
-		out = append(out, j.item("-", n.Question, width))
+		out = append(out, j.look.item("-", n.Question, width))
 	}
 	if out == nil {
 		return nil

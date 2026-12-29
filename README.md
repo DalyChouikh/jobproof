@@ -127,12 +127,15 @@ When an ad asks for "AWS, GCP or Azure", one of them is enough. Lacking a skill 
 
 | Site | How |
 | --- | --- |
-| Germany, France and Spain Dev Jobs | Their text version |
-| Ashby, Lever, Personio | The company's own job feed |
-| Other career pages | The page itself, if it works without a browser |
+| Greenhouse, Ashby, Lever, Personio, BambooHR, Workable | The company's own job feed, also when a Greenhouse or Ashby job is shown on the company's own site |
+| Germany, France, Spain and Poland Dev Jobs | Their text version |
+| Other career pages, such as SmartRecruiters, Teamtailor or Recruitee | The page itself |
+| Pages that stay empty without a browser | Opened out of sight in the Chrome, Edge, Brave, Chromium or Vivaldi you already have |
 | LinkedIn | Never opened. Paste the text instead |
 
-For a page it can't read, paste the ad: `jobproof check <link> --text ad.txt --title "…" --company "…"`
+Paste the link as you got it: from an email, with tracking, or in the middle of a sentence. A PDF works too.
+
+Some pages stay closed: those that ask for a sign-in or a human check, as Workday often does, and sites that refuse automatic reading. jobproof respects that. The app then offers to open the page in your browser, so that you can copy its text. In a command, give the text yourself: `jobproof check <link> --text ad.txt --title "…" --company "…"`
 
 ## Your data
 
@@ -140,7 +143,7 @@ Everything stays in one folder on your computer: `profile.yaml`, `career.yaml`, 
 
 Your resume stays where it is. jobproof remembers its path and what you confirmed, and leaves out your phone number, address, birth date, nationality and photo.
 
-jobproof itself connects only to the job page you give it. For a full check, your AI gets the text of the ad and nothing about you. It gets your resume only if you ask for that in the setup, and then the whole text, under that AI's terms. An agent that runs jobproof sees what jobproof prints.
+jobproof itself connects only to the job page you give it, and to the job system behind that page. When a page needs a browser, jobproof starts yours for a few seconds with an empty profile, so the page sees none of your logins, cookies or history. For a full check, your AI gets the text of the ad and nothing about you. It gets your resume only if you ask for that in the setup, and then the whole text, under that AI's terms. An agent that runs jobproof sees what jobproof prints.
 
 ## What's not there yet
 

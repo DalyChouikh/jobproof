@@ -12,12 +12,12 @@ import (
 )
 
 func (r *Reader) ashby(ctx context.Context, p *posting.Posting, org, id string) error {
-	p.Source = "Ashby"
+	p.Source, p.Company = "Ashby", title(org)
 	pg, err := r.get(ctx, "https://api.ashbyhq.com/posting-api/job-board/"+url.PathEscape(org)+"?includeCompensation=true", "application/json")
 	if err != nil {
 		return err
 	}
-	if gone(p, pg.status, "Ashby") {
+	if gone(p, pg, "Ashby") {
 		return nil
 	}
 	var list struct {
@@ -45,7 +45,7 @@ func (r *Reader) ashby(ctx context.Context, p *posting.Posting, org, id string) 
 		if !strings.EqualFold(j.ID, id) {
 			continue
 		}
-		p.Title, p.Company, p.Location, p.Employment = j.Title, title(org), j.Location, j.EmploymentType
+		p.Title, p.Location, p.Employment = j.Title, j.Location, j.EmploymentType
 		for _, l := range j.SecondaryLocations {
 			p.Location += "; " + l.Location
 		}
@@ -66,7 +66,6 @@ func (r *Reader) ashby(ctx context.Context, p *posting.Posting, org, id string) 
 		r.seenToday(p, "it is in "+p.Company+"'s own list of open jobs today")
 		return nil
 	}
-	p.Company = title(org)
 	p.Status, p.StatusProof = posting.Closed, "it is no longer in "+p.Company+"'s own list of open jobs"
 	return nil
 }

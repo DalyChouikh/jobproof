@@ -1,11 +1,12 @@
-// Package document reads the text of a resume file. It only reads: the file stays
-// where it is, and nothing leaves the computer.
+// Package document reads the text of a file, such as a resume. It only reads: the file
+// stays where it is, and nothing leaves the computer.
 package document
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net/url"
 	"os"
@@ -142,9 +143,13 @@ func readPDF(path string) (string, []string, error) {
 	if err != nil {
 		return "", nil, err
 	}
+	return PDF(f, info.Size())
+}
+
+func PDF(f io.ReaderAt, size int64) (text string, links []string, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), readingTime)
 	defer cancel()
-	d, err := pdf.ExtractWithOptions(ctx, f, info.Size(), pdf.Options{IncludeAnnotations: true})
+	d, err := pdf.ExtractWithOptions(ctx, f, size, pdf.Options{IncludeAnnotations: true})
 	switch {
 	case errors.Is(err, pdf.ErrPasswordRequired):
 		return "", nil, errors.New("needs a password; save a copy without one")
@@ -153,7 +158,6 @@ func readPDF(path string) (string, []string, error) {
 	case err != nil:
 		return "", nil, errors.New("isn't a working PDF file; " + exportAgain)
 	}
-	var links []string
 	pictures := 0
 	for _, p := range d.Pages {
 		pictures += p.ImageCount
@@ -163,7 +167,7 @@ func readPDF(path string) (string, []string, error) {
 			}
 		}
 	}
-	text := d.Text()
+	text = d.Text()
 	if strings.TrimSpace(text) == "" {
 		if pictures > 0 {
 			return "", nil, errors.New("is a scan: a picture without text; " + exportAgain)
