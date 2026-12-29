@@ -143,6 +143,16 @@ func (c *Checker) Assess(p *posting.Posting) Assessment {
 	return assess(p, nil, nil, c.profile, c.now())
 }
 
+// Again decides on a tracked job with the profile of today, and changes nothing. It
+// returns false when the job was never checked.
+func (c *Checker) Again(j *store.Job) (Assessment, bool) {
+	old, ok := Stored(j)
+	if !ok {
+		return Assessment{}, false
+	}
+	return assess(old.Posting, old.Reading, old.Verdict.Dropped, c.profile, c.now()), true
+}
+
 // Keep puts a posting that a search found in the tracker.
 func (c *Checker) Keep(p *posting.Posting) (*Outcome, error) { return c.quick(p) }
 
