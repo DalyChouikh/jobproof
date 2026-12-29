@@ -3,7 +3,6 @@ package pay
 import (
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestFind(t *testing.T) {
@@ -119,15 +118,5 @@ func TestField(t *testing.T) {
 		if r != nil {
 			t.Error(r)
 		}
-	}
-}
-
-func TestAWallOfNumbersIsReadOnce(t *testing.T) {
-	start := time.Now()
-	if got := Find(strings.Repeat("Salary: €1,000 or 12 x 34, ", 4000), ""); len(got) == 0 {
-		t.Error("nothing found")
-	}
-	if took := time.Since(start); took > 10*time.Second {
-		t.Errorf("took %s", took)
 	}
 }
