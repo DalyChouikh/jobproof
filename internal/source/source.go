@@ -290,7 +290,7 @@ func gone(p *posting.Posting, pg page, who string) bool {
 	return false
 }
 
-func (r *Reader) today() string { return r.Now().Format("2006-01-02") }
+func (r *Reader) today() string { return r.Now().Format(time.DateOnly) }
 
 func (r *Reader) seenToday(p *posting.Posting, proof string) {
 	p.Status, p.StatusProof, p.SeenOn = posting.Open, proof, r.today()

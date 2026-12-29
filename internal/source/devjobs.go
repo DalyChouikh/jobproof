@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/DalyChouikh/jobproof/internal/posting"
 	"github.com/DalyChouikh/jobproof/internal/when"
@@ -134,7 +135,7 @@ func (r *Reader) devJobs(ctx context.Context, p *posting.Posting, host string) e
 		p.StatusProof = p.Source + " doesn't say that the job is open"
 		return nil
 	}
-	limit := r.Now().AddDate(0, 0, -7).Format("2006-01-02")
+	limit := r.Now().AddDate(0, 0, -7).Format(time.DateOnly)
 	switch {
 	case p.SeenOn == "":
 		p.StatusProof = p.Source + " lists it, but doesn't say when it last checked the employer's site"

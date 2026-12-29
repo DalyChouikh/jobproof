@@ -293,7 +293,7 @@ func highest(r verdict.Result, checked int) (int, string) {
 }
 
 func age(p *posting.Posting, now time.Time) int {
-	d, err := time.Parse("2006-01-02", p.PostedOn)
+	d, err := time.Parse(time.DateOnly, p.PostedOn)
 	if err != nil {
 		return 0
 	}
@@ -305,7 +305,7 @@ func age(p *posting.Posting, now time.Time) int {
 			break
 		}
 	}
-	if s, err := time.Parse("2006-01-02", p.SeenOn); err == nil && now.Sub(s).Hours()/24 <= 10 {
+	if s, err := time.Parse(time.DateOnly, p.SeenOn); err == nil && now.Sub(s).Hours()/24 <= 10 {
 		loss = min(loss, 5)
 	}
 	return loss

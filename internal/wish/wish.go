@@ -32,7 +32,7 @@ type Wish struct {
 }
 
 func Of(u *profile.Profile, now time.Time) Wish {
-	w := Wish{Looking: u.Looking, Areas: u.Areas, Places: u.Places, Never: u.Rules.Never, Since: now.AddDate(0, 0, -u.Rules.HideAfterDays).Format("2006-01-02")}
+	w := Wish{Looking: u.Looking, Areas: u.Areas, Places: u.Places, Never: u.Rules.Never, Since: now.AddDate(0, 0, -u.Rules.HideAfterDays).Format(time.DateOnly)}
 	for _, c := range append([]string{u.Country}, u.WorkIn...) {
 		if c != "" && !slices.Contains(w.Home, c) {
 			w.Home = append(w.Home, c)

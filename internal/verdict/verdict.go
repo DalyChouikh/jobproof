@@ -490,7 +490,7 @@ func (r *Result) warn(p *posting.Posting, f facts.Facts, ai *reading.Reading, u 
 		r.Warnings = append(r.Warnings, fmt.Sprintf("The posting tries to give orders to an AI; I ignored them: %q", o))
 	}
 	if p.PostedOn != "" {
-		if d, err := time.Parse("2006-01-02", p.PostedOn); err == nil {
+		if d, err := time.Parse(time.DateOnly, p.PostedOn); err == nil {
 			if days := int(now.Sub(d).Hours() / 24); days > u.Rules.HideAfterDays && p.Status != posting.Open {
 				r.Warnings = append(r.Warnings, fmt.Sprintf("It was posted %d days ago and nobody confirms that it's still open", days))
 			}

@@ -10,6 +10,7 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/reading"
 	"github.com/DalyChouikh/jobproof/internal/store"
 	"github.com/DalyChouikh/jobproof/internal/verdict"
+	"github.com/DalyChouikh/jobproof/internal/when"
 )
 
 const (
@@ -82,7 +83,7 @@ func (a *App) print(o *check.Outcome) {
 	}
 	fmt.Fprint(w, "\n\n")
 	for _, r := range v.Rows {
-		fmt.Fprintf(w, "  %s %-13s  %s\n", a.paint(colors[r.Level], marks[r.Level]), r.Check, r.Why)
+		fmt.Fprintf(w, "  %s %-13s  %s\n", a.paint(colors[r.Level], marks[r.Level]), r.Check, when.InWords(r.Why))
 		if r.Quote != "" && r.Level != verdict.Can {
 			fmt.Fprintf(w, "                   %s\n", a.paint(dim, "“"+shorten(r.Quote, 220)+"”"))
 		}
@@ -141,7 +142,7 @@ func (a *App) print(o *check.Outcome) {
 func describeApplied(j *store.Job) string {
 	s := fmt.Sprintf("%s (job %d, %s", j.Title, j.ID, strings.ToLower(j.Status))
 	if j.AppliedOn != "" {
-		s += ", applied " + j.AppliedOn
+		s += ", applied " + when.InWords(j.AppliedOn)
 	}
 	return s + ")"
 }
