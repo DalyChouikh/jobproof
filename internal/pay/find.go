@@ -13,7 +13,7 @@ const (
 	money  = `(?:USD|CAD|AUD|NZD|SGD|HKD)\s?\$|R\$|CA\$|C\$|US\$|A\$|AU\$|NZ\$|S\$|HK\$|[$€£₹¥₩₺₪₦₴]|(?:EUR|USD|GBP|CHF|CAD|AUD|NZD|SGD|HKD|TND|MAD|DZD|EGP|SEK|NOK|DKK|PLN|CZK|HUF|RON|TRY|AED|SAR|QAR|ILS|INR|JPY|CNY|KRW|BRL|MXN|ZAR|NGN|KES|UAH|euros?|dollars?|dinars?|zł|DT)\b`
 	// one amount with its currency on either side or on none: "$95.4K", "1200 €", "250,000"
 	amount = `(` + money + `)?\s?(` + number + `)(\s?[kK]\b)?(?:\s?(` + money + `))?`
-	joint  = `\s*(?:-|–|—|to|and|bis|und|à|a|et|y|e|até)\s*`
+	joint  = `\s*(?:-|–|—|to|and|bis|und|à|a|et|y|e|até|tot|en)\s*`
 )
 
 var (
@@ -24,25 +24,27 @@ var (
 
 	payWord = regexp.MustCompile(`(?i)(salar|salaire|gehalt|vergütung|entlohnung|verdienst|rémunér|gratification|indemnité de stage|compensation|\bpay\b|pay range|\bpaid\b|\bwages?\b|lohn\b|\bstipend\b|remunera|\bbrut\b|brutto|\bgross\b|\bbruto\b|\bOTE\b|on[- ]target|day rate|daily rate|hourly rate|tagessatz|\bTJM\b|base range)`)
 	// other money in an ad: the company's, and what comes on top of the pay
-	otherMoney = regexp.MustCompile(`(?i)(rais(?:ed|ing)|fund|series [a-h]\b|revenue|turnover|\bARR\b|valu(?:ed|ation)|invest|chiffre d['’]affaires|umsatz|facturación|\bdeals?\b|contract value|budget|\bspen[dt]|\bsav(?:e|ed|ings?)\b|reimburs|expense|allowance|voucher|ticket|\bmeals?\b|lunch|\bfood\b|\bgym\b|sport|training|learning|education|equipment|home[- ]office|remote work|relocation|housing|transport|commut|mobility|internet|\bphone\b|well-?(?:ness|being)|bonus|bonif|prime\b|referral|\bequity\b|stock|\bshares?\b|donat|per (?:user|seat|customer|night)|\bcustomers?\b|\btransactions?\b|zuschuss|budget|weiterbildung|guthaben|remboursement|frais|mutuelle|chèque|cadeau|\bfee\b|\bfine\b|\bprice\b|\bcosts?\b|401)`)
+	otherMoney = regexp.MustCompile(`(?i)(rais(?:ed|ing)|fund|series [a-h]\b|revenue|turnover|\bARR\b|valu(?:ed|ation)|invest|chiffre d['’]affaires|umsatz|facturación|\bdeals?\b|contract value|budget|\bspen[dt]|\bsav(?:e|ed|ings?)\b|reimburs|expense|allowance|voucher|ticket|\bmeals?\b|lunch|\bfood\b|\bgym\b|sport|training|learning|education|equipment|home[- ]office|remote work|relocation|housing|transport|commut|mobility|internet|\bphone\b|well-?(?:ness|being)|bonus|bonif|prime\b|referral|\bequity\b|stock|\bshares?\b|donat|per (?:user|seat|customer|night)|\bcustomers?\b|\btransactions?\b|zuschuss|budget|weiterbildung|guthaben|remboursement|frais|mutuelle|chèque|cadeau|\bfee\b|\bfine\b|\bpremium\b|\bprice\b|\bcosts?\b|401)`)
 
 	periods = []struct {
 		per Per
 		re  *regexp.Regexp
 	}{
-		{Hour, regexp.MustCompile(`(?i)(?:(?:\b(?:per|an|a|par|pro|die|por|la|each)|/|de l['’])\s*(?:hours?|hr|h|heure|stunde|std|hora)\b|\bhourly|stündlich|stundenlohn)`)},
-		{Day, regexp.MustCompile(`(?i)(?:(?:\b(?:per|a|par|pro|por|each)|/)\s*(?:day|jour|tag|día|dia)\b|\b(?:daily|day) rate|tagessatz|\bTJM\b)`)},
+		{Hour, regexp.MustCompile(`(?i)(?:(?:\b(?:per|an|a|par|pro|die|por|la|each)|/|de l['’])\s*(?:hours?|hr|h|heure|stunde|std|hora|uur)\b|\bhourly|stündlich|stundenlohn)`)},
+		{Day, regexp.MustCompile(`(?i)(?:(?:\b(?:per|a|par|pro|por|each)|/)\s*(?:day|jour|tag|dag|día|dia)\b|\b(?:daily|day) rate|tagessatz|\bTJM\b)`)},
 		{Week, regexp.MustCompile(`(?i)(?:(?:\b(?:per|a|par|pro|por|each)|/)\s*(?:week|semaine|woche|semana)\b|\bweekly)`)},
-		{Month, regexp.MustCompile(`(?i)(?:(?:\b(?:per|a|par|pro|im|por|al|each)|/)\s*(?:months?|mo|mois|monat|mes|mês)\b|\bmonthly|mensuel|monatlich|mensual|mensa(?:l|is)\b)`)},
-		{Year, regexp.MustCompile(`(?i)(?:(?:\b(?:per|a|par|pro|im|por|al|each)|/)\s*(?:years?|yr|an|année|jahr|año|ano)\b|\bannual|\bannuel|\byearly|\bjährlich|jahres(?:gehalt|brutto)|\bp\.\s?a\.|\bper annum|\banual)`)},
+		{Month, regexp.MustCompile(`(?i)(?:(?:\b(?:per|a|par|pro|im|por|al|each)|/)\s*(?:months?|mo|mois|monat|maand|mes|mês)\b|\bmonthly|mensuel|monatlich|mensual|mensa(?:l|is)\b)`)},
+		{Year, regexp.MustCompile(`(?i)(?:(?:\b(?:per|a|par|pro|im|por|al|each)|/)\s*(?:years?|yr|an|année|jahr|jaar|año|ano)\b|\bannual|\bannuel|\byearly|\bjährlich|jahres(?:gehalt|brutto)|\bp\.\s?a\.|\bper annum|\banual)`)},
 	}
 
+	// "40 hours per week" and "30 days of holiday per year" say nothing about the pay
+	otherCount = regexp.MustCompile(`(?i)\d+\s*-?\s*(?:hours?|hrs?|h|heures?|stunden|std|horas?|uur|days?|jours?|tage|días|dagen|weeks?|wochen|semaines?)\b(?: \pL+){0,3}\s*(?:per|a|an|each|/|par|pro|por|im)\s*(?:day|week|month|year|jour|semaine|mois|an|année|tag|woche|monat|jahr|semana|mes|año|dag|maand|jaar)\b`)
 	commission = regexp.MustCompile(`(?i)^\W*commissions?\W*$`)
 	netWord    = regexp.MustCompile(`(?i)(\bnet\b|\bnets?\b|\bnetto\b|\bneto\b|after tax)`)
 	targetWord = regexp.MustCompile(`(?i)(\bOTE\b|on[- ]target|with commission|incl\w* (?:commission|variable))`)
 	fromWord   = regexp.MustCompile(`(?i)(?:\bfrom|starting(?: at| from)?|\bminimum(?: \pL+){0,3} of|at least|à partir d['e’]\s?|\bdès|\bab|\bdesde|a partir de|mindestens)\s*$`)
 	upToWord   = regexp.MustCompile(`(?i)(?:up to|\bmax(?:imum|\.)?(?: of)?|jusqu['’](?:à|a)|bis zu|hasta|até)\s*$`)
-	clause     = regexp.MustCompile(`(?i)[+;,(]|\bplus\b|\band\b|\bund\b|\bet\b|\by\b`)
+	clause     = regexp.MustCompile(`(?i)[+;,(•|]|\bplus\b|\band\b|\bund\b|\bet\b|\by\b`)
 	filler     = regexp.MustCompile(`(?i)[^\pL\d]+`)
 )
 
@@ -50,6 +52,7 @@ const (
 	near     = 60 // letters around an amount that say what it is
 	heading  = 60
 	fewWords = 2
+	widest   = 10 // how many times more the end of a range can be than its start
 )
 
 // Find returns the amounts in a sentence that are the job's pay. The heading above
@@ -104,7 +107,7 @@ func amounts(s string) []found {
 	}
 	doubles := map[int][]int{}
 	for _, at := range double.FindAllStringSubmatchIndex(s, -1) {
-		if currencyOf(s, at, 1, 4, 5, 8) != "" {
+		if least, most := ends(s, at); currencyOf(s, at, 1, 4, 5, 8) != "" && most <= widest*least {
 			doubles[at[0]] = at
 		}
 	}
@@ -156,26 +159,27 @@ func amounts(s string) []found {
 	return out
 }
 
+// ends reads both amounts of "$160k - 240k" and of "$390 - $400k".
+func ends(s string, at []int) (least, most float64) {
+	thousandsToo := group(s, at, 7) != ""
+	least, most = value(group(s, at, 2), group(s, at, 3) != ""), value(group(s, at, 6), thousandsToo)
+	if thousandsToo && least < 1000 {
+		least *= 1000
+	}
+	return min(least, most), max(least, most)
+}
+
 func (f *found) fill(s string, at []int, doubled bool) {
-	plus := 5
 	f.Min = value(group(s, at, 2), group(s, at, 3) != "")
 	f.Currency = currencyOf(s, at, 1, 4)
 	f.Max = f.Min
 	if doubled {
-		plus = 9
-		thousandsToo := group(s, at, 7) != ""
-		f.Max = value(group(s, at, 6), thousandsToo)
-		if thousandsToo && f.Min < 1000 {
-			f.Min *= 1000
-		}
+		f.Min, f.Max = ends(s, at)
 		f.Currency = currencyOf(s, at, 1, 4, 5, 8)
-		if f.Max < f.Min {
-			f.Min, f.Max = f.Max, f.Min
-		}
 		return
 	}
 	switch {
-	case group(s, at, plus) != "" || fromWord.MatchString(f.before):
+	case group(s, at, 5) != "" || fromWord.MatchString(f.before):
 		f.Max = 0
 	case upToWord.MatchString(f.before):
 		f.Min = 0
@@ -224,6 +228,7 @@ func untilClause(s string) string {
 }
 
 func period(s string) Per {
+	s = otherCount.ReplaceAllString(s, " ")
 	first, per := len(s)+1, Per("")
 	for _, p := range periods {
 		if at := p.re.FindStringIndex(s); at != nil && at[0] < first {
