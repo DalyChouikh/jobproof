@@ -1,6 +1,6 @@
 # jobproof
 
-Give it a link to a job. It tells you if you can really apply, and shows the sentence that proves it.
+It finds jobs that fit you, or takes a link you have. For each job it tells you if you can really apply, and shows the sentence that proves it.
 
 ```
 $ jobproof check https://jobs.example.com/northwind/backend-intern
@@ -43,12 +43,13 @@ That opens the app. It starts with your resume:
 
 No resume? Pick your skills from a list and add your projects by hand.
 
-Then paste a link to a job and read the proof. For each job you also see which of your projects proves which skill, what is missing, and which of your resumes to send. The app keeps your list of jobs, with their status and history. Every key you can press is shown at the bottom.
+Then press `n` to find jobs, or paste a link to one, and read the proof. For each job you also see which of your projects proves which skill, what is missing, and which of your resumes to send. The app keeps your list of jobs, with their status and history. Every key you can press is shown at the bottom.
 
 Everything also works as a command, for scripts and AI agents:
 
 ```
 jobproof setup           # the same setup, like a chat
+jobproof find            # new jobs that fit you
 jobproof check <link>
 jobproof check --ai <link>   # your own AI reads the ad too
 jobproof list
@@ -63,6 +64,23 @@ When can you start, and how long can it last?
 I understood: You can start from February to April 2027, for 4 to 6 months.
 Is that right? Say yes, or type it again:
 ```
+
+## Finding jobs
+
+jobproof asks these places for jobs that fit your setup, and checks every one of them the same way as a link you paste:
+
+| Place | What it has |
+| --- | --- |
+| Companies in your list | Every open job of the companies whose Greenhouse, Ashby, Lever or Personio jobs you checked before, straight from them |
+| [Germany](https://germanydevjobs.com), [France](https://francedevjobs.com), [Spain](https://spain-devjobs.com) and [Poland Dev Jobs](https://poland-devjobs.com) | Tech jobs in these countries and Austria, seen on the employer's own site |
+| [Arbeitnow](https://www.arbeitnow.com) | Jobs of the last days, mostly in Germany |
+| [Himalayas](https://himalayas.app) and [Jobicy](https://jobicy.com) | Remote jobs |
+
+All of them let programs read their jobs. The best come first, one job on several sites is shown once, and jobs you already have are left out. Add the ones you like to your list, or hide them for good. If a site doesn't answer, jobproof says so instead of showing you less without a word.
+
+A job that you "can't apply" to stays in its own tab with the reason, so that you can see if the reason is wrong. Each site is asked once an hour at most.
+
+It looks for software, data, AI and IT jobs only.
 
 ## Nothing invented
 
@@ -133,6 +151,7 @@ When an ad asks for "AWS, GCP or Azure", one of them is enough. Lacking a skill 
 | --- | --- |
 | Greenhouse, Ashby, Lever, Personio, BambooHR, Workable | The company's own job feed, also when a Greenhouse or Ashby job is shown on the company's own site |
 | Germany, France, Spain and Poland Dev Jobs | Their text version |
+| Himalayas, Jobicy | Their public list for programs |
 | Other career pages, such as SmartRecruiters, Teamtailor or Recruitee | The page itself |
 | Pages that stay empty without a browser | Opened out of sight in the Chrome, Edge, Brave, Chromium or Vivaldi you already have |
 | LinkedIn | Never opened. Paste the text instead |
@@ -143,11 +162,11 @@ Some pages stay closed: those that ask for a sign-in or a human check, as Workda
 
 ## Your data
 
-Everything stays in one folder on your computer: `profile.yaml`, `career.yaml`, `facts.md` and `rules.yaml`, which you can edit, and `tracker.db` with your jobs. `jobproof setup --show` tells you where it is. Set `JOBPROOF_HOME` to use another folder. `jobproof export` writes all your jobs as JSON or CSV.
+Everything stays in one folder on your computer: `profile.yaml`, `career.yaml`, `facts.md` and `rules.yaml`, which you can edit, `tracker.db` with your jobs, and `search.json` with the last search. `jobproof setup --show` tells you where it is. Set `JOBPROOF_HOME` to use another folder. `jobproof export` writes all your jobs as JSON or CSV.
 
 Your resume stays where it is. jobproof remembers its path and what you confirmed, and leaves out your phone number, address, birth date, nationality and photo.
 
-jobproof itself connects only to the job page you give it, and to the job system behind that page. When a page needs a browser, jobproof starts yours for a few seconds with an empty profile, so the page sees none of your logins, cookies or history. For a full check, jobproof sends your AI the text of the ad and nothing about you. Codex adds your own `AGENTS.md` by itself, if you have one. Your AI gets your resume only if you ask for that in the setup, and then the whole text, under that AI's terms. An agent that runs jobproof sees what jobproof prints.
+jobproof itself connects only to the job page you give it, to the job system behind that page, and, when you search, to the places listed above. In a search they see the kind of work and the countries you look or live in, and nothing else about you. When a page needs a browser, jobproof starts yours for a few seconds with an empty profile, so the page sees none of your logins, cookies or history. For a full check, jobproof sends your AI the text of the ad and nothing about you. Codex adds your own `AGENTS.md` by itself, if you have one. Your AI gets your resume only if you ask for that in the setup, and then the whole text, under that AI's terms. An agent that runs jobproof sees what jobproof prints.
 
 ## What's not there yet
 
@@ -155,7 +174,7 @@ jobproof itself connects only to the job page you give it, and to the job system
 - It doesn't write a resume or a letter for you.
 - It can't read a scanned resume or an old `.doc` file. Export it as PDF or `.docx`.
 - It reads ads in English, German, French and Spanish.
-- It doesn't search for jobs yet. That's next.
+- The search knows the places listed above, not every job on the internet, and only software, data, AI and IT jobs.
 - Only Claude Code, Codex, OpenCode 1 and the Antigravity CLI can do the full check from inside jobproof. Others can use the skill.
 - The skill uses the shared skill format, but it hasn't been tried in every agent. If it goes wrong in yours, please open an issue with the job link.
 

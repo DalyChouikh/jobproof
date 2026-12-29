@@ -101,7 +101,7 @@ func (c *checking) open(link string) tea.Cmd {
 	c.link, c.cancel, c.since, c.trouble = link, cancel, c.env.Now(), ""
 	env := c.env
 	return tea.Batch(c.wait.Tick, func() tea.Msg {
-		checker, err := check.New(env.Dir, env.Reader, env.Now)
+		checker, err := env.checker()
 		if err != nil {
 			return checkedMsg{link: link, err: err}
 		}
@@ -114,7 +114,7 @@ func (c *checking) read(p check.Pasted) tea.Cmd {
 	c.cancel = func() {}
 	env := c.env
 	return func() tea.Msg {
-		checker, err := check.New(env.Dir, env.Reader, env.Now)
+		checker, err := env.checker()
 		if err != nil {
 			return checkedMsg{link: p.Link, err: err}
 		}
@@ -224,13 +224,7 @@ func (c *checking) waysOn(err error) []setup.Option {
 func (c *checking) show() tea.Cmd {
 	c.askText("")
 	c.openInBrowser = true
-	show, link := c.env.Show, c.link
-	return func() tea.Msg {
-		if show(link) != nil {
-			return noticeMsg{"I couldn't start your browser. Open the link there yourself.", true}
-		}
-		return nil
-	}
+	return c.env.visit(c.link)
 }
 
 func (c *checking) back() tea.Cmd {

@@ -21,6 +21,7 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/source"
 	"github.com/DalyChouikh/jobproof/internal/store"
 	"github.com/DalyChouikh/jobproof/internal/verdict"
+	"github.com/DalyChouikh/jobproof/internal/wish"
 )
 
 const (
@@ -137,6 +138,40 @@ func (in Pasted) posting(now time.Time) (*posting.Posting, error) {
 	}
 	return p, nil
 }
+
+// Assess decides on a posting with the fixed rules, and leaves the tracker alone.
+func (c *Checker) Assess(p *posting.Posting) Assessment {
+	return assess(p, nil, nil, c.profile, c.now())
+}
+
+// Keep puts a posting that a search found in the tracker.
+func (c *Checker) Keep(p *posting.Posting) (*Outcome, error) { return c.quick(p) }
+
+// Skip remembers that the user doesn't want this job, so that no search shows it again.
+func (c *Checker) Skip(p *posting.Posting) error {
+	o, err := c.quick(p)
+	if err != nil {
+		return err
+	}
+	st, err := store.Open(c.dir, c.now)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	_, err = st.SetStatus(o.Job.ID, store.Skipped, "")
+	return err
+}
+
+// Preview shows a job that isn't in the tracker the way a tracked one is shown.
+func (a Assessment) Preview() *Record {
+	p := a.Posting
+	return &Record{
+		Assessment: a, Checked: true, Links: []string{p.URL},
+		Job: &store.Job{URL: p.URL, Title: p.Title, Company: p.Company, Location: p.Location, PostedOn: p.PostedOn, Deadline: p.Deadline, Score: a.Score.Total, Verdict: string(a.Verdict.Verdict)},
+	}
+}
+
+func (c *Checker) Wish() wish.Wish { return wish.Of(c.profile, c.now()) }
 
 func (c *Checker) PreferredAI() string { return c.profile.AI.Use }
 

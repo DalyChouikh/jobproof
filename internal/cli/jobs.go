@@ -35,12 +35,11 @@ func (a *App) list(args []string) error {
 			return usageError{err}
 		}
 	}
-	if *level != "" {
-		f.Verdict = strings.ReplaceAll(strings.ToLower(*level), "-", "_")
-		if verdict.Level(f.Verdict).Label() == "" {
-			return usageError{errors.New("--verdict is can_apply, ask_first or cant_apply")}
-		}
+	wanted, err := levelOf(*level)
+	if err != nil {
+		return err
 	}
+	f.Verdict = string(wanted)
 	st, err := a.tracker()
 	if err != nil {
 		return err

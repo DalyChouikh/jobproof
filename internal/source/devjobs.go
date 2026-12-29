@@ -2,16 +2,76 @@ package source
 
 import (
 	"context"
+	"encoding/xml"
+	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/DalyChouikh/jobproof/internal/posting"
 	"github.com/DalyChouikh/jobproof/internal/when"
+	"github.com/DalyChouikh/jobproof/internal/wish"
 )
 
 var devJobs = regexp.MustCompile(`^(germanydevjobs|francedevjobs|spain-devjobs|poland-devjobs)\.com$`)
 
 var devNames = map[string]string{"germanydevjobs.com": "Germany Dev Jobs", "francedevjobs.com": "France Dev Jobs", "spain-devjobs.com": "Spain Dev Jobs", "poland-devjobs.com": "Poland Dev Jobs"}
+
+var devBoards = []struct {
+	host      string
+	countries []string
+}{
+	{"germanydevjobs.com", []string{"DE", "AT"}}, {"francedevjobs.com", []string{"FR"}}, {"spain-devjobs.com", []string{"ES"}}, {"poland-devjobs.com", []string{"PL"}},
+}
+
+// searchDevJobs picks jobs from the board's list of addresses, which names the title
+// but not the place, and reads the pages of those. The list is newest first.
+func (r *Reader) searchDevJobs(ctx context.Context, w wish.Wish, host string, known []string) Haul {
+	var h Haul
+	var list struct {
+		URL []struct {
+			Loc string `xml:"loc"`
+		} `xml:"url"`
+	}
+	if err := r.load(ctx, "https://"+host+"/sitemaps/jobs.xml", "application/xml, text/xml", func(b []byte) error { return xml.Unmarshal(b, &list) }); err != nil {
+		h.stop(ctx, err)
+		return h
+	}
+	var first, later []string
+	for _, x := range list.URL {
+		link, slug, ok := strings.Cut(x.Loc, "https://"+host+"/jobs/")
+		if !ok || link != "" || slices.Contains(known, x.Loc) {
+			continue
+		}
+		switch w.Order(slug) {
+		case wish.First:
+			first = append(first, x.Loc)
+		case wish.Later:
+			later = append(later, x.Loc)
+		}
+	}
+	links := append(first, later...)
+	h.Unread = max(0, len(links)-mostRead)
+	pages := inParallel(links[:len(links)-h.Unread], func(link string) *posting.Posting {
+		p := &posting.Posting{URL: link, Status: posting.Unknown}
+		if err := r.devJobs(ctx, p, host); err != nil {
+			return nil
+		}
+		return p
+	})
+	failed := 0
+	for _, p := range pages {
+		if p == nil {
+			failed++
+			continue
+		}
+		h.add(r, w, p)
+	}
+	if failed > 0 && ctx.Err() == nil {
+		h.Problem = fmt.Sprintf("%d of %d job pages didn't load", failed, len(pages))
+	}
+	return h
+}
 
 // devJobs reads the plain-text copy (".md") that these boards offer for every job.
 func (r *Reader) devJobs(ctx context.Context, p *posting.Posting, host string) error {

@@ -80,11 +80,19 @@ func (r *Reader) get(ctx context.Context, link, accept string) (page, error) {
 	if !hiccup(pg, err) {
 		return pg, err
 	}
+	if !wait(ctx, secondTry) {
+		return page{}, ctx.Err()
+	}
+	return r.getOnce(ctx, link, accept)
+}
+
+// wait returns false when there is nothing to wait for any more.
+func wait(ctx context.Context, d time.Duration) bool {
 	select {
 	case <-ctx.Done():
-		return page{}, ctx.Err()
-	case <-time.After(secondTry):
-		return r.getOnce(ctx, link, accept)
+		return false
+	case <-time.After(d):
+		return true
 	}
 }
 
@@ -218,7 +226,13 @@ func why(err error) string {
 
 var remote = regexp.MustCompile(`(?i)\bremote\b`)
 
+// htmlLeft finds an ad that its board escaped twice.
+var htmlLeft = regexp.MustCompile(`</(?:p|li|ul|div|strong|h\d)>`)
+
 func (r *Reader) finish(p *posting.Posting) {
+	if htmlLeft.MatchString(p.Text) {
+		p.Text = posting.HTMLText(strings.ReplaceAll(p.Text, "\n", "<br>"))
+	}
 	p.Text, p.Title, p.Company, p.Location = posting.Tidy(p.Text), posting.Tidy(p.Title), posting.Tidy(p.Company), posting.Tidy(p.Location)
 	if len(p.Countries) == 0 {
 		p.Countries = place.Find(p.Location)

@@ -7,16 +7,20 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/DalyChouikh/jobproof/internal/posting"
 	_ "github.com/ncruces/go-sqlite3/driver" // SQLite in pure Go
 )
 
-var Statuses = []string{"To apply", "Applied", "Screening", "Interview", "Technical test", "Offer", "Accepted", "Rejected", "Withdrawn", "Skipped", "Closed"}
+const Skipped = "Skipped"
+
+var Statuses = []string{"To apply", "Applied", "Screening", "Interview", "Technical test", "Offer", "Accepted", "Rejected", "Withdrawn", Skipped, "Closed"}
 
 var appliedStatuses = map[string]bool{"Applied": true, "Screening": true, "Interview": true, "Technical test": true, "Offer": true, "Accepted": true, "Rejected": true, "Withdrawn": true}
 
@@ -134,7 +138,7 @@ func (s *Store) Find(link, company, title, location string) (*Job, error) {
 			return nil, err
 		}
 	}
-	k := same(company, title)
+	k := posting.JobKey(company, title)
 	if k == "" {
 		return nil, nil
 	}
@@ -150,7 +154,7 @@ func (s *Store) Find(link, company, title, location string) (*Job, error) {
 			rows.Close()
 			return nil, err
 		}
-		if !differentCities(at, location) {
+		if !posting.DifferentCities(at, location) {
 			ids = append(ids, id)
 		}
 	}
@@ -172,6 +176,14 @@ func (s *Store) Find(link, company, title, location string) (*Job, error) {
 		}
 	}
 	return nil, nil
+}
+
+func host(link string) string {
+	u, err := url.Parse(link)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimPrefix(u.Hostname(), "www.")
 }
 
 func (s *Store) Get(id int64) (*Job, error) {
@@ -211,7 +223,7 @@ func (s *Store) Check(j *Job) (bool, error) {
 			j.PostedOn = old.PostedOn // the newest date counts: a repost
 		}
 		_, err = tx.Exec(`UPDATE jobs SET source=?, company=?, title=?, location=?, same=?, verdict=?, quick=?, score=?, resume=?, posted_on=?, deadline=?, open=?, text=?, result=?, checked_on=? WHERE id=?`,
-			j.Source, j.Company, j.Title, j.Location, same(j.Company, j.Title), j.Verdict, j.Quick, j.Score, j.Resume, j.PostedOn, j.Deadline, j.Open, j.Text, string(j.Result), j.CheckedOn, j.ID)
+			j.Source, j.Company, j.Title, j.Location, posting.JobKey(j.Company, j.Title), j.Verdict, j.Quick, j.Score, j.Resume, j.PostedOn, j.Deadline, j.Open, j.Text, string(j.Result), j.CheckedOn, j.ID)
 		if err != nil {
 			return false, err
 		}
@@ -235,7 +247,7 @@ func (s *Store) Check(j *Job) (bool, error) {
 
 func insert(tx *sql.Tx, j *Job, outside string) (int64, error) {
 	r, err := tx.Exec(`INSERT INTO jobs(url, source, company, title, location, same, status, verdict, quick, score, resume, posted_on, deadline, open, text, result, notes, applied_on, checked_on, added_on, outside_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		j.URL, j.Source, j.Company, j.Title, j.Location, same(j.Company, j.Title), j.Status, j.Verdict, j.Quick, j.Score, j.Resume, j.PostedOn, j.Deadline, j.Open, j.Text, string(j.Result), j.Notes, j.AppliedOn, j.CheckedOn, j.AddedOn, outside)
+		j.URL, j.Source, j.Company, j.Title, j.Location, posting.JobKey(j.Company, j.Title), j.Status, j.Verdict, j.Quick, j.Score, j.Resume, j.PostedOn, j.Deadline, j.Open, j.Text, string(j.Result), j.Notes, j.AppliedOn, j.CheckedOn, j.AddedOn, outside)
 	if err != nil {
 		return 0, err
 	}
@@ -318,7 +330,13 @@ func (s *Store) History(id int64) ([]Event, error) {
 }
 
 func (s *Store) Links(id int64) ([]string, error) {
-	rows, err := s.db.Query("SELECT url FROM links WHERE job = ? ORDER BY rowid", id)
+	return s.links("SELECT url FROM links WHERE job = ? ORDER BY rowid", id)
+}
+
+func (s *Store) AllLinks() ([]string, error) { return s.links("SELECT url FROM links ORDER BY rowid") }
+
+func (s *Store) links(query string, args ...any) ([]string, error) {
+	rows, err := s.db.Query(query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -336,7 +354,7 @@ func (s *Store) Links(id int64) ([]string, error) {
 
 // Applied fills only what names a job: its number, company, title, status and date.
 func (s *Store) Applied(company string, except int64) ([]*Job, error) {
-	key := companyKey(company)
+	key := posting.CompanyKey(company)
 	if key == "" {
 		return nil, nil
 	}
@@ -351,7 +369,7 @@ func (s *Store) Applied(company string, except int64) ([]*Job, error) {
 		if err := rows.Scan(&j.ID, &j.Company, &j.Title, &j.Status, &j.AppliedOn); err != nil {
 			return nil, err
 		}
-		if appliedStatuses[j.Status] && companyKey(j.Company) == key {
+		if appliedStatuses[j.Status] && posting.CompanyKey(j.Company) == key {
 			out = append(out, &j)
 		}
 	}

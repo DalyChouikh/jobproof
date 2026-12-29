@@ -82,6 +82,8 @@ func (a *App) command(name string) func([]string) error {
 	switch name {
 	case "setup":
 		return a.setup
+	case "find":
+		return a.find
 	case "check":
 		return a.check
 	case "judge":

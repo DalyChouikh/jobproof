@@ -200,8 +200,6 @@ func provenIn(skill string, entries []career.Entry) []string {
 	return out
 }
 
-var halves = map[string][]string{"backend": {"fullstack"}, "frontend": {"fullstack"}, "fullstack": {"backend", "frontend"}}
-
 func area(f facts.Facts, u *profile.Profile) share {
 	switch {
 	case len(u.Areas) == 0:
@@ -216,7 +214,7 @@ func area(f facts.Facts, u *profile.Profile) share {
 		if slices.Contains(u.Areas, a) {
 			return known(1, "%s is what you look for", terms.AreaLabel(a))
 		}
-		if slices.ContainsFunc(halves[a], func(h string) bool { return slices.Contains(u.Areas, h) }) {
+		if terms.CloseArea(a, u.Areas) {
 			close = a
 		}
 	}
