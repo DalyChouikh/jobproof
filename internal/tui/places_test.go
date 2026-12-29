@@ -107,9 +107,9 @@ func TestAListOfJobsCanBecomeAPlaceToLook(t *testing.T) {
 func TestPlaces(t *testing.T) {
 	p := withBoard(t, "Contoso", "Fabrikam")
 	p.do("n")
-	p.sees("All 1", "where I look")
+	p.sees("All 1", "w job sites")
 	p.do("w")
-	p.sees("Where I look for jobs", "▌ [✓] Companies in your list", "[✓] Himalayas", "remote jobs", "a add a site", "space on or off")
+	p.sees("Job sites I look in", "Press a to add your own", "▌ [✓] Companies in your list", "[✓] Himalayas", "remote jobs", "a add a site", "space on or off")
 	p.misses("x remove")
 	p.do("a")
 	p.sees("Which site?", "a search you made there")
@@ -132,6 +132,35 @@ func TestPlaces(t *testing.T) {
 	}
 }
 
+func TestJobSitesFromTheFirstScreen(t *testing.T) {
+	p := withBoard(t, "Contoso", "Fabrikam")
+	p.sees("No jobs yet", "Press w to see the job sites I look in", "w job sites")
+	p.do("w", "a", board+"/jobs", "enter", "enter")
+	p.sees("Added.", "[✓] jobs.example.com")
+	p.do("esc")
+	p.sees("No jobs yet")
+	p.do("n")
+	p.sees("All 3", "Contoso", "Fabrikam")
+}
+
+func TestJobSitesDuringASearch(t *testing.T) {
+	p := withBoard(t, "Contoso", "Fabrikam")
+	h := newHunt(p.env, p.app.look)
+	h.run()
+	first := h.running
+	if keys := keyLine(h.keys(), 80); keys != "w job sites  ·  esc stop" {
+		t.Error(keys)
+	}
+	if h.press("w") == nil || h.running != first {
+		t.Error("looking at the job sites must not stop the search")
+	}
+	h.update(placesMsg{})
+	if h.running != nil || h.start() == nil || h.running == first {
+		t.Error("a change of the job sites must start the search again")
+	}
+	h.stop()
+}
+
 func TestEveryPlaceIsOff(t *testing.T) {
 	p := boards(t)
 	s := p.sources()
@@ -141,7 +170,7 @@ func TestEveryPlaceIsOff(t *testing.T) {
 		}
 	}
 	p.do("n")
-	p.sees("I have no place to look in", "w where I look")
+	p.sees("I have no place to look in", "w job sites")
 	p.do("w", "up", "space", "esc")
 	p.sees("Nothing new fits you right now")
 }

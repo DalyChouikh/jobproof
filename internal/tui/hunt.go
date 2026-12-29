@@ -116,6 +116,9 @@ func (h *hunt) update(msg tea.Msg) tea.Cmd {
 		h.result, h.reports = msg.result, msg.result.Reports
 		h.show()
 	case placesMsg:
+		if h.running != nil {
+			h.stop()
+		}
 		h.result = nil
 	case keptMsg:
 		h.forget(msg.link)
@@ -147,14 +150,14 @@ func (h *hunt) press(name string) tea.Cmd {
 		}
 		return leave("")
 	}
+	if name == "w" {
+		return open(newPlaces(h.env, h.look))
+	}
 	if h.running != nil || h.list.press(name, false) {
 		return nil
 	}
-	switch name {
-	case "r":
+	if name == "r" {
 		return h.run()
-	case "w":
-		return open(newPlaces(h.env, h.look))
 	}
 	x, ok := h.chosen()
 	if !ok {
@@ -197,15 +200,15 @@ func (h *hunt) show() {
 func (h *hunt) keys() []key.Binding {
 	back := bind("esc", "back", "esc")
 	if h.running != nil {
-		return []key.Binding{bind("esc", "stop", "esc")}
+		return []key.Binding{siteKey(), bind("esc", "stop", "esc")}
 	}
-	again, where := bind("r", "search again", "r"), bind("w", "where I look", "w")
+	again, sites := bind("r", "search again", "r"), siteKey()
 	if _, ok := h.chosen(); !ok {
-		return []key.Binding{bind("tab", "verdict", "tab"), again, where, back}
+		return []key.Binding{bind("tab", "verdict", "tab"), again, sites, back}
 	}
 	page := bind("o", "open its page", "o")
 	page.SetEnabled(h.env.Show != nil)
-	return []key.Binding{bind("↑↓", "move", "up", "down"), bind("enter", "read", "enter"), bind("x", "not for me", "x"), page, bind("tab", "verdict", "tab"), again, where, back}
+	return []key.Binding{bind("↑↓", "move", "up", "down"), bind("enter", "read", "enter"), bind("x", "not for me", "x"), page, bind("tab", "verdict", "tab"), again, sites, back}
 }
 
 func (h *hunt) view(width, height int) string {
