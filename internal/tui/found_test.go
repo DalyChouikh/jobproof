@@ -97,6 +97,11 @@ func TestAnAIReadsTheResumeAfterAYes(t *testing.T) {
 	}
 	p.sees("Here is what I found")
 	p.do("enter", "down", "enter")
+	p.sees("Let Test AI read your resume?", "Read this about Test AI first.")
+	if ai.asked > 0 {
+		t.Fatal("the resume was sent before the warning")
+	}
+	p.do("down", "enter")
 	p.sees("Test AI read it too. I dropped 1 of its claims", "Head of Everything")
 	if ai.asked != 1 {
 		t.Errorf("asked %d times", ai.asked)

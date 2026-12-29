@@ -43,7 +43,7 @@ func (c *chooser) askWhich() {
 		}
 	}
 	f := &setup.Field{Ask: "Which AI should read the jobs?", Picked: []string{c.saved.Use}}
-	f.Hint = "I start the program you already use, under your own account. It gets the text of the ad, your skills and the kinds of work you want. Fixed rules still make the decision."
+	f.Hint = "I start the program you already use, under your own account. I send it the text of the ad and nothing about you. Fixed rules still make the decision."
 	if len(options) == 0 {
 		f.Ask, f.Hint = "I found no AI on this computer", "Quick checks work without one. For full checks, install one of these and sign in there once."
 	}

@@ -59,7 +59,7 @@ func TestFullCheck(t *testing.T) {
 	p.do("c", link, "enter")
 	p.sees("ASK FIRST", "Press a for the full check", "a full check with AI")
 	p.do("a")
-	p.sees("Which AI should read the jobs?", "First AI", "Not found: Second AI", "your skills", "No AI, only quick checks")
+	p.sees("Which AI should read the jobs?", "First AI", "Not found: Second AI", "nothing about you", "No AI, only quick checks")
 	p.do("enter")
 	p.sees("When should First AI read a job?", "Read this about First AI first.", "Only when I press a")
 	if ai.asked > 0 {
