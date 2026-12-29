@@ -41,7 +41,7 @@ That opens the app. It starts with your resume:
 2. Check one page with everything it found: jobs, projects, studies, degree, skills, languages and links. Change what is wrong. Nothing is saved before your yes.
 3. Answer what a resume rarely says: what you look for, when you can start, where you want to work and how many days in the office, the least pay you'd accept, where you already may work, and what you never want. You pick from lists and type only what can't be listed.
 
-No resume? Pick your skills from a list and add your projects by hand.
+No resume? Pick your skills from a list and add your projects by hand. Changed one? Press `p` for your profile and let jobproof read the files again.
 
 Then press `n` to find jobs, or paste a link to one, and read the proof. For each job you also see which of your projects proves which skill, what is missing, and which of your resumes to send. The app keeps your list of jobs, with their status and history. Every key you can press is shown at the bottom.
 
@@ -56,6 +56,7 @@ jobproof check --ai <link>   # your own AI reads the ad too
 jobproof resume 12       # which resume to send for job 12, or a new one for it
 jobproof write 12        # a letter, a form answer or an email for job 12
 jobproof list
+jobproof settings        # your AI and its model, and where files go
 jobproof skill install   # teaches your AI agent to use it
 ```
 
@@ -93,9 +94,16 @@ It looks for software, data, AI and IT jobs only.
 
 Press `w` on a job. jobproof shows what this job needs now, and what you have already.
 
-**A resume, only when it helps.** If one of your own resumes says everything you have that the ad names, jobproof tells you to send that one. If it leaves something out, you can make one for this job: pick the jobs, projects and skills that go in, and get it as Word and PDF. Every line is one you wrote. jobproof chooses and sorts, and never rewrites or translates.
+**A resume, only when it helps.** If one of your own resumes says everything you have that the ad names, jobproof tells you to send that one. If it leaves something out, you can make one for this job, as Word and PDF:
 
-**Letters, form answers and emails.** jobproof first asks for what only you know, such as why you want this job. Then you write the text from your own facts, or your own AI writes a first draft from them. Short emails, such as a follow-up, a question about the ad, thanks after an interview or a withdrawal, are ready at once. It writes in English, French, German and Spanish.
+- It starts from your closest resume and keeps its order, its headings and its groups of skills. You pick the jobs, projects and skills that go in.
+- Your lines stay word for word. jobproof chooses and sorts them, and never rewrites or translates. Only the headline and the summary can be new: write them yourself, or let your AI draft them from your facts. You see that draft before it goes in, and a claim that nothing in your profile shows has to go or be confirmed by you.
+- It has two pages at most, or one if you want. When there isn't enough room, what fits the job least stays out, and jobproof tells you what that was.
+- There is one for each job. A new one replaces the old one, and you can remove it. If you changed the Word file yourself, jobproof asks first.
+
+**Made for the programs that read applications.** Most employers use an applicant tracking system (ATS). Guides of such systems and of career services agree on what they read well, and jobproof keeps to it: one column, plain headings, no tables, pictures or text boxes, dates in one form, your contact in the page and not in its header, real lists, and links behind words, such as the badge of a certificate. The tests print a resume and read it back, with every section, date and link. No tool can promise that every ATS reads every file, so look at what the form filled in before you send it.
+
+**Letters, form answers and emails.** jobproof first asks for what only you know, such as why you want this job. Then you write the text from your own facts, or your own AI writes a first draft from them. A letter greets the person the ad names, if you want that, or the company. You can add a text you wrote yourself, such as an old letter, so that drafts sound more like you. Short emails, such as a follow-up, a question about the ad, thanks after an interview or a withdrawal, are ready at once. It writes in English, French, German and Spanish.
 
 Whoever wrote it, the text is checked before it goes out:
 
@@ -123,7 +131,7 @@ jobproof doesn't guess if a text was written by an AI, because nobody can prove 
 jobproof keeps only what it can show you:
 
 - What it says about you is in your file, in your words, or in what you picked. If you let an AI read your resume too, every job, project and skill it names must be in the file, or it's dropped.
-- A resume it makes has only your own lines, and a text for a job is checked against what you told it.
+- In a resume it makes, the lines are your own. Its headline and summary, and every text for a job, are checked against what you told it.
 - Every "can't apply" comes with the sentence that proves it, or with a page that shows the job is closed.
 - The score counts only what the ad states and your profile answers. The rest is shown as "–" and counts neither for nor against you.
 - When something isn't clear, the answer is "ask first", never "can't apply".
@@ -131,6 +139,8 @@ jobproof keeps only what it can show you:
 ## The full check, with your own AI
 
 Without an AI, jobproof reads the ad with fixed rules. That's quick, but sentences are hard for simple rules. If you already use Claude Code, Codex, OpenCode or the Antigravity CLI, it can read the ad too: press `a` on a job in the app, or add `--ai` to `jobproof check`.
+
+You always see which AI and which model works for you, and later which one read an ad or wrote a first draft. Claude Code starts with Opus 5.6 and Codex with GPT-6.3 Astra. Pick another model in your profile (`p`), or with `jobproof settings --model`. OpenCode and Antigravity use the model you picked there.
 
 The verdict still comes from code, and the AI is checked:
 
@@ -199,11 +209,11 @@ Some pages stay closed: those that ask for a sign-in or a human check, as Workda
 
 ## Your data
 
-Everything stays on your computer. One folder has `profile.yaml`, `career.yaml`, `facts.md`, `rules.yaml` and `sources.yaml`, which you can edit, `tracker.db` with your jobs and texts, and `search.json` with the last search. `jobproof setup --show` tells you where it is. Set `JOBPROOF_HOME` to use another folder. `jobproof export` writes all your jobs as JSON or CSV. The letters and resumes it makes are in a folder called `jobproof` in your documents.
+Everything stays on your computer. One folder has `profile.yaml`, `career.yaml`, `facts.md`, `rules.yaml` and `sources.yaml`, which you can edit, `tracker.db` with your jobs and texts, and `search.json` with the last search. `jobproof setup --show` tells you where it is. Set `JOBPROOF_HOME` to use another folder. `jobproof export` writes all your jobs as JSON or CSV. The letters and resumes it makes are in a folder called `jobproof` in your documents. If Windows protects that folder from programs, they go to `jobproof` in your home folder, and jobproof tells you. You can also choose a folder in your profile.
 
-Your resume stays where it is. jobproof remembers its path and what you confirmed, and leaves out your phone number, address, birth date, nationality and photo. The first time you make a letter or a resume, it asks for your name and how to reach you, and keeps what you type.
+Your resume stays where it is. jobproof remembers its path and what you confirmed, and leaves out your street address, birth date, nationality and photo. The first time you make a letter or a resume, it shows the email, phone number and town it finds in your resume, and keeps only those you say yes to.
 
-jobproof itself connects only to the job page you give it, to the job system behind that page, and, when you search, to the places listed above and the sites you added. In a search they see the kind of work and the countries you look or live in, and nothing else about you. When a page needs a browser, jobproof starts yours for a few seconds with an empty profile, so the page sees none of your logins, cookies or history. For a full check, jobproof sends your AI the text of the ad and nothing about you. For a first draft, it sends the ad, what you typed for that text, the lines of the jobs and projects you picked, and your school, start date, languages and the skills that the ad names. It keeps your name and contact out of that. Codex adds your own `AGENTS.md` by itself, if you have one. Your AI gets your resume only if you ask for that in the setup, and then the whole text, under that AI's terms. An agent that runs jobproof sees what jobproof prints.
+jobproof itself connects only to the job page you give it, to the job system behind that page, and, when you search, to the places listed above and the sites you added. In a search they see the kind of work and the countries you look or live in, and nothing else about you. When a page needs a browser, jobproof starts yours for a few seconds with an empty profile, so the page sees none of your logins, cookies or history. For a full check, jobproof sends your AI the text of the ad and nothing about you. For a first draft, it sends the ad, what you typed for that text, the lines of the jobs and projects you picked, and your school, start date, languages and the skills that the ad names. For the headline and summary of a resume, it also sends the ones you have. If you added a text of your own, that goes too. It keeps your name and contact out of that. Codex adds your own `AGENTS.md` by itself, if you have one. Your AI gets your resume only if you ask for that in the setup, and then the whole text, under that AI's terms. An agent that runs jobproof sees what jobproof prints.
 
 ## What's not there yet
 
