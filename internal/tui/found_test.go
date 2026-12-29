@@ -106,3 +106,33 @@ func TestAnAIReadsTheResumeAfterAYes(t *testing.T) {
 		t.Errorf("%+v", u.Career)
 	}
 }
+
+func TestOneBadFileKeepsTheOthersPicked(t *testing.T) {
+	home := atHome(t, "latex.pdf")
+	if err := os.WriteFile(filepath.Join(home, "Downloads", "CV broken.pdf"), []byte("%PDF-1.7 broken"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p := sitDown(t, false)
+	p.do("enter", "space", "down", "space", "enter")
+	p.sees("Which of these are your resumes?", "“CV broken.pdf” isn't a working PDF file", "[✓] CV latex.pdf")
+}
+
+func TestAnEarlierProfileIsKept(t *testing.T) {
+	atHome(t, "latex.pdf")
+	p := sitDown(t, true)
+	s, err := p.env.setup()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Redo("files"); err != nil {
+		t.Fatal(err)
+	}
+	p.open()
+	p.sees("answers and your jobs are kept", "Where is your resume?")
+	p.do("enter", "space", "enter")
+	p.sees("Here is what I found", "English (B2), French (B1)")
+	p.do("enter")
+	if u := p.profile(); u.Study.School != "ISSAT Sousse" || u.Start.From == "" || len(u.Skills) < 15 {
+		t.Errorf("%+v", u)
+	}
+}

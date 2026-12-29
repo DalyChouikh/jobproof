@@ -170,7 +170,7 @@ func (i *interview) save() tea.Cmd {
 }
 
 func (i *interview) finish() tea.Cmd {
-	done := "All set. Press c to check your first job."
+	done := "All set. Press c to check a job."
 	if limits := setup.Limits(i.session.Profile()); limits != "" {
 		done += " Note: " + limits
 	}
@@ -198,7 +198,11 @@ func (i *interview) view(width, height int) string {
 			of = len(setup.Questions())
 		}
 		if at == 0 {
-			head = append(head, i.look.dim.Width(width).Render("Hello! A few questions about you, then I can check any job. Everything stays on this computer."), "")
+			hello := "Hello! A few questions about you, then I can check any job. Everything stays on this computer."
+			if i.session.Profile().Looking != "" {
+				hello = "I can read your resume now, and I only ask what I don't know yet. Your other answers and your jobs are kept."
+			}
+			head = append(head, i.look.dim.Width(width).Render(hello), "")
 		}
 		head = append(head, i.look.bar(at+1, of, progressWidth)+i.look.dim.Render(fmt.Sprintf("  %d of %d", at+1, of)), "")
 	}

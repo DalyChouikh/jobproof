@@ -87,7 +87,11 @@ func (a *App) printList(jobs []*store.Job) {
 		}
 		fmt.Fprintf(a.Out, "%5d  %3s  %s  %-14s  %s · %s\n", j.ID, points, a.paint(colors[level], fmt.Sprintf("%-11s", label)), j.Status, shorten(j.Title, 52), shorten(j.Company, 26))
 	}
-	fmt.Fprintf(a.Out, "%s\n", a.paint(dim, fmt.Sprintf("%d jobs. Details: jobproof show <number>", len(jobs))))
+	count := "1 job"
+	if len(jobs) != 1 {
+		count = fmt.Sprintf("%d jobs", len(jobs))
+	}
+	fmt.Fprintf(a.Out, "%s\n", a.paint(dim, count+". Details: jobproof show <number>"))
 }
 
 func (a *App) show(args []string) error {
