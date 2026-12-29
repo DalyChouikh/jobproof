@@ -8,8 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/DalyChouikh/jobproof/internal/career"
@@ -44,11 +46,13 @@ type Profile struct {
 	Resumes   []Resume   `yaml:"resumes,omitempty" json:"resumes,omitempty"`
 	Links     []string   `yaml:"links,omitempty" json:"links,omitempty"`
 	Contact   Contact    `yaml:"contact,omitempty" json:"-"`
-	AI        AI         `yaml:"ai,omitempty" json:"-"` // for the app and --ai; an agent that asks for the profile is itself the AI
+	Folder    string     `yaml:"folder,omitempty" json:"-"` // for letters and resumes, when it isn't the usual one
+	AI        AI         `yaml:"ai,omitempty" json:"-"`     // for the app and --ai; an agent that asks for the profile is itself the AI
 
 	Skills []string       `yaml:"-" json:"skills"` // kept in facts.md
 	Career []career.Entry `yaml:"-" json:"career"` // kept in career.yaml
 	Rules  Rules          `yaml:"-" json:"rules"`  // kept in rules.yaml
+	Sample string         `yaml:"-" json:"-"`      // kept in my-writing.txt: how the user writes
 }
 
 // AnyOfficeDays is a whole week.
@@ -111,6 +115,12 @@ type Resume struct {
 	Path   string   `yaml:"path,omitempty" json:"path,omitempty"`
 	Skills []string `yaml:"skills,flow,omitempty" json:"skills,omitempty"` // the ones the file names
 	Date   string   `yaml:"date,omitempty" json:"date,omitempty"`          // of the file, when it was read
+	Reader int      `yaml:"reader,omitempty" json:"-"`                     // the career.Version that read it
+}
+
+// Outdated says that reading the resumes again can find more in them.
+func (p *Profile) Outdated() bool {
+	return slices.ContainsFunc(p.Resumes, func(r Resume) bool { return r.Path != "" && r.Reader < career.Version })
 }
 
 // Contact goes under a letter and on top of a resume. The user types it, and no AI gets it.
@@ -119,18 +129,36 @@ type Contact struct {
 	Reach string `yaml:"reach,omitempty"` // email, phone or town, as one line
 }
 
+// Between stands between the ways to reach the user.
+const Between = " · "
+
 // Reach is every way to reach the user, as one line.
 func (p *Profile) Reach() string {
 	ways := p.Links
 	if p.Contact.Reach != "" {
 		ways = append([]string{p.Contact.Reach}, ways...)
 	}
-	return strings.Join(ways, " · ")
+	return strings.Join(ways, Between)
 }
 
 type AI struct {
-	Use    string `yaml:"use,omitempty"`
-	Always bool   `yaml:"always,omitempty"`
+	Use    string            `yaml:"use,omitempty"`
+	Always bool              `yaml:"always,omitempty"`
+	Models map[string]string `yaml:"models,omitempty"` // by AI, when it isn't the usual one
+}
+
+// WithModel forgets the choice for an AI when the model is empty.
+func (a AI) WithModel(id, model string) AI {
+	models := maps.Clone(a.Models)
+	if models == nil {
+		models = map[string]string{}
+	}
+	models[id] = model
+	if model == "" {
+		delete(models, id)
+	}
+	a.Models = models
+	return a
 }
 
 type Rules struct {
@@ -191,6 +219,9 @@ func Load(dir string) (*Profile, error) {
 			}
 		}
 	}
+	if b, err := os.ReadFile(filepath.Join(dir, sampleFile)); err == nil {
+		p.Sample = strings.TrimSpace(string(Clean(b)))
+	}
 	b, err := os.ReadFile(filepath.Join(dir, "profile.yaml"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return p, ErrNone
@@ -249,6 +280,20 @@ func (p *Profile) Save(dir string) error {
 		return err
 	}
 	return saveSkills(filepath.Join(dir, "facts.md"), p.Skills)
+}
+
+const sampleFile = "my-writing.txt"
+
+// SaveSample keeps a text that the user wrote on their own. An empty one takes it away.
+func SaveSample(dir, text string) error {
+	path := filepath.Join(dir, sampleFile)
+	if text = strings.TrimSpace(text); text != "" {
+		return WriteFile(path, text+"\n")
+	}
+	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
 }
 
 // Clean removes what some editors on Windows add: a mark at the start of the file

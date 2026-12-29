@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -70,7 +71,7 @@ func TestFullCheck(t *testing.T) {
 	p.misses("full check with AI")
 	p.do("end")
 	p.sees("the ad doesn't prove it", "Dutch")
-	if got := p.profile().AI; got != (profile.AI{Use: "one"}) || ai.asked != 1 {
+	if got := p.profile().AI; !reflect.DeepEqual(got, profile.AI{Use: "one"}) || ai.asked != 1 {
 		t.Errorf("saved %+v, asked %d times", got, ai.asked)
 	}
 	p.do("r")
@@ -163,7 +164,7 @@ func TestChooseTheAIInTheProfile(t *testing.T) {
 	p.sees("Which AI should read the jobs?")
 	p.do("down", "enter")
 	p.sees("Nobody, only quick checks.")
-	if got := p.profile().AI; got != (profile.AI{}) {
+	if got := p.profile().AI; !reflect.DeepEqual(got, profile.AI{}) {
 		t.Errorf("%+v", got)
 	}
 }
@@ -204,7 +205,7 @@ func TestAnotherAnswerKeepsTheAI(t *testing.T) {
 	want := profile.AI{Use: "one", Always: true}
 	p.choose(want)
 	p.do("p", "down", "down", "enter", "france", "enter", "enter", "enter")
-	if u := p.profile(); u.AI != want || !strings.Contains(u.Country, "FR") {
+	if u := p.profile(); !reflect.DeepEqual(u.AI, want) || !strings.Contains(u.Country, "FR") {
 		t.Errorf("%+v in %s", u.AI, u.Country)
 	}
 }

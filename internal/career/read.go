@@ -169,6 +169,9 @@ func wordsOf(lines []line) []string {
 	return out
 }
 
+// Version goes up when Read finds more in the same file.
+const Version = 2
+
 // Read finds what a resume says, with fixed rules.
 func Read(file, text string, links []link.Link, now time.Time) Found {
 	f := Found{File: file, Skills: terms.FindSkills(text), links: links}
