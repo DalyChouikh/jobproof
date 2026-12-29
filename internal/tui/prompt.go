@@ -256,6 +256,9 @@ func (p *prompt) options(width, height int) string {
 	n := p.count()
 	if n == 0 {
 		if p.query() == "" {
+			if p.field.Check(nil) == nil {
+				return p.look.dim.Render("  Nothing here yet. Type one above, or press enter to go on without.")
+			}
 			return p.look.dim.Render("  Nothing here yet. Type it above, then press enter.")
 		}
 		return p.look.dim.Render("  Nothing matches. Press esc to see everything.")
