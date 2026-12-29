@@ -99,3 +99,15 @@ You get a course in AWS.`
 		t.Errorf("an ad that asks for no skill still says what the work uses: %+v", work)
 	}
 }
+
+func TestYouNeedIsADemand(t *testing.T) {
+	for text, want := range map[string]string{
+		"We run on Redis.\nYou need Go and Docker. Kubernetes is a must.": "Go Docker Kubernetes",
+		"You'll need Python. Experience with Docker.":                     "Python Docker",
+		"Du brauchst Java und Docker. Erfahrung mit Python.":              "Java Docker Python",
+	} {
+		if got := needs("", text); got != want {
+			t.Errorf("%s\n got %s\nwant %s", text, got, want)
+		}
+	}
+}
