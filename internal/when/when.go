@@ -61,6 +61,11 @@ func (m Month) Index() int {
 	return y*12 + n - 1
 }
 
+func (m Month) Add(months int) Month {
+	i := m.Index() + months
+	return Of(i/12, i%12+1)
+}
+
 func (m Month) Valid() bool {
 	_, err := time.Parse("2006-01", string(m))
 	return err == nil

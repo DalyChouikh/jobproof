@@ -181,7 +181,7 @@ func Parse(b []byte) (*Reading, error) {
 }
 
 // Check removes every claim that the posting doesn't prove.
-func Check(r *Reading, text string, now time.Time) []Dropped {
+func Check(r *Reading, text string, written time.Time) []Dropped {
 	var out []Dropped
 	page := quote.Plain(text)
 	fewest := 2
@@ -270,10 +270,10 @@ func Check(r *Reading, text string, now time.Time) []Dropped {
 			if s.From == "" {
 				return s.Flexible || s.Soon
 			}
-			if len(when.Months(q, now)) == 0 {
+			if len(when.Months(q, written)) == 0 {
 				return seasonWord.MatchString(q)
 			}
-			for _, m := range when.Months(q, now) {
+			for _, m := range when.Months(q, written) {
 				if m == s.From || m == s.To {
 					return true
 				}
