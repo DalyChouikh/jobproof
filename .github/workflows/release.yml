@@ -17,6 +17,8 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      - name: Let every browser use its sandbox, which Ubuntu allows only for some
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: go test ./...
       - uses: goreleaser/goreleaser-action@v7
         with:
