@@ -7,6 +7,7 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -79,6 +80,8 @@ var (
 
 const longestDetail = 160
 
+var logPrefix = regexp.MustCompile(`^\[[^\]]*\] ?`)
+
 func inWords(err error) string {
 	starting, late := errors.Is(err, errStart), errors.Is(err, chromedp.ErrStartTimeout) || errors.Is(err, context.DeadlineExceeded)
 	switch {
@@ -86,21 +89,39 @@ func inWords(err error) string {
 		return "took too long to start"
 	case late:
 		return "took too long to show the page"
+	case errors.Is(err, errPage):
+		return err.Error()
 	}
-	said := []rune(strings.Join(strings.Fields(err.Error()), " "))
-	if len(said) > longestDetail {
-		said = append(said[:longestDetail], '…')
+	said := strings.Join(strings.Fields(err.Error()), " ")
+	if !starting {
+		return "stopped while it opened the page (" + shortened(said) + ")"
 	}
-	if starting || errors.Is(err, errPage) {
-		return string(said)
+	said = strings.TrimPrefix(said, errStart.Error()+": ")
+	if printed, exited := strings.CutPrefix(said, "chrome failed to start:"); exited {
+		said = logPrefix.ReplaceAllString(strings.TrimSpace(printed), "")
 	}
-	return "stopped while it opened the page: " + string(said)
+	switch {
+	case said != "":
+		return fmt.Sprintf("%s (%s)", errStart, shortened(said))
+	case asAdministrator():
+		return "closed itself right after it started. That can happen when jobproof runs as administrator, so try it in a normal window"
+	}
+	return "closed itself right after it started, without a reason"
+}
+
+func shortened(s string) string {
+	if letters := []rune(s); len(letters) > longestDetail {
+		return string(letters[:longestDetail]) + "…"
+	}
+	return s
 }
 
 func (b *Browser) open(ctx context.Context, path, link string) (address, content string, err error) {
 	options := append(chromedp.DefaultExecAllocatorOptions[:],
 		chromedp.ExecPath(path),
 		chromedp.StartTimeout(b.patience.untilStarted),
+		// Edge can restart itself on Windows, and jobproof has no connection to the new copy.
+		chromedp.Flag("edge-skip-compat-layer-relaunch", true),
 		chromedp.Flag("blink-settings", "imagesEnabled=false"),
 		chromedp.Flag("host-rules", "MAP linkedin.com ~NOTFOUND, MAP *.linkedin.com ~NOTFOUND, MAP lnkd.in ~NOTFOUND"),
 	)
