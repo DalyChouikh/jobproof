@@ -3,7 +3,7 @@ package browser
 import (
 	"os"
 	"os/exec"
-	"path/filepath"
+	"path"
 	"runtime"
 )
 
@@ -14,8 +14,8 @@ func runsWithoutSandbox() bool { return os.Geteuid() == 0 }
 func installed() []string {
 	var out []string
 	for _, place := range places(runtime.GOOS, os.Getenv) {
-		if path, err := exec.LookPath(place); err == nil {
-			out = append(out, path)
+		if found, err := exec.LookPath(place); err == nil {
+			out = append(out, found)
 		}
 	}
 	return out
@@ -34,10 +34,10 @@ func places(system string, env func(string) string) []string {
 		}
 	case "darwin":
 		for _, name := range []string{"Google Chrome", "Microsoft Edge", "Brave Browser", "Chromium", "Vivaldi"} {
-			program := filepath.Join("Applications", name+".app", "Contents", "MacOS", name)
+			program := path.Join("Applications", name+".app", "Contents", "MacOS", name)
 			out = append(out, "/"+program)
 			if env("HOME") != "" {
-				out = append(out, filepath.Join(env("HOME"), program))
+				out = append(out, path.Join(env("HOME"), program))
 			}
 		}
 	default:
