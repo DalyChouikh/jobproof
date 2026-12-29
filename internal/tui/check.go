@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/spinner"
@@ -17,23 +18,29 @@ import (
 )
 
 const (
+	showPage    = "show"
 	pasteText   = "paste"
+	sameLink    = "again"
 	anotherLink = "link"
 	seenOpen    = "open"
 	notSure     = "unsure"
 )
 
+const soon = 4 * time.Second
+
 // checking asks for a link, or for the text of a job that can't be read from its
 // link, and opens the result.
 type checking struct {
-	env     Env
-	look    *look
-	again   bool // opened from the job itself
-	link    string
-	trouble string
-	pasting bool
-	ad      textarea.Model
-	details []string // title, company, location, open
+	env           Env
+	look          *look
+	again         bool // opened from the job itself
+	link          string
+	trouble       string
+	pasting       bool
+	openInBrowser bool
+	since         time.Time
+	ad            textarea.Model
+	details       []string // title, company, location, open
 	*prompt
 	cancel context.CancelFunc
 	wait   spinner.Model
@@ -61,7 +68,7 @@ func newRecheck(env Env, l *look, link string) *checking {
 }
 
 func (c *checking) askLink(typed string) {
-	c.pasting, c.trouble, c.details = false, "", nil
+	c.pasting, c.openInBrowser, c.trouble, c.details = false, false, "", nil
 	c.prompt = newPrompt(c.look, &setup.Field{Ask: "Which job?", Hint: "Paste its link. You can also paste the whole text of the ad.", Example: "https://…", Picked: []string{typed}})
 }
 
@@ -91,7 +98,7 @@ func (c *checking) running() bool { return c.cancel != nil }
 
 func (c *checking) open(link string) tea.Cmd {
 	ctx, cancel := context.WithCancel(context.Background())
-	c.link, c.cancel = link, cancel
+	c.link, c.cancel, c.since, c.trouble = link, cancel, c.env.Now(), ""
 	env := c.env
 	return tea.Batch(c.wait.Tick, func() tea.Msg {
 		checker, err := check.New(env.Dir, env.Reader, env.Now)
@@ -177,10 +184,8 @@ func (c *checking) finish(msg checkedMsg) tea.Cmd {
 		j.justChecked = true
 		return replace(j)
 	}
-	var unreadable *check.UnreadableError
-	if errors.As(msg.err, &unreadable) || errors.Is(msg.err, source.ErrNeverOpened) {
-		c.trouble = sentence(msg.err.Error())
-		c.prompt = newPrompt(c.look, &setup.Field{Ask: "How do you want to go on?", Options: []setup.Option{{Value: pasteText, Label: "Paste the text of the job"}, {Value: anotherLink, Label: "Try another link"}}})
+	if options := c.waysOn(msg.err); options != nil {
+		c.prompt = newPrompt(c.look, &setup.Field{Ask: "How do you want to go on?", Options: options})
 		return nil
 	}
 	if c.pasting {
@@ -190,6 +195,42 @@ func (c *checking) finish(msg checkedMsg) tea.Cmd {
 		c.askLink(c.link)
 	}
 	return fail(msg.err)
+}
+
+// waysOn explains why a link gave no job, and returns what to do about it. It returns
+// nil for a fault that has nothing to do with the page.
+func (c *checking) waysOn(err error) []setup.Option {
+	paste := setup.Option{Value: pasteText, Label: "Paste the text of the job"}
+	another := setup.Option{Value: anotherLink, Label: "Try another link"}
+	c.trouble = sentence(err.Error())
+	var unreadable *check.UnreadableError
+	switch {
+	case errors.Is(err, source.ErrNeverOpened):
+		return []setup.Option{paste, another}
+	case errors.Is(err, source.ErrGeneralPage):
+		return []setup.Option{another, paste}
+	case errors.As(err, &unreadable):
+		c.trouble += " The job may still be open."
+		ways := []setup.Option{paste, {Value: sameLink, Label: "Try the same link again"}, another}
+		if c.env.Show != nil {
+			ways = append([]setup.Option{{Value: showPage, Label: "Open it in my browser, to copy its text"}}, ways...)
+		}
+		return ways
+	}
+	c.trouble = ""
+	return nil
+}
+
+func (c *checking) show() tea.Cmd {
+	c.askText("")
+	c.openInBrowser = true
+	show, link := c.env.Show, c.link
+	return func() tea.Msg {
+		if show(link) != nil {
+			return noticeMsg{"I couldn't start your browser. Open the link there yourself.", true}
+		}
+		return nil
+	}
 }
 
 func (c *checking) back() tea.Cmd {
@@ -217,9 +258,13 @@ func (c *checking) take(value string) tea.Cmd {
 			return nil
 		}
 		return c.read(check.Pasted{Link: c.link, Text: c.ad.Value(), Title: c.details[0], Company: c.details[1], Location: c.details[2], SeenOpen: c.details[3] == seenOpen})
+	case c.trouble != "" && value == showPage:
+		return c.show()
 	case c.trouble != "" && value == pasteText:
 		c.askText("")
 		return nil
+	case c.trouble != "" && value == sameLink:
+		return c.open(c.link)
 	case c.trouble != "":
 		c.again = false
 		c.askLink("")
@@ -284,14 +329,22 @@ func (c *checking) keys() []key.Binding {
 func (c *checking) view(width, height int) string {
 	switch {
 	case c.running():
-		return c.look.chosen.Render(c.wait.View()) + " Reading the job…\n\n" + c.look.dim.Render(short(oneLine(c.link), width))
+		reading := c.look.chosen.Render(c.wait.View()) + " Reading the job…\n\n" + c.look.dim.Render(short(oneLine(c.link), width))
+		if c.env.Now().Sub(c.since) > soon {
+			reading += "\n\n" + c.look.hint("This page is slow, or needs a browser. It can take half a minute.", width)
+		}
+		return reading
 	case c.pasting && c.details == nil:
-		head := c.look.title.Render("What does the job say?") + "\n" + c.look.hint("Copy the whole ad from its page and paste it here.", width) + "\n"
+		how := "Copy the whole ad from its page and paste it here."
+		if c.openInBrowser {
+			how = "The page opens in your browser. Select everything there, copy it, and paste it here."
+		}
+		head := c.look.title.Render("What does the job say?") + "\n" + c.look.hint(how, width) + "\n"
 		c.ad.SetWidth(width)
 		c.ad.SetHeight(max(1, height-lipgloss.Height(head)-1))
 		return head + "\n" + c.ad.View()
 	case c.trouble != "":
-		note := c.look.unsure.Width(width).Render("? " + c.trouble)
+		note := c.look.item(c.look.unsure.Render("!"), c.trouble, width)
 		return note + "\n\n" + c.prompt.view(width, height-lipgloss.Height(note)-1)
 	}
 	return c.prompt.view(width, height)

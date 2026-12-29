@@ -2,6 +2,8 @@ package source
 
 import (
 	"encoding/json"
+	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -17,8 +19,10 @@ import (
 // engines. Its fields can be a value or a list, so they are read loosely.
 type ldJob map[string]any
 
-func jobPosting(doc *html.Node) ldJob {
-	var found ldJob
+// jobPosting returns the job that the page is about. A page can also describe similar
+// jobs, and a list describes many.
+func jobPosting(doc *html.Node, at *url.URL, title string) ldJob {
+	var all []ldJob
 	var look func(v any)
 	look = func(v any) {
 		switch x := v.(type) {
@@ -27,32 +31,53 @@ func jobPosting(doc *html.Node) ldJob {
 				look(y)
 			}
 		case map[string]any:
-			for _, t := range texts(x["@type"]) {
-				if t == "JobPosting" && found == nil {
-					found = x
-				}
+			if slices.Contains(texts(x["@type"]), "JobPosting") {
+				all = append(all, x)
 			}
 			look(x["@graph"])
+			look(x["mainEntity"])
 		}
 	}
-	var walk func(*html.Node)
-	walk = func(n *html.Node) {
-		if n.Type == html.ElementNode && n.DataAtom == atom.Script && n.FirstChild != nil {
-			for _, a := range n.Attr {
-				if a.Key == "type" && strings.EqualFold(a.Val, "application/ld+json") {
-					var v any
-					if json.Unmarshal([]byte(n.FirstChild.Data), &v) == nil {
-						look(v)
-					}
-				}
-			}
+	each(doc, func(n *html.Node) {
+		if n.DataAtom == atom.Script && n.FirstChild != nil && strings.HasPrefix(strings.ToLower(attribute(n, "type")), "application/ld+json") {
+			look(loose(n.FirstChild.Data))
 		}
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			walk(c)
+	})
+	if len(all) == 0 {
+		all = microdata(doc)
+	}
+	if len(all) == 1 {
+		return all[0]
+	}
+	for _, j := range all {
+		if u, err := at.Parse(first(texts(j["url"]))); err == nil && first(texts(j["url"])) != "" && u.Path == at.Path && u.RawQuery == at.RawQuery {
+			return j
 		}
 	}
-	walk(doc)
-	return found
+	for _, j := range all {
+		if t := html.UnescapeString(first(texts(j["title"]))); t != "" && strings.Contains(title, t) {
+			return j
+		}
+	}
+	return nil
+}
+
+var brokenJSON = strings.NewReplacer("\r", " ", "\n", " ", "\t", " ", "<![CDATA[", "", "]]>", "", "<!--", "", "-->", "")
+
+// loose also reads JSON with line breaks inside its texts, or with a comment around
+// it, which browsers and search engines accept.
+func loose(text string) any {
+	var v any
+	if json.Unmarshal([]byte(text), &v) == nil {
+		return v
+	}
+	text = brokenJSON.Replace(text)
+	from, to := strings.IndexAny(text, "{["), strings.LastIndexAny(text, "}]")
+	if from < 0 || to < from {
+		return nil
+	}
+	_ = json.Unmarshal([]byte(text[from:to+1]), &v)
+	return v
 }
 
 func texts(v any) []string {
@@ -93,17 +118,11 @@ func (j ldJob) fill(p *posting.Posting) {
 			}
 			continue
 		}
-		var parts []string
-		for _, k := range []string{"addressLocality", "addressRegion", "addressCountry"} {
-			s := one(a[k])
-			if k == "addressCountry" && len(s) == 2 {
-				s = place.Name(strings.ToUpper(s))
-			}
-			if s != "" && !(len(parts) > 0 && parts[len(parts)-1] == s) {
-				parts = append(parts, s)
-			}
+		country := one(a["addressCountry"])
+		if len(country) == 2 {
+			country = place.Name(strings.ToUpper(country))
 		}
-		if s := strings.Join(parts, ", "); s != "" {
+		if s := joined(one(a["addressLocality"]), one(a["addressRegion"]), country); s != "" {
 			locs = append(locs, s)
 		}
 	}

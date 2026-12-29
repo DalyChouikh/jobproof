@@ -22,7 +22,7 @@ func (r *Reader) lever(ctx context.Context, p *posting.Posting, host, org, id st
 	if err != nil {
 		return err
 	}
-	if gone(p, pg.status, "Lever") {
+	if gone(p, pg, "Lever") {
 		return nil
 	}
 	var j struct {

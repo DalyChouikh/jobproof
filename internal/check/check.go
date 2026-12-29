@@ -77,7 +77,7 @@ type UnreadableError struct {
 	Reason string
 }
 
-func (e *UnreadableError) Error() string { return "I can't read this job: " + e.Reason }
+func (e *UnreadableError) Error() string { return "I couldn't read this page: " + e.Reason }
 
 // Link checks the job behind a link with the fixed rules only.
 func (c *Checker) Link(ctx context.Context, link string) (*Outcome, error) {

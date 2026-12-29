@@ -1,8 +1,6 @@
 package tui
 
 import (
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +14,7 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/setup"
 	"github.com/DalyChouikh/jobproof/internal/source"
+	"github.com/DalyChouikh/jobproof/internal/source/sourcetest"
 	"github.com/DalyChouikh/jobproof/internal/store"
 )
 
@@ -34,13 +33,8 @@ type person struct {
 
 func sitDown(t *testing.T, finished bool) *person {
 	t.Helper()
-	serve := func(body string) string {
-		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(body)) }))
-		t.Cleanup(s.Close)
-		return s.URL
-	}
 	r := source.New("test")
-	r.Now, r.Base = now, map[string]string{"acme.example.com": serve(page), "empty.example.com": serve(`<html><body><div id="root"></div></body></html>`)}
+	r.Now, r.Client.Transport = now, sourcetest.Sites{"acme.example.com": sourcetest.Page(page), "empty.example.com": sourcetest.Page(`<html><body><div id="root"></div></body></html>`)}
 	p := &person{t: t, env: Env{Dir: t.TempDir(), Now: now, Reader: r}}
 	if finished {
 		finishSetup(t, p.env)
@@ -311,6 +305,41 @@ func TestCheckALink(t *testing.T) {
 	if j := p.jobs(); len(j) != 1 || j[0].Status != "Applied" || j[0].AppliedOn != "2026-12-28" {
 		t.Errorf("%+v", j)
 	}
+}
+
+func TestAPageThatStaysEmptyCanBeShownInTheBrowser(t *testing.T) {
+	p := sitDown(t, true)
+	var shown string
+	p.env.Show = func(link string) error { shown = link; return nil }
+	p.open()
+	p.do("c", "https://empty.example.com/careers/1?utm_source=x", "enter")
+	p.sees("! I couldn't read this page", "The job may", "Open it in my browser", "Try the same link again")
+	p.do("enter")
+	p.sees("The page opens in your browser")
+	if shown != "https://empty.example.com/careers/1?utm_source=x" {
+		t.Errorf("showed %q", shown)
+	}
+	p.send(tea.PasteMsg{Content: ad})
+	p.do("tab")
+	p.sees("What is the job title?")
+}
+
+func TestAListAsksForTheJobsOwnLink(t *testing.T) {
+	p := sitDown(t, true)
+	p.env.Show = func(string) error { t.Error("opened a page that has no job"); return nil }
+	p.open()
+	p.do("c", "https://empty.example.com/careers", "enter")
+	p.sees("general page", "copy its own link")
+	p.misses("Open it in my browser")
+	p.misses("may still be open")
+	p.do("enter")
+	p.sees("Which job?")
+}
+
+func TestTheSameLinkAgain(t *testing.T) {
+	p := sitDown(t, true)
+	p.do("c", "https://empty.example.com/careers/1", "enter", "down", "enter")
+	p.sees("I couldn't read this page", "Try the same link again")
 }
 
 func TestALinkThatCantBeReadLeadsToTheText(t *testing.T) {

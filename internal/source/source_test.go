@@ -4,20 +4,21 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/DalyChouikh/jobproof/internal/posting"
+	"github.com/DalyChouikh/jobproof/internal/source/sourcetest"
 )
 
 var now = time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
 
+var long = "Your tasks and requirements: " + strings.Repeat("You build and test our software with the team. ", 12)
+
 // site answers like the job sites do. Every job in it is invented.
 func site(t *testing.T) *Reader {
 	t.Helper()
-	long := strings.Repeat("You build and test our software with the team. ", 12)
 	pages := map[string]string{
 		"/jobs/acme-backend-intern-abc123.md": "# Backend Intern at Acme\n\n> Open job at Acme in Dresden, Germany. Workplace: On-site. Source: Germany Dev Jobs, https://germanydevjobs.com/jobs/acme\n\nPosted 15 July 2026. Last checked on the employer's career site: 26 December 2026.\n\n## Facts\n\n- Company: [Acme](https://germanydevjobs.com/companies/acme)\n- Location: Dresden, Germany\n- Workplace: On-site\n- Employment type: Internship\n- German: Not required\n- English: Fluent\n- Skills: Go\n- Not mentioned in the job post: salary\n\n## Job description\n\n**Your mission**\n\n- Write services in Go\n\n## How to apply\n\nApply on the job page\n\n## More jobs from Acme\n\n- [Chief Expert](https://x): Munich",
 		"/jobs/old-check.md":                  "# Data Intern at Acme\n\n> Open job at Acme in Berlin, Germany.\n\nPosted 1 October 2026. Last checked on the employer's career site: 2 December 2026.\n\n## Job description\n\nWork with data.",
@@ -31,7 +32,7 @@ func site(t *testing.T) *Reader {
 		"/careers/robot":                      `<html><head><title>Just a moment...</title></head><body>Verify you are human</body></html>`,
 		"/careers/empty":                      `<html><body><div id="root"></div></body></html>`,
 	}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	answer := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/careers/blocked":
 			w.WriteHeader(http.StatusForbidden)
@@ -48,14 +49,14 @@ func site(t *testing.T) *Reader {
 			return
 		}
 		w.WriteHeader(http.StatusNotFound)
-	}))
-	t.Cleanup(srv.Close)
+	})
 	r := New("test")
 	r.Now = func() time.Time { return now }
-	r.Base = map[string]string{}
-	for _, h := range []string{"germanydevjobs.com", "api.ashbyhq.com", "api.lever.co", "acme.jobs.personio.de", "acme.example.com"} {
-		r.Base[h] = srv.URL
+	sites := sourcetest.Sites{}
+	for _, h := range []string{"germanydevjobs.com", "api.ashbyhq.com", "api.lever.co", "acme.jobs.personio.de", "acme.example.com", "boards-api.greenhouse.io"} {
+		sites[h] = answer
 	}
+	r.Client.Transport = sites
 	return r
 }
 
@@ -77,10 +78,10 @@ func TestRead(t *testing.T) {
 		{"personio, gone", "https://acme.jobs.personio.de/job/43", "", "Acme", "", "", posting.Closed, "no longer"},
 		{"page with job data", "https://acme.example.com/careers/ld", "Software Engineer Intern", "Acme", "Munich, Germany", "2026-12-01", posting.Open, "still shows"},
 		{"page past its deadline", "https://acme.example.com/careers/late", "Intern", "Acme", "", "", posting.Closed, "deadline"},
-		{"plain page", "https://acme.example.com/careers/plain", "Intern | Acme", "Acme", "", "", posting.Open, "way to apply"},
+		{"plain page", "https://acme.example.com/careers/plain", "Intern", "Acme", "", "", posting.Open, "way to apply"},
 		{"filled", "https://acme.example.com/careers/filled", "", "", "", "", posting.Closed, "has been filled"},
 		{"human check", "https://acme.example.com/careers/robot", "Just a moment...", "", "", "", posting.Unknown, "human check"},
-		{"needs a browser", "https://acme.example.com/careers/empty", "", "", "", "", posting.Unknown, "almost empty"},
+		{"needs a browser", "https://acme.example.com/careers/empty", "", "", "", "", posting.Unknown, "needs a browser"},
 		{"refused", "https://acme.example.com/careers/blocked", "", "", "", "", posting.Unknown, "refused"},
 		{"sent to the list", "https://acme.example.com/careers/moved/123", "", "", "", "", posting.Closed, "general page"},
 	} {
@@ -136,7 +137,16 @@ func TestLinkedInIsNeverOpened(t *testing.T) {
 func TestClean(t *testing.T) {
 	for in, want := range map[string]string{
 		"HTTPS://Jobs.Lever.co/acme/1/apply?lever-source=x&team=a": "https://jobs.lever.co/acme/1?team=a",
-		"acme.com/jobs/1/#top":         "https://acme.com/jobs/1",
+		"acme.com/jobs/1/#top":                             "https://acme.com/jobs/1",
+		"https://acme.com/#/jobs/1":                        "https://acme.com#/jobs/1",
+		"Look at this: https://acme.com/jobs/1. Nice, no?": "https://acme.com/jobs/1",
+		"<https://acme.com/jobs/1>":                        "https://acme.com/jobs/1",
+		"(https://acme.com/jobs/1)":                        "https://acme.com/jobs/1",
+		"https://acme.com/company/apply?gh_jid=12":         "https://acme.com/company/apply?gh_jid=12",
+		"https://www.google.com/url?sa=t&url=https%3A%2F%2Facme.com%2Fjobs%2F1&usg=x":                                       "https://acme.com/jobs/1",
+		"https://eur01.safelinks.protection.outlook.com/?url=https%3A%2F%2Facme.com%2Fjobs%2F1%3Futm_source%3Dmail&data=05": "https://acme.com/jobs/1",
+		"https://www.linkedin.com/safety/go?url=https%3A%2F%2Fjobs.lever.co%2Facme%2F1&trk=x":                               "https://jobs.lever.co/acme/1",
+		"https://www.google.com/url?q=http%3A%2F%2F127.0.0.1%2F":                                                            "",
 		"http://127.0.0.1/admin":       "",
 		"http://192.168.1.1/":          "",
 		"file:///etc/passwd":           "",

@@ -30,6 +30,7 @@ type Env struct {
 	Now    func() time.Time
 	Reader *source.Reader
 	Agents []check.Agent
+	Show   func(link string) error // opens a link in the user's browser; nil when it can't
 }
 
 func (e Env) tracker() (*store.Store, error) { return store.Open(e.Dir, e.Now) }

@@ -3,8 +3,6 @@ package check
 import (
 	"context"
 	"errors"
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +11,7 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/reading"
 	"github.com/DalyChouikh/jobproof/internal/source"
+	"github.com/DalyChouikh/jobproof/internal/source/sourcetest"
 	"github.com/DalyChouikh/jobproof/internal/store"
 	"github.com/DalyChouikh/jobproof/internal/verdict"
 )
@@ -34,12 +33,8 @@ func checker(t *testing.T) (*Checker, string) {
 	if err := p.Save(dir); err != nil {
 		t.Fatal(err)
 	}
-	empty := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`<html><body><div id="root"></div></body></html>`))
-	}))
-	t.Cleanup(empty.Close)
 	r := source.New("test")
-	r.Now, r.Base = now, map[string]string{"empty.example.com": empty.URL}
+	r.Now, r.Client.Transport = now, sourcetest.Sites{"empty.example.com": sourcetest.Page(`<html><body><div id="root"></div></body></html>`)}
 	c, err := New(dir, r, now)
 	if err != nil {
 		t.Fatal(err)

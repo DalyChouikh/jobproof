@@ -17,7 +17,7 @@ func (r *Reader) personio(ctx context.Context, p *posting.Posting, host, id stri
 	if err != nil {
 		return err
 	}
-	if gone(p, pg.status, "Personio") {
+	if gone(p, pg, "Personio") {
 		return nil
 	}
 	var feed struct {
