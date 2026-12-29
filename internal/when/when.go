@@ -33,7 +33,7 @@ const nameRE = `(january|janvier|januar|jänner|janv|jan|enero|february|février
 var (
 	dayMonthYear = regexp.MustCompile(`(?i)\b(\d{1,2})(?:st|nd|rd|th|er|\.)?\s+(?:of\s+|de\s+)?` + nameRE + `\.?,?\s+(?:de\s+)?(20\d\d)\b`)
 	monthDayYear = regexp.MustCompile(`(?i)(?:^|[^\pL])` + nameRE + `\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(20\d\d)\b`)
-	iso          = regexp.MustCompile(`\b(20\d\d)-(\d\d)-(\d\d)\b`)
+	iso          = regexp.MustCompile(`\b(20\d\d)-(\d\d)-(\d\d)(?:\b|T\d)`)
 	dotted       = regexp.MustCompile(`\b(\d{1,2})[./](\d{1,2})[./](20\d\d)\b`)
 	isoMonth     = regexp.MustCompile(`\b(20\d\d)-(0[1-9]|1[0-2])\b`)
 	slashMonth   = regexp.MustCompile(`(?:^|[^\d./])(0?[1-9]|1[0-2])/(20\d\d)\b`)
