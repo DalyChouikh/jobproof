@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/DalyChouikh/jobproof/internal/place"
@@ -35,6 +36,15 @@ type Reader struct {
 	Now       func() time.Time
 	UserAgent string
 	Browser   Browser // nil on a computer without a usable one
+	seen      *sync.Map
+	pause     time.Duration // before each job page of a site that didn't invite programs
+}
+
+// remembering is for looking around on a site without asking twice for the same page.
+func (r *Reader) remembering() *Reader {
+	c := *r
+	c.Browser, c.seen = nil, &sync.Map{}
+	return &c
 }
 
 func New(version string) *Reader {
@@ -42,12 +52,18 @@ func New(version string) *Reader {
 		Client:    &http.Client{Timeout: 25 * time.Second, CheckRedirect: checkRedirect},
 		Now:       time.Now,
 		UserAgent: "jobproof/" + version + " (+https://github.com/DalyChouikh/jobproof)",
+		pause:     300 * time.Millisecond,
 	}
 }
 
 var ErrNeverOpened = errors.New("LinkedIn doesn't allow automatic reading, so jobproof never opens it")
 
 var ErrGeneralPage = errors.New("this is a general page, not one job. Open the job and copy its own link")
+
+func NeverOpened(link string) bool {
+	u, err := url.Parse(link)
+	return err == nil && neverOpened(u.Hostname())
+}
 
 func neverOpened(host string) bool {
 	host = strings.ToLower(host)
@@ -76,14 +92,22 @@ const secondTry = 700 * time.Millisecond
 
 // get asks once more after a hiccup of the site or the connection.
 func (r *Reader) get(ctx context.Context, link, accept string) (page, error) {
+	if r.seen != nil {
+		if pg, ok := r.seen.Load(link); ok {
+			return pg.(page), nil
+		}
+	}
 	pg, err := r.getOnce(ctx, link, accept)
-	if !hiccup(pg, err) {
-		return pg, err
+	if hiccup(pg, err) {
+		if !wait(ctx, secondTry) {
+			return page{}, ctx.Err()
+		}
+		pg, err = r.getOnce(ctx, link, accept)
 	}
-	if !wait(ctx, secondTry) {
-		return page{}, ctx.Err()
+	if r.seen != nil && err == nil {
+		r.seen.Store(link, pg)
 	}
-	return r.getOnce(ctx, link, accept)
+	return pg, err
 }
 
 // wait returns false when there is nothing to wait for any more.
@@ -138,27 +162,38 @@ func (r *Reader) Read(ctx context.Context, link string) (*posting.Posting, error
 	if err != nil {
 		return nil, err
 	}
+	p, _, err := r.follow(ctx, link)
+	switch {
+	case errors.Is(err, ErrNeverOpened):
+		return nil, err
+	case err != nil:
+		return r.failed(ctx, p.URL, err)
+	}
+	r.finish(p)
+	return p, nil
+}
+
+// follow also returns the link where the job was found in the end. After an error the
+// posting has only its address.
+func (r *Reader) follow(ctx context.Context, link string) (*posting.Posting, string, error) {
 	address := link
-	var p *posting.Posting
 	for hop := 0; ; hop++ {
 		u, _ := url.Parse(link)
 		if neverOpened(u.Hostname()) {
-			return nil, ErrNeverOpened
+			return &posting.Posting{URL: address}, link, ErrNeverOpened
 		}
-		var next hopTo
-		if p, next, err = r.look(ctx, u); err != nil {
-			return r.failed(ctx, address, err)
+		p, next, err := r.look(ctx, u)
+		if err != nil {
+			return &posting.Posting{URL: address}, link, err
 		}
 		if next.link == "" || next.link == link || hop == mostHops {
-			break
+			p.URL = address
+			return p, link, nil
 		}
 		if link = next.link; next.moved {
 			address = link
 		}
 	}
-	p.URL = address
-	r.finish(p)
-	return p, nil
 }
 
 // hopTo is where a link leads: the page moved, or it shows the job from elsewhere.

@@ -49,12 +49,15 @@ func looksLikeJob(text string) bool {
 type finding int
 
 const (
-	settled finding = iota
+	settled   finding = iota
+	described         // settled by the job data that the page has for search engines
 	maybeNoJob
 	empty
 	seemsGone // a page that needs a browser may say so wrongly
 	general
 )
+
+func (f finding) sure() bool { return f == settled || f == described }
 
 func (r *Reader) webPage(ctx context.Context, p *posting.Posting, browser Browser) (hopTo, error) {
 	u, _ := url.Parse(p.URL)
@@ -66,7 +69,7 @@ func (r *Reader) webPage(ctx context.Context, p *posting.Posting, browser Browse
 	if found == general {
 		return hopTo{}, ErrGeneralPage
 	}
-	if next.link != "" || found == settled {
+	if next.link != "" || found.sure() {
 		return next, nil
 	}
 	if browser == nil {
@@ -94,7 +97,7 @@ func (r *Reader) webPage(ctx context.Context, p *posting.Posting, browser Browse
 	if next.link != "" {
 		return next, nil
 	}
-	if foundNow == settled || found == empty || found == maybeNoJob && foundNow != empty {
+	if foundNow.sure() || found == empty || found == maybeNoJob && foundNow != empty {
 		*p = *shown
 	}
 	if found == empty && foundNow == empty {
@@ -177,8 +180,10 @@ func (r *Reader) readPage(p *posting.Posting, link *url.URL, pg page) (finding, 
 	case job != nil && p.Deadline != "" && p.Deadline < r.today() && applyWords.MatchString(whole):
 		// Many sites fill this date in by themselves, so it doesn't outweigh a way to apply.
 		p.StatusProof, p.Deadline = "its data says it ended on "+p.Deadline+", but the page still shows a way to apply", ""
+		return described, hopTo{}
 	case job != nil:
 		r.seenToday(p, "the page still shows the job")
+		return described, hopTo{}
 	case !looksLikeJob(p.Text):
 		p.StatusProof = "I'm not sure that this page is a job ad"
 		return maybeNoJob, hopTo{}

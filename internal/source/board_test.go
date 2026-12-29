@@ -37,13 +37,13 @@ func lists(sites map[string]map[string]answer) (*Reader, *[]string) {
 		})
 	}
 	r := New("test")
-	r.Now, r.Client.Transport = func() time.Time { return now }, all
+	r.Now, r.Client.Transport, r.pause = func() time.Time { return now }, all, 0
 	return r, &asked
 }
 
 func search(t *testing.T, r *Reader, name string, w wish.Wish, links ...string) Haul {
 	t.Helper()
-	for _, b := range r.Boards(w, links) {
+	for _, b := range r.Boards(w, links, nil) {
 		if b.Name == name {
 			return b.Find(context.Background())
 		}
@@ -172,6 +172,22 @@ func TestCompaniesInTheList(t *testing.T) {
 		"boards-api.greenhouse.io":  {"/v1/boards/fabrikam/jobs": says(`{"jobs":[{"id":77,"title":"Backend Intern","location":{"name":"Hamburg, Germany"},"content":"&lt;p&gt;You write Go.&lt;/p&gt;"}]}`)},
 		"tailspin.jobs.personio.de": {"/xml": says(`<workzag-jobs><position><id>42</id><office>Berlin</office><name>Praktikum Backend</name><employmentType>intern</employmentType><jobDescriptions><jobDescription><name>Tasks</name><value>You write Go.</value></jobDescription></jobDescriptions></position></workzag-jobs>`)},
 	})
+	r2, asked2 := lists(map[string]map[string]answer{
+		"litware.bamboohr.com": {
+			"/careers/list":     says(`{"result":[{"id":"7","jobOpeningName":"Backend Intern"},{"id":"8","jobOpeningName":"Chef"}]}`),
+			"/careers/7/detail": says(`{"result":{"jobOpening":{"jobOpeningName":"Backend Intern","jobOpeningStatus":"Open","description":"You write Go.","location":{"city":"Berlin","addressCountry":"Germany"}}}}`),
+		},
+		"apply.workable.com": {
+			"/api/v1/widget/accounts/wingtip":      says(`{"name":"Wingtip Toys","jobs":[{"title":"Backend Trainee","shortcode":"AAA111","employment_type":"Internship"},{"title":"Backend Intern","shortcode":"BBB222"},{"title":"Chef","shortcode":"CCC333"}]}`),
+			"/api/v2/accounts/wingtip/jobs/AAA111": says(`{"title":"Backend Trainee","state":"published","type":"intern","description":"You write Go.","location":{"city":"Berlin","country":"Germany"}}`),
+			"/api/v2/accounts/wingtip/jobs/BBB222": says(`{"title":"Backend Intern","state":"published","description":"You write Go.","location":{"city":"Berlin","country":"Germany"}}`),
+		},
+	})
+	two := search(t, r2, KnownCompanies, wanted, "https://litware.bamboohr.com/careers/1", "https://apply.workable.com/wingtip/j/OLD000", "https://apply.workable.com/j/XYZ999")
+	if got := titles(two); got != "Backend Intern, Backend Trainee, Backend Intern" || two.Problem != "" || two.Jobs[1].Company != "Wingtip Toys" || two.Jobs[1].URL != "https://apply.workable.com/wingtip/j/AAA111" || len(*asked2) != 5 {
+		t.Errorf("%s, %q, %v", got, two.Problem, *asked2)
+	}
+
 	links := []string{"https://jobs.ashbyhq.com/acme/old", "https://jobs.ashbyhq.com/ACME/older", "https://jobs.lever.co/contoso/x", "https://job-boards.greenhouse.io/fabrikam/jobs/1", "https://tailspin.jobs.personio.de/job/1", "https://jobs.lever.co/northwind/x", "https://northwind.example.com/jobs/1"}
 	h := search(t, r, "Companies in your list", wanted, links...)
 	want := map[string]string{
@@ -223,7 +239,7 @@ func TestBoardsForAWish(t *testing.T) {
 		{[]string{"anywhere"}, "Germany Dev Jobs, France Dev Jobs, Spain Dev Jobs, Poland Dev Jobs, Arbeitnow, Himalayas, Jobicy"},
 	} {
 		var names []string
-		for _, b := range New("test").Boards(wish.Wish{Looking: profile.Internship, Places: tt.places, Home: []string{"TN"}}, nil) {
+		for _, b := range New("test").Boards(wish.Wish{Looking: profile.Internship, Places: tt.places, Home: []string{"TN"}}, nil, nil) {
 			names = append(names, b.Name)
 		}
 		if got := strings.Join(names, ", "); got != tt.want {

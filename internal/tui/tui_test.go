@@ -301,7 +301,7 @@ func TestCheckALink(t *testing.T) {
 	p.do("end")
 	p.sees("https://acme.example.com/jobs/1", "sent the PDF", "To apply → Applied", "Applied   Dec 28 2026")
 	p.misses("2026-12-28")
-	p.do("esc")
+	p.do("esc", "esc")
 	p.sees("All 1", "Ask first 1", "Applied")
 	if j := p.jobs(); len(j) != 1 || j[0].Status != "Applied" || j[0].AppliedOn != "2026-12-28" {
 		t.Errorf("%+v", j)

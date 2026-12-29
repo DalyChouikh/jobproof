@@ -97,7 +97,12 @@ func (s *Search) Run(ctx context.Context, tell func([]Report)) (*Result, error) 
 	if err != nil {
 		return nil, err
 	}
-	answers, reports, err := s.ask(ctx, s.reader.Boards(s.wish, links), tell)
+	sources, err := LoadSources(s.dir)
+	if err != nil {
+		return nil, err
+	}
+	boards := slices.DeleteFunc(s.reader.Boards(s.wish, links, sources.Sites), func(b source.Board) bool { return !sources.On(b.Name) })
+	answers, reports, err := s.ask(ctx, boards, tell)
 	if err != nil {
 		return nil, err
 	}
@@ -178,7 +183,10 @@ func (s *Search) ask(ctx context.Context, boards []source.Board, tell func([]Rep
 	if ctx.Err() != nil {
 		return nil, nil, ctx.Err()
 	}
-	return answers, reports, s.save(answers)
+	asked := func(a answer) bool {
+		return slices.ContainsFunc(boards, func(b source.Board) bool { return b.Name == a.Board })
+	}
+	return answers, reports, s.save(append(slices.Clone(answers), slices.DeleteFunc(saved, asked)...))
 }
 
 func (s *Search) fresh(saved []answer, b source.Board) (answer, bool) {

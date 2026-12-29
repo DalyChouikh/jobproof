@@ -53,7 +53,7 @@ func (r *Reader) searchDevJobs(ctx context.Context, w wish.Wish, host string, kn
 	}
 	links := append(first, later...)
 	h.Unread = max(0, len(links)-mostRead)
-	pages := inParallel(links[:len(links)-h.Unread], func(link string) *posting.Posting {
+	pages := inParallel(links[:len(links)-h.Unread], atOnce, func(link string) *posting.Posting {
 		p := &posting.Posting{URL: link, Status: posting.Unknown}
 		if err := r.devJobs(ctx, p, host); err != nil {
 			return nil

@@ -50,6 +50,7 @@ Everything also works as a command, for scripts and AI agents:
 ```
 jobproof setup           # the same setup, like a chat
 jobproof find            # new jobs that fit you
+jobproof sources         # where it looks; add a site or switch one off
 jobproof check <link>
 jobproof check --ai <link>   # your own AI reads the ad too
 jobproof list
@@ -71,12 +72,16 @@ jobproof asks these places for jobs that fit your setup, and checks every one of
 
 | Place | What it has |
 | --- | --- |
-| Companies in your list | Every open job of the companies whose Greenhouse, Ashby, Lever or Personio jobs you checked before, straight from them |
+| Companies in your list | Every open job of the companies whose Greenhouse, Ashby, Lever, Personio, BambooHR or Workable jobs you checked before, straight from them |
 | [Germany](https://germanydevjobs.com), [France](https://francedevjobs.com), [Spain](https://spain-devjobs.com) and [Poland Dev Jobs](https://poland-devjobs.com) | Tech jobs in these countries and Austria, seen on the employer's own site |
 | [Arbeitnow](https://www.arbeitnow.com) | Jobs of the last days, mostly in Germany |
 | [Himalayas](https://himalayas.app) and [Jobicy](https://jobicy.com) | Remote jobs |
 
 All of them let programs read their jobs. The best come first, one job on several sites is shown once, and jobs you already have are left out. Add the ones you like to your list, or hide them for good. If a site doesn't answer, jobproof says so instead of showing you less without a word.
+
+**Add your own places.** Paste a job from a site it doesn't search yet, and after the verdict jobproof asks if it should look there too. Or press `w` in a search to see every place, switch some off, and add a site by the link of its list of jobs. A search you made on that site works too, with its filters. On a very big board that's the best way, because jobproof reads at most 60 ads per site in one search.
+
+Before it saves a site, it tries it: it reads what the site allows programs to do, finds how it lists its jobs, opens a few of them, and shows you what it found. Then you say if it's a job board or the website of one company. If the site says no to programs, or shows nothing without a browser, jobproof tells you and leaves it alone.
 
 A job that you "can't apply" to stays in its own tab with the reason, so that you can see if the reason is wrong. Each site is asked once an hour at most.
 
@@ -162,11 +167,11 @@ Some pages stay closed: those that ask for a sign-in or a human check, as Workda
 
 ## Your data
 
-Everything stays in one folder on your computer: `profile.yaml`, `career.yaml`, `facts.md` and `rules.yaml`, which you can edit, `tracker.db` with your jobs, and `search.json` with the last search. `jobproof setup --show` tells you where it is. Set `JOBPROOF_HOME` to use another folder. `jobproof export` writes all your jobs as JSON or CSV.
+Everything stays in one folder on your computer: `profile.yaml`, `career.yaml`, `facts.md`, `rules.yaml` and `sources.yaml`, which you can edit, `tracker.db` with your jobs, and `search.json` with the last search. `jobproof setup --show` tells you where it is. Set `JOBPROOF_HOME` to use another folder. `jobproof export` writes all your jobs as JSON or CSV.
 
 Your resume stays where it is. jobproof remembers its path and what you confirmed, and leaves out your phone number, address, birth date, nationality and photo.
 
-jobproof itself connects only to the job page you give it, to the job system behind that page, and, when you search, to the places listed above. In a search they see the kind of work and the countries you look or live in, and nothing else about you. When a page needs a browser, jobproof starts yours for a few seconds with an empty profile, so the page sees none of your logins, cookies or history. For a full check, jobproof sends your AI the text of the ad and nothing about you. Codex adds your own `AGENTS.md` by itself, if you have one. Your AI gets your resume only if you ask for that in the setup, and then the whole text, under that AI's terms. An agent that runs jobproof sees what jobproof prints.
+jobproof itself connects only to the job page you give it, to the job system behind that page, and, when you search, to the places listed above and the sites you added. In a search they see the kind of work and the countries you look or live in, and nothing else about you. When a page needs a browser, jobproof starts yours for a few seconds with an empty profile, so the page sees none of your logins, cookies or history. For a full check, jobproof sends your AI the text of the ad and nothing about you. Codex adds your own `AGENTS.md` by itself, if you have one. Your AI gets your resume only if you ask for that in the setup, and then the whole text, under that AI's terms. An agent that runs jobproof sees what jobproof prints.
 
 ## What's not there yet
 
@@ -174,7 +179,7 @@ jobproof itself connects only to the job page you give it, to the job system beh
 - It doesn't write a resume or a letter for you.
 - It can't read a scanned resume or an old `.doc` file. Export it as PDF or `.docx`.
 - It reads ads in English, German, French and Spanish.
-- The search knows the places listed above, not every job on the internet, and only software, data, AI and IT jobs.
+- The search knows the places listed above and the ones you add, not every job on the internet, and only software, data, AI and IT jobs.
 - Only Claude Code, Codex, OpenCode 1 and the Antigravity CLI can do the full check from inside jobproof. Others can use the skill.
 - The skill uses the shared skill format, but it hasn't been tried in every agent. If it goes wrong in yours, please open an issue with the job link.
 

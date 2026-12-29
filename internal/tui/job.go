@@ -13,6 +13,7 @@ import (
 
 	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/profile"
+	"github.com/DalyChouikh/jobproof/internal/search"
 	"github.com/DalyChouikh/jobproof/internal/setup"
 	"github.com/DalyChouikh/jobproof/internal/store"
 )
@@ -23,6 +24,8 @@ type job struct {
 	id          int64
 	ai          profile.AI
 	justChecked bool
+	newLink     bool // the user pasted it just now
+	newSite     string
 	choosingAI  bool
 	reader      *reader
 	wait        spinner.Model
@@ -36,7 +39,8 @@ type reader struct {
 
 type recordMsg struct {
 	*check.Record
-	ai profile.AI
+	ai      profile.AI
+	newSite string
 }
 
 type readMsg struct {
@@ -64,7 +68,11 @@ func (j *job) start() tea.Cmd {
 		if err != nil && !errors.Is(err, profile.ErrNone) {
 			return fail(err)()
 		}
-		return recordMsg{r, p.AI}
+		site := ""
+		if s, err := search.LoadSources(env.Dir); err == nil {
+			site = s.NewSite(r.Job.URL)
+		}
+		return recordMsg{r, p.AI, site}
 	}
 }
 
@@ -98,6 +106,9 @@ func (j *job) press(msg tea.KeyPressMsg) tea.Cmd {
 			j.stop()
 			return say("Stopped. The quick check stays.")
 		}
+		if j.newLink && j.newSite != "" {
+			return replace(newOffer(j.env, j.look, j.newSite, j.record.Job.URL))
+		}
 		return leave("")
 	case "s":
 		if j.record != nil {
@@ -127,7 +138,7 @@ func (j *job) press(msg tea.KeyPressMsg) tea.Cmd {
 }
 
 func (j *job) show(msg recordMsg) tea.Cmd {
-	j.record, j.ai = msg.Record, msg.ai
+	j.record, j.ai, j.newSite = msg.Record, msg.ai, msg.newSite
 	if j.justChecked {
 		j.page.GotoTop()
 	}

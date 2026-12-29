@@ -180,7 +180,7 @@ func TestForgettingEnglishDoesNotRefuseTheJob(t *testing.T) {
 	p.sees("ASK FIRST", "English, which isn't in your profile", "add it there")
 	p.do("end")
 	p.sees("Score", "Language  8/15", "It can't go over 65, because the language isn't settled.", "checked ask first")
-	p.do("esc", "p", "down", "down", "down", "down", "down", "down")
+	p.do("esc", "esc", "p", "down", "down", "down", "down", "down", "down")
 	p.sees("English isn't in this list.")
 	p.do("enter", "english", "enter", "enter", "enter", "down", "down", "down", "enter", "enter")
 	p.sees("You speak French (B1) and English")

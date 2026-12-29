@@ -84,6 +84,8 @@ func (a *App) command(name string) func([]string) error {
 		return a.setup
 	case "find":
 		return a.find
+	case "sources":
+		return a.sources
 	case "check":
 		return a.check
 	case "judge":
