@@ -18,7 +18,7 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/posting"
 )
 
-const maxBody = 8 << 20
+const maxBody = 64 << 20 // one large company's job list on Ashby is 15 MB
 
 type Reader struct {
 	Client    *http.Client

@@ -33,10 +33,10 @@ var (
 	flexOffice  = regexp.MustCompile(`(?i)(flex(?:ible)?[- ]office|bureau flexible|flexible bureau|office (?:manager|365)|microsoft office|(?:back|front|middle)[- ]office)`)
 	hybridWord  = regexp.MustCompile(`(?i)(\bhybrid(?:e[sn]?)?\b|híbrido)`)
 	hybridJob   = regexp.MustCompile(`(?i)(hybrid[ -]+(?:remote |work(?:ing)? |onsite )?(?:position|role|job|work\b|working|model|modus|mode|set-?up|policy|schedule|presence|arrangement|capacity)|mode (?:de travail )?hybride|travail hybride|hybrides? (?:arbeit|modell)|modelo (?:de trabajo |de trabalho )?híbrido|trabajo híbrido|trabalho híbrido|^\W*hybrid\W*$)`)
-	allRemote   = regexp.MustCompile(`(?i)((?:fully|100\s?%|completely|entirely|full)[- ]*(?:remote|télétravail|homeoffice|remoto)|remote[- ]only|(?:is|as) a remote (?:position|role|job)|télétravail (?:total|complet|à 100)|(?:vollständig|komplett) remote|totalmente (?:remot|en remoto))`)
+	allRemote   = regexp.MustCompile(`(?i)((?:fully|100\s?%|completely|entirely|full)[- ]*(?:remote|télétravail|homeoffice|remoto)|remote[- ]only|(?:is|as) a remote (?:position|role|job)|télétravail (?:total|complet|à 100)|entièrement (?:en |à )(?:télétravail|distance|remote)|(?:vollständig|komplett) remote|totalmente (?:remot|en remoto))`)
 	notRemote   = regexp.MustCompile(`(?i)(remote (?:work )?(?:is|isn['’]t) (?:not )?(?:possible|available|an option)|not a (?:fully )?remote (?:position|role|job)|no remote\b|(?:pas|sans) (?:de )?télétravail|kein(?:e)? (?:homeoffice|remote)|(?:fully|100\s?%|full[- ]time) (?:on[- ]?site|in[- ]office|in the office|in[- ]person|présentiel|presencial|vor ort))`)
 	saysYes     = regexp.MustCompile(`(?i)remote (?:work )?is (?:possible|available|an option)`)
-	aside       = regexp.MustCompile(`(?i)(interview|entretien|entrevista|gespräch|exercise|business case|case study|assessment|onboarding|training|workshop|\btravel|trade ?show|\bevents?\b|allowance|stipend|equipment|benefits package|insurance|workforce|deployments?|infrastructure|\bSaaS\b|\bcustomers?\b|\bclients?\b|\bcloud\b)`)
+	aside       = regexp.MustCompile(`(?i)(interview|entretien|entrevista|gespräch|debrief|étude de cas|exercise|business case|case study|assessment|onboarding|training|workshop|\btravel|trade ?show|\bevents?\b|allowance|stipend|equipment|benefits package|insurance|workforce|deployments?|infrastructure|\bSaaS\b|\bcustomers?\b|\bclients?\b|\bcloud\b)`)
 )
 
 // office looks for the days that the job wants someone in the office. A number of

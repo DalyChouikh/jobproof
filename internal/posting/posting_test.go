@@ -1,12 +1,16 @@
 package posting
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestTidy(t *testing.T) {
 	for in, want := range map[string]string{
-		"Fluent\x1b[2J German\x07 is  a must.":  "Fluent[2J German is a must.",
-		"One\r\n\r\n\r\nTwo\tthree\u00a0 four ": "One\n\nTwo three four",
-		"Français, für dich – 日本":               "Français, für dich – 日本",
+		"Fluent\x1b[2J German\x07 is  a must.":                                                       "Fluent[2J German is a must.",
+		"One\r\n\r\n\r\nTwo\tthree\u00a0 four ":                                                      "One\n\nTwo three four",
+		"Our team [data:image/png;base64," + strings.Repeat("iVBORw0KGgo", 30000) + "] is in Berlin": "Our team is in Berlin",
+		"Français, für dich – 日本":                                                                    "Français, für dich – 日本",
 	} {
 		if got := Tidy(in); got != want {
 			t.Errorf("%q: got %q, want %q", in, got, want)

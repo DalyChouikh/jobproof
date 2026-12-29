@@ -59,9 +59,13 @@ var spaces = regexp.MustCompile(`[ \t\x{00a0}\x{200b}]+`)
 var control = regexp.MustCompile(`[^\P{Cc}\n\t]`)
 var blankLines = regexp.MustCompile(`\n{3,}`)
 
+// blob is a picture or a file written as text, which some ads hold.
+var blob = regexp.MustCompile(`[!-~]{800,}`)
+
 // Tidy also drops control characters, because a terminal would obey them.
 func Tidy(s string) string {
 	s = control.ReplaceAllString(strings.ReplaceAll(s, "\r", "\n"), "")
+	s = blob.ReplaceAllString(s, " ")
 	lines := strings.Split(spaces.ReplaceAllString(s, " "), "\n")
 	for i := range lines {
 		lines[i] = strings.TrimSpace(lines[i])
