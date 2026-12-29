@@ -200,6 +200,25 @@ func helpsABrokenOne(t *testing.T, b *Browser) {
 	}
 }
 
+func TestCompatibilityModes(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("only Windows has them")
+	}
+	everyBrowser(t, opensInCompatibilityModes)
+}
+
+func opensInCompatibilityModes(t *testing.T, b *Browser) {
+	srv, options := office(t), b.options
+	for _, mode := range []string{"DetectorsAppHealth", "RunAsInvoker", "WIN8RTM"} {
+		t.Run(mode, func(t *testing.T) {
+			b.options = append(slices.Clip(options), chromedp.Env("__COMPAT_LAYER="+mode))
+			if _, content, err := b.Open(context.Background(), srv.URL+"/ad"); err != nil || !strings.Contains(content, ad) {
+				t.Errorf("got %q, %v", content, err)
+			}
+		})
+	}
+}
+
 func TestSlowPages(t *testing.T) { everyBrowser(t, waitsForSlowPages) }
 
 func waitsForSlowPages(t *testing.T, b *Browser) {
