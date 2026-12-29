@@ -1,0 +1,58 @@
+code: en
+months: [January, February, March, April, May, June, July, August, September, October, November, December]
+day: "{{.Day}} {{.Month}} {{.Year}}"
+month: "{{.Month}} {{.Year}}"
+one: "in {{.From}}"
+range: "between {{.From}} and {{.To}}"
+length: "{{if .Min}}{{.Min}} to {{end}}{{.Max}} {{if eq .Max 1}}month{{else}}months{{end}}"
+letter_file: "Cover letter"
+letter: {to: "Dear {{.To}},", all: "Dear Hiring Team,", end: "Kind regards,"}
+mail: {to: "Dear {{.To}},", all: "Hello,", end: "Kind regards,"}
+start: "I can start {{.Start}}{{if .Length}} and stay for {{.Length}}{{end}}."
+talk: "I'd be glad to talk about it with you."
+subject: "Application for {{.Title}}"
+emails:
+  application:
+    subject: "Application for {{.Title}}"
+    body: |-
+      I'm applying for the {{.Title}} position{{if .Company}} at {{.Company}}{{end}}. My resume {{if .Letter}}and my letter are{{else}}is{{end}} attached.{{if .Own}} {{.Own}}{{end}}
+
+      {{if .Start}}I can start {{.Start}}{{if .Length}} and stay for {{.Length}}{{end}}. {{end}}If anything is missing, please let me know.
+  question:
+    subject: "Question about {{.Title}}"
+    body: |-
+      I'd like to apply for the {{.Title}} position{{if .Company}} at {{.Company}}{{end}}. {{if .Many}}The ad leaves a few things open:{{else}}The ad leaves one thing open:{{end}}
+
+      {{.Questions}}
+
+      Thank you for your answer.
+  follow-up:
+    subject: "My application for {{.Title}}"
+    body: |-
+      I applied for the {{.Title}} position{{if .Applied}} on {{.Applied}}{{end}}, and I'm still interested. When do you expect to decide?{{if .Own}} {{.Own}}{{end}}
+
+      If something is missing from my application, I'll send it right away.
+  thanks:
+    subject: "Thank you for the interview"
+    body: |-
+      Thank you for talking with me about the {{.Title}} position. {{.Own}}
+
+      If you need anything else from me, just let me know.
+  new-date:
+    subject: "Interview for {{.Title}}: another date?"
+    body: |-
+      Thank you for inviting me to an interview. Unfortunately I can't make that date. These times work for me: {{.Own}}
+
+      Does one of them suit you? I'm sorry for the extra work.
+  withdraw:
+    subject: "{{.Title}}: I withdraw my application"
+    body: |-
+      I'd like to withdraw my application for the {{.Title}} position{{if .Applied}}, which I sent on {{.Applied}}{{end}}.{{if .Own}} {{.Own}}{{end}}
+
+      Thank you for your time. I'd be happy to hear from you about other jobs.
+  decline:
+    subject: "Your offer for {{.Title}}"
+    body: |-
+      Thank you for offering me the {{.Title}} position. I've thought about it carefully, and I've decided not to take it.{{if .Own}} {{.Own}}{{end}}
+
+      Thank you for your time. I'd be happy to stay in touch.

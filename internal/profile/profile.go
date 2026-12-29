@@ -43,6 +43,7 @@ type Profile struct {
 	Degree    string     `yaml:"degree,omitempty" json:"degree,omitempty"` // finished, or the one they study for
 	Resumes   []Resume   `yaml:"resumes,omitempty" json:"resumes,omitempty"`
 	Links     []string   `yaml:"links,omitempty" json:"links,omitempty"`
+	Contact   Contact    `yaml:"contact,omitempty" json:"-"`
 	AI        AI         `yaml:"ai,omitempty" json:"-"` // for the app and --ai; an agent that asks for the profile is itself the AI
 
 	Skills []string       `yaml:"-" json:"skills"` // kept in facts.md
@@ -110,6 +111,21 @@ type Resume struct {
 	Path   string   `yaml:"path,omitempty" json:"path,omitempty"`
 	Skills []string `yaml:"skills,flow,omitempty" json:"skills,omitempty"` // the ones the file names
 	Date   string   `yaml:"date,omitempty" json:"date,omitempty"`          // of the file, when it was read
+}
+
+// Contact goes under a letter and on top of a resume. The user types it, and no AI gets it.
+type Contact struct {
+	Name  string `yaml:"name,omitempty"`
+	Reach string `yaml:"reach,omitempty"` // email, phone or town, as one line
+}
+
+// Reach is every way to reach the user, as one line.
+func (p *Profile) Reach() string {
+	ways := p.Links
+	if p.Contact.Reach != "" {
+		ways = append([]string{p.Contact.Reach}, ways...)
+	}
+	return strings.Join(ways, " · ")
 }
 
 type AI struct {

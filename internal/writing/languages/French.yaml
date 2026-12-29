@@ -1,0 +1,72 @@
+code: fr
+months: [janvier, février, mars, avril, mai, juin, juillet, août, septembre, octobre, novembre, décembre]
+day: "{{if eq .Day 1}}1er{{else}}{{.Day}}{{end}} {{.Month}} {{.Year}}"
+month: "{{.Month}} {{.Year}}"
+one: "en {{.From}}"
+range: "entre {{.From}} et {{.To}}"
+length: "{{if .Min}}{{.Min}} à {{end}}{{.Max}} mois"
+letter_file: "Lettre de motivation"
+letter: {to: "{{.To}},", all: "Madame, Monsieur,", end: "Veuillez agréer, {{if .To}}{{.To}}{{else}}Madame, Monsieur{{end}}, mes salutations distinguées."}
+mail: {to: "Bonjour {{.To}},", all: "Bonjour,", end: "Cordialement,"}
+start: "Je peux commencer {{.Start}}{{if .Length}}, pour {{.Length}}{{end}}."
+talk: "Je suis disponible pour en parler avec vous."
+subject: "Candidature au poste de {{.Title}}"
+emails:
+  application:
+    subject: "Candidature : {{.Title}}"
+    body: |-
+      Je vous envoie ma candidature pour le poste « {{.Title}} »{{if .Company}} chez {{.Company}}{{end}}. Vous trouverez mon CV{{if .Letter}} et ma lettre{{end}} en pièce jointe.{{if .Own}} {{.Own}}{{end}}
+
+      {{if .Start}}Je peux commencer {{.Start}}{{if .Length}}, pour {{.Length}}{{end}}. {{end}}S'il manque un document, écrivez-moi.
+  question:
+    subject: "Question sur le poste « {{.Title}} »"
+    body: |-
+      Je souhaite postuler au poste « {{.Title}} »{{if .Company}} chez {{.Company}}{{end}}. {{if .Many}}L'annonce ne précise pas certains points :{{else}}L'annonce ne précise pas un point :{{end}}
+
+      {{.Questions}}
+
+      Merci d'avance pour votre réponse.
+  follow-up:
+    subject: "Ma candidature : {{.Title}}"
+    body: |-
+      J'ai postulé au poste « {{.Title}} »{{if .Applied}} le {{.Applied}}{{end}}, et il m'intéresse toujours. Quand pensez-vous prendre une décision ?{{if .Own}} {{.Own}}{{end}}
+
+      S'il manque un document à mon dossier, je vous l'envoie tout de suite.
+  thanks:
+    subject: "Merci pour notre entretien"
+    body: |-
+      Merci pour notre entretien au sujet du poste « {{.Title}} ». {{.Own}}
+
+      Si vous avez besoin d'autre chose, écrivez-moi.
+  new-date:
+    subject: "Entretien « {{.Title}} » : une autre date ?"
+    body: |-
+      Merci pour votre invitation à un entretien. Malheureusement, je ne suis pas disponible à cette date. Voici mes disponibilités : {{.Own}}
+
+      Est-ce qu'un de ces moments vous convient ? Excusez-moi pour ce changement.
+  withdraw:
+    subject: "{{.Title}} : je retire ma candidature"
+    body: |-
+      Je retire ma candidature au poste « {{.Title}} »{{if .Applied}} du {{.Applied}}{{end}}.{{if .Own}} {{.Own}}{{end}}
+
+      Merci pour le temps que vous y avez consacré. Vous pouvez me recontacter pour un autre poste.
+  decline:
+    subject: "Votre offre : {{.Title}}"
+    body: |-
+      Merci de m'avoir proposé le poste « {{.Title}} ». Après réflexion, j'ai décidé de ne pas l'accepter.{{if .Own}} {{.Own}}{{end}}
+
+      Merci pour votre temps. J'espère que nous resterons en contact.
+questions:
+  internship: "Ce poste est-il aussi ouvert en stage ?"
+  freelance: "Ce poste est-il aussi ouvert aux indépendants ?"
+  remote work: "Est-il possible de faire ce travail entièrement à distance ?"
+  office days: "Combien de jours par semaine faut-il être au bureau ?"
+  pay: "Quelle est la rémunération ?"
+  students from abroad: "Acceptez-vous une personne inscrite dans une école à l'étranger ({{.Study}}) ?"
+  mandatory internships: "Ce stage est obligatoire dans mes études. Pouvez-vous signer la convention de stage de mon école ?"
+  work permit: "J'habite à l'étranger ({{.Home}}) et j'ai besoin d'une autorisation de travail. Recrutez-vous des personnes dans ce cas ?"
+  working from abroad: "J'habite à l'étranger ({{.Home}}). Puis-je faire ce travail depuis là-bas ?"
+  working language: "Dans quelle langue l'équipe travaille-t-elle ?"
+  start: "Je peux commencer {{.Start}}. Est-ce que cela vous convient ?"
+  length: "Le stage peut-il durer {{.Length}} ?"
+  language: "Faut-il parler {{.Language}} pour ce poste, ou est-ce seulement un plus ?"

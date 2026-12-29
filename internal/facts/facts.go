@@ -104,7 +104,7 @@ func Unpaid(s string) bool {
 }
 
 func Find(p *posting.Posting, now time.Time) Facts {
-	f := Facts{WrittenIn: writtenIn(p.Text), Areas: terms.TitleAreas(p.Title), Skills: terms.FindSkills(p.Title + "\n" + p.Text), SkillNeeds: skillNeeds(p.Title, p.Text)}
+	f := Facts{WrittenIn: LanguageOf(p.Text), Areas: terms.TitleAreas(p.Title), Skills: terms.FindSkills(p.Title + "\n" + p.Text), SkillNeeds: skillNeeds(p.Title, p.Text)}
 	f.WorkingStudent = workStudent.MatchString(p.Title) || workStudent.MatchString(p.Employment)
 	f.Internship = internTitle.MatchString(p.Title) || internTitle.MatchString(p.Employment)
 	f.Senior, f.OneSchool = Senior(p.Title), onlySchool(p.Title)

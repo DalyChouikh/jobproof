@@ -1,0 +1,122 @@
+# What the guides of career services say. Every tip and every phrase to avoid names
+# the page it comes from, so that the user can read it there.
+sources:
+  eures: {name: EURES, link: "https://eures.europa.eu/want-improve-your-odds-getting-hired-get-your-cover-letter-right-2025-09-19_en"}
+  goettingen: {name: University of Göttingen, link: "https://uni-goettingen.de/de/document/download/fed0d559dab966a7f5cd15f15e1308f0.pdf/Checkliste_Anschreiben.pdf"}
+  imperial: {name: Imperial College London, link: "https://www.imperial.ac.uk/careers/applications-and-interviews/application-forms/"}
+  kassel: {name: University of Kassel, link: "https://www.uni-kassel.de/uni/studium/kontakt-und-beratung/servicestellen/career-service/bewerbungstipps/anschreiben"}
+  letudiant: {name: L'Etudiant, link: "https://www.letudiant.fr/jobsstages/lettres-de-motivation_1/lettre-de-motivation-stage.html"}
+  letudiant-reply: {name: L'Etudiant, link: "https://www.letudiant.fr/jobsstages/nos-conseils/combien-de-temps-avant-de-recevoir-une-reponse-a-une-candidature.html"}
+  mit-mail: {name: MIT career office, link: "https://capd.mit.edu/resources/professional-correspondence-samples/"}
+  mit-resume: {name: MIT career office, link: "https://capd.mit.edu/resources/career-toolkit-crafting-an-effective-resume/"}
+  paris: {name: Université Paris Cité, link: "https://u-paris.fr/lac/wp-content/uploads/sites/5/2025/11/Lettre-de-motivation-qq-conseils.pdf"}
+  potsdam: {name: University of Potsdam, link: "https://www.uni-potsdam.de/de/praxisportal/bewerbung/bewerbungstipps/anschreiben"}
+  wikipedia: {name: "Wikipedia, Signs of AI writing", link: "https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing"}
+
+tips:
+  - {for: [letter], from: potsdam, say: "Give your own reason for this job, such as a task in the ad, the field or the place. Words from the company's website sound borrowed."}
+  - {for: [letter], from: kassel, say: "Pick the two to four points that fit this job best. The rest is already in your resume."}
+  - {for: [letter, answer], from: kassel, say: "Say what you did, not what you are. “I built …” tells more than “I am …”."}
+  - {for: [letter], from: eures, say: "Three or four short paragraphs are enough."}
+  - {for: [letter], from: potsdam, say: "Two facts at most in one sentence, and active verbs."}
+  - {for: [letter, application], internship: true, from: letudiant, say: "Say when your internship can start and how long it can last."}
+  - {for: [answer], from: imperial, say: "Answer every part of the question, one after the other."}
+  - {for: [answer], from: imperial, say: "For an example: the situation, your task, what you did yourself, and the result. Most of the answer is about what you did."}
+  - {for: [answer], from: imperial, say: "Use the space you get. 100 words where 250 are allowed is usually too little detail."}
+  - {for: [answer], from: imperial, say: "Some employers don't allow AI in these answers, or want you to say that you used it. Look for that in the form."}
+  - {for: [email], from: mit-mail, say: "Give the reason for your email first, keep it brief, and thank them for their time."}
+  - {for: [application], from: letudiant, say: "The subject names the job, so that they know at once what it's about."}
+  - {for: [question], from: mit-mail, say: "Keep it brief and polite. How you write leaves an impression too."}
+  - {for: [follow-up], from: letudiant-reply, say: "7 to 10 days is a usual time to wait for an answer, and 15 is still normal. After that, asking is welcome."}
+  - {for: [thanks], from: mit-mail, say: "Send it within 24 hours, one to each person you spoke with."}
+  - {for: [thanks], from: mit-mail, say: "Name something you really talked about."}
+  - {for: [new-date], from: mit-mail, say: "It's fine to ask for another date, for example because of an exam. Offer days that work for you."}
+  - {for: [withdraw, decline], from: mit-mail, say: "Keep it short, thank them for their time, and leave the door open."}
+
+avoid:
+  - from: kassel
+    for: [letter, answer, email, application]
+    why: "Anybody can write this about themselves. Say what you did instead."
+    words:
+      English: [motivated, highly motivated, hard-working, hardworking, detail-oriented, team player, self-starter, fast learner, quick learner, dynamic, reliable, results-driven, proactive]
+      French: [motivé, motivée, dynamique, autonome, rigoureux, rigoureuse, polyvalent, polyvalente, sens des responsabilités, savoir-être, "esprit d'équipe", force de proposition]
+      German: [teamfähig*, motiviert*, hochmotiviert*, zuverlässig*, belastbar*, flexibel, engagiert*, lernbereit*, eigeninitiative]
+      Spanish: [motivado, motivada, dinámico, dinámica, proactivo, proactiva, responsable, trabajo en equipo, ganas de aprender]
+  - from: kassel
+    for: [letter]
+    why: "The subject line says this already. Start with your reason."
+    words:
+      English: [I am writing to apply, I'm writing to apply, I am writing to express, I'm writing to express, I would like to apply for, please accept this letter]
+      French: [je vous adresse ma candidature, je me permets de vous, suite à votre annonce]
+      German: [hiermit bewerbe ich mich, hiermit möchte ich mich]
+      Spanish: [me dirijo a usted*, por medio de la presente, le escribo para]
+  - from: potsdam
+    for: [letter, application]
+    why: "It's a set phrase that says nothing about you. Leave it out."
+    words:
+      English: [with great interest, great enthusiasm, excited to apply, thrilled to, passionate about]
+      French: [vif intérêt, grand intérêt, passionné par, passionnée par]
+      German: [mit großem interesse, mit großer begeisterung]
+      Spanish: [con gran interés, apasionado por, apasionada por]
+  - from: kassel
+    for: [letter, email, application]
+    why: "It carries no information. Leave it out."
+    words:
+      English: [as you can see from my resume, as you can see in my resume, as you can see from my cv, for these reasons, challenging position]
+      French: [comme vous pouvez le voir dans mon cv, comme en témoigne mon cv, pour toutes ces raisons]
+      German: [wie sie meinem lebenslauf entnehmen, aus diesen genannten gründen, aus diesen gründen, anspruchsvolle position, anspruchsvolle tätigkeit]
+      Spanish: [como puede ver en mi currículum, como pueden ver en mi currículum, por todo ello]
+  - from: kassel
+    for: [letter, answer]
+    why: "Many applicants copy this from the company's website. Name a project or a task that interests you."
+    words:
+      English: [innovative, market leader, market-leading, industry leader, leading company, world-class, renowned]
+      French: [innovant*, leader du marché, leader mondial, leader dans, entreprise reconnue, de renom]
+      German: [innovativ*, marktführer*, führendes unternehmen, führenden unternehmen, renommiert*]
+      Spanish: [innovador*, líder del sector, líder del mercado, empresa líder, de renombre]
+  - from: eures
+    for: [letter, answer]
+    why: "This is recruitment-speak that fills many letters."
+    words:
+      English: [proven track record, perfect fit, ideal candidate, think outside the box, fast-paced, hit the ground running, unique opportunity, wealth of experience, skill set]
+      French: [candidat idéal, candidate idéale, opportunité unique, relever de nouveaux défis, relever des défis, fort de mon expérience, forte de mon expérience]
+      German: [idealer kandidat, ideale kandidatin, neue herausforderung*, spannende herausforderung*, einzigartige gelegenheit]
+      Spanish: [candidato ideal, candidata ideal, oportunidad única, nuevos retos, sólida experiencia]
+  - from: paris
+    for: [letter, application, email]
+    why: "It's heavy and out of date. Say it plainly."
+    words:
+      French: ["j'ai l'honneur", me permettre de vous soumettre, je sollicite de votre haute bienveillance]
+  - from: goettingen
+    for: [letter]
+    why: "It makes you sound unsure. Say it directly."
+    words:
+      German: [ich glaube, ich denke, ich könnte, könnte ich, ich möchte, ich würde]
+  - from: kassel
+    for: [letter, application, question, follow-up, thanks, new-date, withdraw, decline, email]
+    why: "This word is out of date in a subject line. Write only what it's about."
+    words:
+      German: ["betreff:", "betr.:", "bezug:"]
+  - from: wikipedia
+    why: "Chatbots use this far more often than people do. A plainer word is better."
+    words:
+      English: [delve*, tapestry, testament, pivotal, crucial, underscore*, showcas*, foster*, intricate, meticulous*, vibrant, garner*, bolster*, interplay, evolving landscape, valuable insights, align* with, resonate* with, serve* as a, deep dive]
+  - from: wikipedia
+    why: "Chatbots love this pattern. Say the one thing you mean."
+    words:
+      English: ["not only … but", "not just … but", "it's not just", "isn't just"]
+      French: ["non seulement … mais"]
+      German: ["nicht nur … sondern"]
+      Spanish: ["no solo … sino", "no sólo … sino"]
+
+# Words that claim something about a person. Each needs a word of the same group in
+# what the user told jobproof, in any language.
+claims:
+  - what: that you led people or a project
+    words: [led a, led the, led an, leading a team, team lead, managed a, managed the, managed an, manager, headed the, supervised*, in charge of, lead developer, "j'ai dirigé", "j'ai piloté", "j'ai encadré", chef de projet, cheffe de projet, responsable de, geleitet, leitete, leitung, dirigí, lideré, coordiné, jefe de proyecto]
+  - what: that you are an expert
+    words: [expert, experts, expertise, mastered, mastery, in-depth, deep knowledge, deep understanding, extensive experience, strong experience, seasoned, maîtrise parfaite, "je maîtrise parfaitement", solide expérience, grande expérience, experte, umfassende erfahrung, umfangreiche erfahrung, langjährige*, fundierte*, tiefgehende*, experto, experta, amplia experiencia, dominio]
+  - what: that you won something
+    words: [award*, "i won", we won, first place, prize, "j'ai remporté", lauréat, lauréate, preis gewonnen, gewonnen, ausgezeichnet, premio, gané, ganamos]
+  - what: how many people or things there were
+    words: [thousands, millions, hundreds, dozens, des milliers, des millions, des centaines, tausende, tausenden, millionen, hunderte, miles de, millones, cientos]

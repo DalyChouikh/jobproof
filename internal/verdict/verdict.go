@@ -363,7 +363,7 @@ func (r *Result) start(f facts.Facts, ai *reading.Reading, u *profile.Profile) {
 	}
 	switch {
 	case s == nil:
-		r.note("start", "I can start from "+when.Range(u.Start.From, u.Start.To)+". Does that work for you?")
+		r.note("start", "I can start any time from "+when.Range(u.Start.From, u.Start.To)+". Does that work for you?")
 		return
 	case s.Flexible:
 		r.row("Start", Can, s.Quote, "The start is flexible")

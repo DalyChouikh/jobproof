@@ -90,3 +90,11 @@ func Months(entries []Entry, now time.Time) (least, most int) {
 	}
 	return len(surely), len(maybe)
 }
+
+// Last is when this ended, for sorting: "now" comes after every date.
+func (e Entry) Last() Date {
+	if e.To == "" {
+		return e.From
+	}
+	return e.To
+}

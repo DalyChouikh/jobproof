@@ -6,13 +6,19 @@ import (
 )
 
 var (
-	genders = regexp.MustCompile(`(?i)\((?:[mfwdxhi]|div|gn|all genders)(?:\s*[/|,*:]\s*(?:[mfwdxhi]|div|gn|all))*\)`)
-	legal   = regexp.MustCompile(`(?i)\b(gmbh|ag|se|inc|ltd|llc|sas|sarl|sa|group|technologies|labs?)\b`)
-	other   = regexp.MustCompile(`[^\pL\pN]+`)
+	genders  = regexp.MustCompile(`(?i)\((?:[mfwdxhi]|div|gn|all genders)(?:\s*[/|,*:]\s*(?:[mfwdxhi]|div|gn|all))*\)`)
+	legal    = regexp.MustCompile(`(?i)\b(gmbh|ag|se|inc|ltd|llc|sas|sarl|sa|group|technologies|labs?)\b`)
+	legalEnd = regexp.MustCompile(`(?i)[\s,]+(?:(?:gmbh|ug|ag|se)(?:\s*&\s*co\.?(?:\s*kg\w*)?)?|kg|ohg|e\.\s?v\.|inc\.?|ltd\.?|llc|plc|corp\.?|s\.?a\.?s?\.?|s\.?a\.?r\.?l\.?|s\.?l\.?u?\.?|b\.?v\.?|oy|ab|aps|a/s)$`)
+	other    = regexp.MustCompile(`[^\pL\pN]+`)
 )
 
 func plain(s string) string {
 	return strings.TrimSpace(other.ReplaceAllString(strings.ToLower(s), " "))
+}
+
+// CompanyName is the name as people say it, without "GmbH" or "Ltd".
+func CompanyName(s string) string {
+	return strings.TrimSpace(legalEnd.ReplaceAllString(strings.TrimSpace(s), ""))
 }
 
 // CompanyKey is the same for every way to write one company's name.
