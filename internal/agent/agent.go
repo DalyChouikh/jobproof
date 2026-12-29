@@ -127,7 +127,7 @@ func (a *Agent) explain(ctx context.Context, program, problem string) error {
 	case refusedLogin.MatchString(problem):
 		return fmt.Errorf("%s refused your login. Open it once, sign in again, then try again. It said: %s", a.name, problem)
 	}
-	return fmt.Errorf("%s couldn't read the job. It said: %s", a.name, problem)
+	return fmt.Errorf("%s couldn't read it. It said: %s", a.name, problem)
 }
 
 func (a *Agent) signedIn(ctx context.Context, program string) bool {

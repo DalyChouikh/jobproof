@@ -143,7 +143,7 @@ func (r *Result) graduation(f facts.Facts, u *profile.Profile) {
 	}
 	inside := mine >= g.From && (g.To == 0 || mine <= g.To)
 	if inside && g.Exact && (mine == g.From || mine == g.To) {
-		r.row(graduation, Ask, g.Quote, "It names the months in which you must finish, and your profile says only %d", mine)
+		r.row(graduation, Ask, g.Quote, "It names the months in which you must finish; you finish in %s", finish(u, mine))
 		return
 	}
 	if inside {
@@ -151,6 +151,16 @@ func (r *Result) graduation(f facts.Facts, u *profile.Profile) {
 		return
 	}
 	r.row(graduation, Ask, g.Quote, "It wants people who finish in %s; you finish in %d", want, mine)
+}
+
+// finish has the month when the user's studies give one.
+func finish(u *profile.Profile, year int) string {
+	for _, e := range u.Career {
+		if e.Kind == career.Education && e.To.Year() == year && e.To != career.Now {
+			return e.To.String()
+		}
+	}
+	return strconv.Itoa(year)
 }
 
 func yearCount(n int) string {
