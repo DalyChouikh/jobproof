@@ -19,7 +19,7 @@ import (
 
 const (
 	sourcesFile = "sources.yaml"
-	sourcesHead = `# Where jobproof looks for jobs. To change it, press w in a search, or run "jobproof sources".
+	sourcesHead = `# Where jobproof looks for jobs. To change it, press w in the app, or run "jobproof sources".
 # sites: the ones you added, and how to find the jobs there.
 # off: the places that a search leaves out.
 # never_ask: sites that you don't want to be asked about.

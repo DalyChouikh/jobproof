@@ -110,6 +110,8 @@ func (j *jobs) press(msg tea.KeyPressMsg) tea.Cmd {
 		return j.check("")
 	case "n":
 		return j.find()
+	case "w":
+		return open(newPlaces(j.env, j.look))
 	case "f":
 		return open(newStatusFilter(j.look, j.filter.Status))
 	case "p":
@@ -199,12 +201,13 @@ func (j *jobs) keys() []key.Binding {
 		profile = bind("p", "finish the setup", "p")
 	}
 	find, check, quit := bind("n", "find new jobs", "n"), bind("c", "check a job", "c"), bind("q", "quit", "q")
+	sites := siteKey()
 	if len(j.all) == 0 && !j.filtered() {
-		return []key.Binding{find, check, profile, quit}
+		return []key.Binding{find, check, sites, profile, quit}
 	}
 	reset := bind("esc", "show all", "esc")
 	reset.SetEnabled(j.filtered())
-	return []key.Binding{move, bind("enter", "open", "enter"), find, check, bind("s", "status", "s"), bind("tab", "verdict", "tab"), bind("f", "filter", "f"), bind("/", "search", "/"), reset, profile, quit}
+	return []key.Binding{move, bind("enter", "open", "enter"), find, check, bind("s", "status", "s"), bind("tab", "verdict", "tab"), bind("f", "filter", "f"), bind("/", "search", "/"), reset, sites, profile, quit}
 }
 
 func (j *jobs) view(width, height int) string {
@@ -231,7 +234,8 @@ func (j *jobs) view(width, height int) string {
 func (j *jobs) empty(width int) string {
 	lines := []string{
 		j.look.title.Render("No jobs yet"), "",
-		lipgloss.NewStyle().Width(width).Render("Press n and I look for jobs that fit you. Or press c and paste a link to one. I tell you if you can really apply, and show the sentence that proves it."),
+		lipgloss.NewStyle().Width(width).Render("Press n and I look for jobs that fit you. Or press c and paste a link to one. I tell you if you can really apply, and show the sentence that proves it."), "",
+		lipgloss.NewStyle().Width(width).Render("Press w to see the job sites I look in, and to add your own."),
 	}
 	if !j.ready {
 		lines = append(lines, "", j.look.unsure.Render("? ")+"Your setup isn't finished. Press p to go on.")

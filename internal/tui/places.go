@@ -21,6 +21,8 @@ type places struct {
 
 type placesReadMsg []search.Place
 
+func siteKey() key.Binding { return bind("w", "job sites", "w") }
+
 func newPlaces(env Env, l *look) *places { return &places{env: env, look: l} }
 
 func (p *places) start() tea.Cmd {
@@ -90,7 +92,7 @@ func (p *places) keys() []key.Binding {
 }
 
 func (p *places) view(width, height int) string {
-	head := p.look.title.Render("Where I look for jobs") + "\n" + p.look.hint("A place is asked only when it has jobs for the countries you want.", width) + "\n"
+	head := p.look.title.Render("Job sites I look in") + "\n" + p.look.hint("Press a to add your own. A site is asked only when it has jobs for the countries you want.", width) + "\n"
 	from, to := p.rows.window(len(p.all), height-lipgloss.Height(head)-1)
 	var out []string
 	for i := from; i < to; i++ {
