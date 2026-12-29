@@ -3,6 +3,7 @@
 package document
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -175,6 +176,17 @@ func PDF(f io.ReaderAt, size int64) (text string, links []string, err error) {
 		return "", nil, errors.New("has no text that I can read; " + exportAgain)
 	}
 	return text, links, nil
+}
+
+// Pages counts the pages of a PDF, and returns 0 when it can't.
+func Pages(file []byte) int {
+	ctx, cancel := context.WithTimeout(context.Background(), readingTime)
+	defer cancel()
+	d, err := pdf.ExtractWithOptions(ctx, bytes.NewReader(file), int64(len(file)), pdf.Options{})
+	if err != nil {
+		return 0
+	}
+	return len(d.Pages)
 }
 
 func readPlain(path string) (string, []string, error) {
