@@ -3,6 +3,7 @@ package facts
 import (
 	"regexp"
 	"strings"
+	"unicode"
 
 	"github.com/DalyChouikh/jobproof/internal/terms"
 )
@@ -21,7 +22,7 @@ var (
 func (f *Facts) languages(s string) {
 	clean := notALanguage.ReplaceAllStringFunc(s, func(m string) string { return strings.Repeat(" ", len(m)) })
 	at := terms.FindLanguages(clean)
-	if len(at) == 0 || !(languageTalk.MatchString(clean) || boardLine.MatchString(strings.TrimSpace(clean))) {
+	if len(at) == 0 || !(languageTalk.MatchString(clean) || boardLine.MatchString(strings.TrimSpace(clean)) || onlyLevelAndLanguage(clean)) {
 		return
 	}
 	var alternatives []Language
@@ -75,6 +76,22 @@ func (f *Facts) languages(s string) {
 		}
 		f.add(x)
 	}
+}
+
+var between = regexp.MustCompile(`(?i)^(in|and|or|very|both|und|oder|sehr|en|et|ou|très|y|o|muy)$`)
+
+// onlyLevelAndLanguage recognises lines such as "Advanced English", where nothing else
+// says that a language is meant.
+func onlyLevelAndLanguage(line string) bool {
+	level := false
+	for _, w := range strings.FieldsFunc(line, func(c rune) bool { return !unicode.IsLetter(c) }) {
+		named, _ := terms.Level(w)
+		if named == "" && len(terms.FindLanguages(w)) == 0 && !between.MatchString(w) {
+			return false
+		}
+		level = level || named != ""
+	}
+	return level
 }
 
 var (
