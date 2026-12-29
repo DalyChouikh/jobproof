@@ -1,0 +1,44 @@
+package verdict
+
+import (
+	"testing"
+
+	"github.com/DalyChouikh/jobproof/internal/facts"
+	"github.com/DalyChouikh/jobproof/internal/posting"
+	"github.com/DalyChouikh/jobproof/internal/profile"
+)
+
+func TestJobsForPeopleOfOnePlace(t *testing.T) {
+	remote := func(text string, countries ...string) *posting.Posting {
+		return &posting.Posting{Title: "Intern", Source: "Himalayas", Countries: countries, Remote: true, OnlyFrom: true, Text: text, Status: posting.Open}
+	}
+	const listed = "Himalayas lists it only for people in Germany"
+	for _, tt := range []struct {
+		name string
+		job  *posting.Posting
+		want Level
+		why  string
+	}{
+		{"only listed elsewhere", remote("You write Go.", "DE"), Ask, listed},
+		{"listed at home too", remote("You write Go.", "DE", "TN"), Can, "You can already work in Tunisia"},
+		{"the ad offers help", remote("We offer visa sponsorship.", "DE"), Can, "The company helps people who come from abroad"},
+		{"the ad's own sentence comes first", remote("You need a valid work permit for Germany.", "DE"), Ask, "Read this sentence about permits or living there"},
+	} {
+		r := Decide(tt.job, facts.Find(tt.job, now), nil, nil, student(), now)
+		if x := row(r, "Right to work"); x.Level != tt.want || x.Why != tt.why {
+			t.Errorf("%s: %+v", tt.name, x)
+		}
+	}
+}
+
+func TestJobsForOneSchool(t *testing.T) {
+	job := &posting.Posting{Title: "Software Engineer Internship for XYZ Students", Countries: []string{"DE"}, Text: "You write Go.", Status: posting.Open}
+	for school, want := range map[string]Level{"ISSAT Sousse": Ask, "XYZ Institute": Can} {
+		u := student()
+		u.Study = &profile.Study{School: school, Country: "TN", Until: "2027"}
+		r := Decide(job, facts.Find(job, now), nil, nil, u, now)
+		if x := row(r, "Studies"); (x.Level == Ask) != (want == Ask) {
+			t.Errorf("%s: %+v", school, x)
+		}
+	}
+}
