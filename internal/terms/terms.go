@@ -200,14 +200,49 @@ func AreasIn(title string) []string {
 
 var titleTail = regexp.MustCompile(`(?i)(\s*\((?:[mfwdxh]|all genders|div|gn|f/h|h/f)[^)]*\).*$|\s+(?:–|—|-|\||:)\s+.*$|\s+(?:for|at|within)\s+.*$)`)
 
+// Role is the first part of a title: "Backend Intern" of "Backend Intern (m/f/d) - Payments".
+func Role(title string) string { return titleTail.ReplaceAllString(title, "") }
+
 // TitleAreas returns the kinds of work a job title names. The role comes first in
 // a title, so "Full-Stack Developer (m/f/d) Robotics Data" is full-stack only.
 // Words after it count when the first part names nothing.
 func TitleAreas(title string) []string {
-	if a := AreasIn(titleTail.ReplaceAllString(title, "")); len(a) > 0 {
+	if a := AreasIn(Role(title)); len(a) > 0 {
 		return a
 	}
 	return AreasIn(title)
+}
+
+var halves = map[string][]string{"backend": {"fullstack"}, "frontend": {"fullstack"}, "fullstack": {"backend", "frontend"}}
+
+// CloseArea tells whether the area shares half of its work with one of the others.
+func CloseArea(area string, others []string) bool {
+	return slices.ContainsFunc(halves[area], func(h string) bool { return slices.Contains(others, h) })
+}
+
+var (
+	softwareWork = regexp.MustCompile(`(?i)(software|\bfirmware\b|\bprogramm(?:er|ier|eur|ador)|\b(?:web|app|game|frontend|backend|fullstack|sap)?[- ]?(?:developer|entwickler|développeu|desarrollador|sviluppator|developper)|(?:web|app|it|system|anwendungs)-?(?:development|entwicklung)|\binformati(?:k|que|ca|cs)|wirtschaftsinformatik|computer (?:science|engineer)|\b(?:web|it|qa|test automation|prompt|automation) (?:engineer|intern|praktik|werkstudent|working student)|\b(?:java|python|php|typescript|javascript|kotlin|golang|c\+\+|c#|react|angular|node\.?js|\.net)(?:$|[^\pL])|\b(?:devops|sre)\b|information technology|desenvolv|forward[- ]deployed|applied scientist|^engineering (?:intern|working student))`)
+	notSoftware  = regexp.MustCompile(`(?i)(\bbusiness developer|real estate developer|leadership developer)`)
+	technical    = regexp.MustCompile(`(?i)(engineer|ingenieur|ingénieur|ingeniero|scientist|architect)`)
+	otherWork    = regexp.MustCompile(`(?i)(marketing|\bsales\b|vertrieb|\bseo\b|social media|\bcontent\b|recruit|talent|\bhr\b|human resources|personalwesen|people (?:ops|operations|partner)|\blegal\b|jurist|\blaw\b|attorney|datenschutz|data protection|\bfinanc|finanz|accounting|buchhalt|controlling|\btax\b|steuer|customer|kunden|account (?:exec|manag)|business development|partnership|procurement|einkauf|logisti|supply chain|teacher|tutor|writer|editor|graphic|grafik|(?:ui|ux|product|web) design|community|founder.{0,3}associate|communication|kommunikation|office (?:manag|assist)|insurance|versicherung|driver|fahrer|data entry|call cent|project manag|projektmanag|product manag|produktmanag|programm? manag)`)
+	otherField   = regexp.MustCompile(`(?i)(construction|mechanical|electrical|elektro|maschinenbau|\bcivil\b|chemi|biolog|clinical|nurse|pflege)`)
+)
+
+// Software tells whether a title names work with software, such as "Java Developer"
+// or "Backend Intern". "AI Marketing Intern" names AI, but isn't software work.
+func Software(title string) bool {
+	switch {
+	case softwareWork.MatchString(notSoftware.ReplaceAllString(title, " ")):
+		return true
+	case len(AreasIn(title)) == 0 || otherField.MatchString(title):
+		return false
+	}
+	return technical.MatchString(title) || !otherWork.MatchString(title)
+}
+
+// Technical is looser than Software: it only rules out what surely isn't.
+func Technical(title string) bool {
+	return Software(title) || technical.MatchString(title) || len(AreasIn(title)) > 0
 }
 
 func FindAreas(s string) []string {

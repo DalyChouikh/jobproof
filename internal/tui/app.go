@@ -37,6 +37,20 @@ func (e Env) tracker() (*store.Store, error) { return store.Open(e.Dir, e.Now) }
 
 func (e Env) setup() (*setup.Session, error) { return setup.Open(e.Dir, e.Now()) }
 
+func (e Env) checker() (*check.Checker, error) { return check.New(e.Dir, e.Reader, e.Now) }
+
+func (e Env) visit(link string) tea.Cmd {
+	if e.Show == nil || link == "" {
+		return nil
+	}
+	return func() tea.Msg {
+		if e.Show(link) != nil {
+			return noticeMsg{"I couldn't start your browser. Open the link there yourself.", true}
+		}
+		return nil
+	}
+}
+
 type screen interface {
 	start() tea.Cmd // runs when the screen opens, and when the one above it closes
 	update(tea.Msg) tea.Cmd

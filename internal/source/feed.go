@@ -38,6 +38,14 @@ func feed(u *url.URL) reading {
 		return func(r *Reader, ctx context.Context, p *posting.Posting) error {
 			return r.workable(ctx, p, parts[0], parts[2])
 		}
+	case host == himalayasHost:
+		if path := himalayasPath(parts); path != "" {
+			return func(r *Reader, ctx context.Context, p *posting.Posting) error { return r.himalayas(ctx, p, path) }
+		}
+	case host == "jobicy.com":
+		if id := jobicyJobID(parts); id != "" {
+			return func(r *Reader, ctx context.Context, p *posting.Posting) error { return r.jobicy(ctx, p, id) }
+		}
 	case greenhouseHost.MatchString(host):
 		if board, id := greenhouseJob(parts, u.Query()); id != "" {
 			return func(r *Reader, ctx context.Context, p *posting.Posting) error { return r.greenhouse(ctx, p, board, id) }

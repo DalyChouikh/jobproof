@@ -10,28 +10,18 @@ import (
 	"charm.land/bubbles/v2/spinner"
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 
 	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/setup"
 	"github.com/DalyChouikh/jobproof/internal/store"
-	"github.com/DalyChouikh/jobproof/internal/verdict"
-)
-
-const (
-	scoreBarWidth = 20
-	checkColumn   = 15
-	dateLength    = len("2006-01-02")
 )
 
 type job struct {
+	*sheet
 	env         Env
-	look        *look
 	id          int64
-	record      *check.Record
 	ai          profile.AI
-	page        viewport.Model
 	justChecked bool
 	choosingAI  bool
 	reader      *reader
@@ -55,7 +45,7 @@ type readMsg struct {
 }
 
 func newJob(env Env, l *look, id int64) *job {
-	return &job{env: env, look: l, id: id, page: viewport.New(), wait: spinner.New(spinner.WithSpinner(spinner.MiniDot))}
+	return &job{sheet: &sheet{look: l, page: viewport.New()}, env: env, id: id, wait: spinner.New(spinner.WithSpinner(spinner.MiniDot))}
 }
 
 func (j *job) start() tea.Cmd {
@@ -126,12 +116,12 @@ func (j *job) press(msg tea.KeyPressMsg) tea.Cmd {
 			j.justChecked = true
 			return open(newRecheck(j.env, j.look, j.record.Job.URL))
 		}
-	case "home":
-		j.page.GotoTop()
-	case "end":
-		j.page.GotoBottom()
+	case "o":
+		if j.record != nil {
+			return j.env.visit(j.record.Job.URL)
+		}
 	default:
-		j.page, _ = j.page.Update(msg)
+		j.scroll(msg)
 	}
 	return nil
 }
@@ -160,7 +150,7 @@ func (j *job) read() tea.Cmd {
 	env, id := j.env, j.id
 	return tea.Batch(j.wait.Tick, func() tea.Msg {
 		defer close(r.done)
-		c, err := check.New(env.Dir, env.Reader, env.Now)
+		c, err := env.checker()
 		if err == nil {
 			_, err = c.Read(ctx, id, by)
 		}
@@ -204,196 +194,29 @@ func (j *job) keys() []key.Binding {
 	again.SetEnabled(j.canRecheck())
 	full := bind("a", "full check with AI", "a")
 	full.SetEnabled(j.canRead())
+	page := bind("o", "open its page", "o")
+	page.SetEnabled(j.env.Show != nil && j.record != nil && j.record.Job.URL != "")
 	leave := bind("esc", "back", "esc")
 	if j.reader != nil {
 		leave = bind("esc", "stop reading", "esc")
 	}
-	return []key.Binding{bind("↑↓", "scroll", "up", "down"), full, bind("s", "change status", "s"), again, leave}
+	return []key.Binding{bind("↑↓", "scroll", "up", "down"), full, bind("s", "change status", "s"), page, again, leave}
 }
 
-func (j *job) view(width, height int) string {
-	if j.record == nil {
-		return ""
-	}
-	j.page.SetWidth(width)
-	j.page.SetHeight(height)
-	j.page.SetContent(j.content(width))
-	if j.page.AtBottom() {
-		return j.page.View()
-	}
-	j.page.SetHeight(height - 1)
-	return j.page.View() + "\n" + j.look.dim.Render("↓ more below")
-}
+func (j *job) view(width, height int) string { return j.draw(width, height, j.note()) }
 
-func (j *job) content(width int) string {
-	r := j.record
-	head := []string{j.look.title.Width(width).Render(oneLine(r.Job.Title))}
-	if where := joined(r.Job.Company, r.Job.Location); where != "" {
-		head = append(head, j.look.dim.Width(width).Render(where))
-	}
-	parts := []string{strings.Join(head, "\n"), j.decision()}
-	if r.Checked {
-		parts = append(parts, j.proof(width))
-		parts = append(parts, j.warnings(width)...)
-		parts = append(parts, j.dropped(width)...)
-		parts = append(parts, j.questions(width)...)
-		parts = append(parts, j.resume(width)...)
-		parts = append(parts, j.section("Score", j.score(width)))
-	}
-	parts = append(parts, j.facts(width))
-	if r.Job.Notes != "" {
-		parts = append(parts, j.section("Notes", lipgloss.NewStyle().Width(width).Render(plain(r.Job.Notes))))
-	}
-	parts = append(parts, j.section("History", j.history(width)))
-	return strings.Join(parts, "\n\n")
-}
-
-func (j *job) section(name, body string) string { return j.look.strong.Render(name) + "\n" + body }
-
-func (j *job) decision() string {
-	r := j.record
-	if !r.Checked {
-		return j.look.badge("") + "   " + r.Job.Status
-	}
-	line := j.look.badge(r.Verdict.Verdict) + "   " + j.look.bar(r.Score.Total, 100, scoreBarWidth) + fmt.Sprintf(" %d/100   ", r.Score.Total) + r.Job.Status
+func (j *job) note() string {
 	switch {
 	case j.reader != nil:
-		line += "\n" + j.look.chosen.Render(j.wait.View()) + " " + j.reader.name + " is reading the job. This is the quick check meanwhile."
-	case r.NeedsReading():
-		line += "\n" + j.look.dim.Render("Quick check without AI: it can miss details. Press a for the full check.")
-	case !r.Verdict.Quick:
-		line += "\n" + j.look.dim.Render("Full check: an AI read the ad, and fixed rules decided.")
+		return j.look.chosen.Render(j.wait.View()) + " " + j.reader.name + " is reading the job. This is the quick check meanwhile."
+	case j.record == nil || !j.record.Checked:
+		return ""
+	case j.record.NeedsReading():
+		return j.look.dim.Render("Quick check without AI: it can miss details. Press a for the full check.")
+	case !j.record.Verdict.Quick:
+		return j.look.dim.Render("Full check: an AI read the ad, and fixed rules decided.")
 	}
-	return line
-}
-
-func (j *job) proof(width int) string {
-	var out []string
-	for _, r := range j.record.Verdict.Rows {
-		style, sign := j.look.level(r.Level)
-		out = append(out, j.row(style.Render(sign)+" "+r.Check, r.Why, r.Quote, width))
-	}
-	if p := j.record.Verdict.Pay; p != nil {
-		out = append(out, j.row("· Pay", p.String(), p.Quote, width))
-	}
-	return strings.Join(out, "\n")
-}
-
-func (j *job) row(name, why, quote string, width int) string {
-	body := lipgloss.NewStyle().Width(max(1, width-checkColumn)).Render(oneLine(why))
-	if quote != "" {
-		body += "\n" + j.quote(quote, width-checkColumn)
-	}
-	return lipgloss.JoinHorizontal(lipgloss.Top, lipgloss.NewStyle().Width(checkColumn).Render(name), body)
-}
-
-func (j *job) quote(s string, width int) string {
-	const bar = "│ "
-	text := j.look.quote.Width(max(1, width-lipgloss.Width(bar))).Render("“" + oneLine(s) + "”")
-	lines := strings.Split(text, "\n")
-	for i := range lines {
-		lines[i] = j.look.dim.Render(bar) + lines[i]
-	}
-	return strings.Join(lines, "\n")
-}
-
-func (j *job) warnings(width int) []string {
-	var out []string
-	for _, w := range j.record.Verdict.Warnings {
-		out = append(out, j.look.item(j.look.unsure.Render("!"), w, width))
-	}
-	for _, x := range j.record.AppliedHere {
-		out = append(out, j.look.item(j.look.unsure.Render("!"), fmt.Sprintf("You already applied to %s: %s (%s)", x.Company, x.Title, strings.ToLower(x.Status)), width))
-	}
-	if out == nil {
-		return nil
-	}
-	return []string{strings.Join(out, "\n")}
-}
-
-func (j *job) dropped(width int) []string {
-	var out []string
-	for _, d := range j.record.Verdict.Dropped {
-		out = append(out, j.look.item("-", d.What+": "+d.Why, width))
-	}
-	if out == nil {
-		return nil
-	}
-	return []string{j.section("The AI also said this, but the ad doesn't prove it, so it doesn't count:", strings.Join(out, "\n"))}
-}
-
-func (j *job) questions(width int) []string {
-	var out []string
-	for _, n := range j.record.Verdict.Notes {
-		out = append(out, j.look.item("-", n.Question, width))
-	}
-	if out == nil {
-		return nil
-	}
-	return []string{j.section("The job doesn't say everything. You could ask:", strings.Join(out, "\n"))}
-}
-
-func (j *job) resume(width int) []string {
-	r := j.record
-	if r.Resume == "" || r.Verdict.Verdict == verdict.Cant {
-		return nil
-	}
-	text := r.Resume
-	if r.ResumeWhy != "" {
-		text += ", because " + r.ResumeWhy
-	}
-	lines := lipgloss.NewStyle().Width(width).Render(oneLine(text))
-	if r.ResumePath != "" {
-		lines += "\n" + j.look.dim.Width(width).Render(oneLine(r.ResumePath))
-	}
-	return []string{j.section("Resume to send", lines)}
-}
-
-func (j *job) score(width int) string {
-	s := j.record.Score
-	var lines []string
-	for _, p := range s.Parts {
-		points := fmt.Sprintf("%d/%d", p.Got, p.Of)
-		if p.Unknown {
-			points = "–"
-		}
-		row := fmt.Sprintf("%-10s%-7s", p.Name, points)
-		lines = append(lines, lipgloss.JoinHorizontal(lipgloss.Top, row, j.look.dim.Width(max(1, width-lipgloss.Width(row))).Render(oneLine(p.Why))))
-	}
-	for _, l := range s.Lines() {
-		lines = append(lines, lipgloss.NewStyle().Width(width).Render(oneLine(l)))
-	}
-	return strings.Join(lines, "\n")
-}
-
-func (j *job) facts(width int) string {
-	x := j.record.Job
-	var out []string
-	for _, f := range [][2]string{{"Posted", x.PostedOn}, {"Deadline", x.Deadline}, {"Checked", x.CheckedOn}, {"Applied", x.AppliedOn}} {
-		if f[1] != "" {
-			out = append(out, j.look.dim.Render(fmt.Sprintf("%-10s", f[0]))+f[1])
-		}
-	}
-	for _, l := range j.record.Links {
-		l = oneLine(l)
-		out = append(out, j.look.link.Hyperlink(l).Render(short(l, width)))
-	}
-	if len(out) == 0 {
-		return j.look.dim.Render("No link")
-	}
-	return strings.Join(out, "\n")
-}
-
-var spelled = strings.NewReplacer("cant_apply", "can't apply", "_", " ")
-
-func (j *job) history(width int) string {
-	var out []string
-	for _, e := range j.record.History {
-		day := e.At[:min(len(e.At), dateLength)]
-		text := oneLine(e.What + "  " + spelled.Replace(e.Detail))
-		out = append(out, j.look.dim.Render(day)+"  "+short(text, width-dateLength-margin))
-	}
-	return strings.Join(out, "\n")
+	return ""
 }
 
 // status changes the status of one job, then asks for a note.

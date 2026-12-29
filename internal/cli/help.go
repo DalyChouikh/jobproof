@@ -8,8 +8,9 @@ import (
 
 const help = `jobproof tells you if you can really apply to a job, and proves it.
 
-  jobproof                       open the app: pick, check and track jobs
+  jobproof                       open the app: find, check and track jobs
   jobproof setup                 give your resume and answer a few questions
+  jobproof find                  look for new jobs that fit you
   jobproof check <link>          check one job
   jobproof list                  see the jobs you checked
   jobproof show 12               one job, with its proof and history
@@ -30,6 +31,10 @@ For agents:
   --answer <id> --values '<json>' | -    an answer as data
   --answer <id> --text '<words>'         an answer in plain words
   --confirm <id>[,<id>]       the user said yes`,
+	"find": `jobproof find [--verdict can_apply|ask_first|cant_apply] [--max 30]
+
+It asks several job sites and checks every job that fits your profile. The best come
+first, and jobs in your list are left out. Each site is asked once an hour at most.`,
 	"check": `jobproof check <link>
 jobproof check --text ad.txt --title "Backend Intern" --company Acme --location Berlin
 

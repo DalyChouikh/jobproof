@@ -1,7 +1,6 @@
-package store
+package posting
 
 import (
-	"net/url"
 	"regexp"
 	"strings"
 )
@@ -16,28 +15,21 @@ func plain(s string) string {
 	return strings.TrimSpace(other.ReplaceAllString(strings.ToLower(s), " "))
 }
 
-func companyKey(s string) string { return plain(legal.ReplaceAllString(s, " ")) }
+// CompanyKey is the same for every way to write one company's name.
+func CompanyKey(s string) string { return plain(legal.ReplaceAllString(s, " ")) }
 
-// same is the key that finds a job again when another site lists it.
-func same(company, title string) string {
-	c, t := companyKey(company), plain(genders.ReplaceAllString(title, " "))
+// JobKey finds a job again when another site lists it. It is empty when too little is known.
+func JobKey(company, title string) string {
+	c, t := CompanyKey(company), plain(genders.ReplaceAllString(title, " "))
 	if c == "" || t == "" {
 		return ""
 	}
 	return c + "|" + t
 }
 
-func host(link string) string {
-	u, err := url.Parse(link)
-	if err != nil {
-		return ""
-	}
-	return strings.TrimPrefix(u.Hostname(), "www.")
-}
-
 var cities = strings.NewReplacer("münchen", "munich", "muenchen", "munich", "köln", "cologne", "koeln", "cologne", "nürnberg", "nuremberg", "wien", "vienna", "milano", "milan", "lisboa", "lisbon", "zürich", "zurich")
 
-func differentCities(a, b string) bool {
+func DifferentCities(a, b string) bool {
 	a, b = cities.Replace(strings.ToLower(a)), cities.Replace(strings.ToLower(b))
 	first := func(s string) string {
 		if p := strings.FieldsFunc(s, func(r rune) bool { return strings.ContainsRune(",;/(", r) }); len(p) > 0 {

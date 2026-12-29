@@ -1,6 +1,6 @@
 ---
 name: jobproof
-description: Checks if the user can really apply to a job or internship, and keeps track of their applications. Use when the user shares a job link or a job ad, asks "can I apply?", asks about their applications, says they applied or got an answer, or wants to set up or change their job profile.
+description: Finds jobs and internships that fit the user, checks if they can really apply, and keeps track of their applications. Use when the user looks for a job, shares a job link or a job ad, asks "can I apply?", asks about their applications, says they applied or got an answer, or wants to set up or change their job profile.
 license: MIT
 compatibility: Needs the jobproof program on the computer (run "jobproof version" to check).
 ---
@@ -37,6 +37,15 @@ For `career`, give each entry the name of the `file` it comes from, and copy its
 For values that are long or hard to quote in the shell, use `--values -` and pass the JSON on standard input.
 
 To change an answer later, send a new one for the same question. It works the same way, with the same yes.
+
+## Find jobs
+
+1. `jobproof find --json`. It asks several job sites and can take a minute. `jobs` has the best first, 30 at most; `more` counts the rest (`--max 60`), and `--verdict can_apply` keeps one verdict. Jobs in the user's list are left out.
+2. Show title, company, place, verdict and link of each, and name its `source`. `open_points` says what stops the user or isn't clear, with the quote. Pass on `warnings`.
+3. If a site in `sites` has a `problem`, say that the search isn't complete.
+4. This is a quick check without reading the whole ad. When the user likes a job, go on with "Check a job" and its `url`, which also puts it in their list. When they don't want it, do the same and then `jobproof set <job> skipped --json`, so that it doesn't come back.
+
+Show only jobs that jobproof returned. If you found one elsewhere, check it first. An empty list means that nothing new fits; don't fill it up. What it looks for comes from the setup: change `looking`, `areas` or `places` there.
 
 ## Check a job
 

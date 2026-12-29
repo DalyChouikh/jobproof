@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/DalyChouikh/jobproof/internal/posting"
 )
 
 type Imported struct {
@@ -110,7 +112,7 @@ func (s *Store) Import(b []byte, clean func(string) (string, error)) (Imported, 
 		}
 		outside := h.ID
 		if outside == "" || !fromHub {
-			outside = same(j.Company, j.Title) + "|" + j.URL + "|" + j.AppliedOn
+			outside = posting.JobKey(j.Company, j.Title) + "|" + j.URL + "|" + j.AppliedOn
 		}
 		var n int
 		if err := tx.QueryRow("SELECT count(*) FROM jobs WHERE outside_id = ? AND id <= ?", outside, last).Scan(&n); err != nil {
@@ -121,7 +123,7 @@ func (s *Store) Import(b []byte, clean func(string) (string, error)) (Imported, 
 				return out, err
 			}
 		}
-		if k := same(j.Company, j.Title); n == 0 && !fromHub && j.URL == "" && k != "" {
+		if k := posting.JobKey(j.Company, j.Title); n == 0 && !fromHub && j.URL == "" && k != "" {
 			if err := tx.QueryRow("SELECT count(*) FROM jobs WHERE same = ? AND url = '' AND applied_on = ? AND id <= ?", k, j.AppliedOn, last).Scan(&n); err != nil {
 				return out, err
 			}
