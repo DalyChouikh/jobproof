@@ -84,7 +84,13 @@ CREATE TABLE texts (
   kind TEXT NOT NULL, about TEXT NOT NULL DEFAULT '', subject TEXT NOT NULL DEFAULT '', text TEXT NOT NULL,
   made_with TEXT NOT NULL DEFAULT '', saved_at TEXT NOT NULL
 );
-CREATE INDEX texts_job ON texts(job);`,
+CREATE INDEX texts_job ON texts(job);`, `
+CREATE TABLE files (
+  job INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE, kind TEXT NOT NULL,
+  word TEXT NOT NULL, pdf TEXT NOT NULL DEFAULT '', pages INTEGER NOT NULL DEFAULT 0, sum TEXT NOT NULL DEFAULT '',
+  made_with TEXT NOT NULL DEFAULT '', made_at TEXT NOT NULL,
+  PRIMARY KEY (job, kind)
+);`,
 }
 
 // Open opens tracker.db in dir, and creates it the first time.

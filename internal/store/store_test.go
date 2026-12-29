@@ -215,3 +215,36 @@ func TestTextsOfAJob(t *testing.T) {
 		t.Error("saved a text for a job that isn't there")
 	}
 }
+
+func TestFilesOfAJob(t *testing.T) {
+	s := open(t, t.TempDir())
+	j := &Job{URL: "https://a.com/1", Company: "Acme", Title: "Backend Intern"}
+	if _, err := s.Check(j); err != nil {
+		t.Fatal(err)
+	}
+	if f, err := s.FileOf(j.ID, "resume"); f != nil || err != nil {
+		t.Errorf("%+v %v", f, err)
+	}
+	for _, f := range []File{
+		{Kind: "letter", Word: "letter.docx"},
+		{Kind: "resume", Word: "first.docx"},
+		{Kind: "resume", Word: "second.docx", PDF: "second.pdf", Pages: 2, Sum: "abc", MadeWith: json.RawMessage(`{"pages":2}`)},
+	} {
+		if err := s.SaveFile(j.ID, &f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f, err := s.FileOf(j.ID, "resume")
+	if err != nil || f.Word != "second.docx" || f.PDF != "second.pdf" || f.Pages != 2 || f.Sum != "abc" || string(f.MadeWith) != `{"pages":2}` || f.Day() != "2026-12-28" {
+		t.Errorf("%+v %v", f, err)
+	}
+	if err := s.ForgetFile(j.ID, "resume"); err != nil {
+		t.Fatal(err)
+	}
+	if f, _ := s.FileOf(j.ID, "resume"); f != nil {
+		t.Errorf("still knows %+v", f)
+	}
+	if f, _ := s.FileOf(j.ID, "letter"); f == nil {
+		t.Error("the letter went too")
+	}
+}
