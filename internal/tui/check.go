@@ -331,7 +331,7 @@ func (c *checking) view(width, height int) string {
 	case c.running():
 		reading := c.look.chosen.Render(c.wait.View()) + " Reading the job…\n\n" + c.look.dim.Render(short(oneLine(c.link), width))
 		if c.env.Now().Sub(c.since) > soon {
-			reading += "\n\n" + c.look.hint("This page is slow, or needs a browser. It can take half a minute.", width)
+			reading += "\n\n" + c.look.hint("This page is slow, or needs a browser. It can take up to a minute.", width)
 		}
 		return reading
 	case c.pasting && c.details == nil:

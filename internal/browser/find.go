@@ -5,43 +5,49 @@ import (
 	"os/exec"
 	"path"
 	"runtime"
+	"slices"
 )
 
 // runsWithoutSandbox is true for the administrator of a Linux or Mac computer, for
 // whom these browsers only start without the wall between a page and the computer.
 func runsWithoutSandbox() bool { return os.Geteuid() == 0 }
 
-func installed() []string {
-	var out []string
-	for _, place := range places(runtime.GOOS, os.Getenv) {
-		if found, err := exec.LookPath(place); err == nil {
-			out = append(out, found)
+type program struct{ name, path string }
+
+func installed() []program {
+	var out []program
+	for _, p := range places(runtime.GOOS, os.Getenv) {
+		if slices.ContainsFunc(out, func(q program) bool { return q.name == p.name }) {
+			continue
+		}
+		if found, err := exec.LookPath(p.path); err == nil {
+			out = append(out, program{p.name, found})
 		}
 	}
 	return out
 }
 
-func places(system string, env func(string) string) []string {
-	var out []string
+func places(system string, env func(string) string) []program {
+	var out []program
 	switch system {
 	case "windows":
-		for _, program := range []string{`Google\Chrome\Application\chrome.exe`, `Microsoft\Edge\Application\msedge.exe`, `BraveSoftware\Brave-Browser\Application\brave.exe`, `Chromium\Application\chrome.exe`, `Vivaldi\Application\vivaldi.exe`} {
+		for _, p := range []program{{"Chrome", `Google\Chrome\Application\chrome.exe`}, {"Edge", `Microsoft\Edge\Application\msedge.exe`}, {"Brave", `BraveSoftware\Brave-Browser\Application\brave.exe`}, {"Chromium", `Chromium\Application\chrome.exe`}, {"Vivaldi", `Vivaldi\Application\vivaldi.exe`}} {
 			for _, folder := range []string{"ProgramFiles", "ProgramFiles(x86)", "LocalAppData"} {
 				if env(folder) != "" {
-					out = append(out, env(folder)+`\`+program)
+					out = append(out, program{p.name, env(folder) + `\` + p.path})
 				}
 			}
 		}
 	case "darwin":
-		for _, name := range []string{"Google Chrome", "Microsoft Edge", "Brave Browser", "Chromium", "Vivaldi"} {
-			program := path.Join("Applications", name+".app", "Contents", "MacOS", name)
-			out = append(out, "/"+program)
+		for _, p := range []program{{"Chrome", "Google Chrome"}, {"Edge", "Microsoft Edge"}, {"Brave", "Brave Browser"}, {"Chromium", "Chromium"}, {"Vivaldi", "Vivaldi"}} {
+			app := path.Join("Applications", p.path+".app", "Contents", "MacOS", p.path)
+			out = append(out, program{p.name, "/" + app})
 			if env("HOME") != "" {
-				out = append(out, path.Join(env("HOME"), program))
+				out = append(out, program{p.name, path.Join(env("HOME"), app)})
 			}
 		}
 	default:
-		out = []string{"google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge", "microsoft-edge-stable", "brave-browser", "brave", "vivaldi", "vivaldi-stable"}
+		out = []program{{"Chrome", "google-chrome"}, {"Chrome", "google-chrome-stable"}, {"Chromium", "chromium"}, {"Chromium", "chromium-browser"}, {"Edge", "microsoft-edge"}, {"Edge", "microsoft-edge-stable"}, {"Brave", "brave-browser"}, {"Brave", "brave"}, {"Vivaldi", "vivaldi"}, {"Vivaldi", "vivaldi-stable"}}
 	}
 	return out
 }

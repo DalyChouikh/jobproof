@@ -76,12 +76,18 @@ func (r *Reader) webPage(ctx context.Context, p *posting.Posting, browser Browse
 		return hopTo{}, nil
 	}
 	address, content, err := browser.Open(ctx, p.URL)
-	final, badAddress := url.Parse(address)
-	if err != nil || badAddress != nil || final.Host == "" {
+	if err != nil {
 		if found == empty {
-			p.StatusProof = "it needs a browser, and yours couldn't open it"
+			p.StatusProof = "it needs a browser, but " + err.Error()
 		}
 		return hopTo{}, ctx.Err()
+	}
+	final, err := url.Parse(address)
+	if err != nil || final.Host == "" {
+		if found == empty {
+			p.StatusProof = "it needs a browser, but yours didn't show the page"
+		}
+		return hopTo{}, nil
 	}
 	shown := &posting.Posting{URL: p.URL, Company: p.Company, Status: posting.Unknown}
 	foundNow, next := r.readPage(shown, u, page{status: 200, final: final, body: []byte(content), contentType: "text/html; charset=utf-8"})

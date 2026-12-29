@@ -7,6 +7,7 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -25,16 +26,17 @@ const (
 // patience says how long a page gets.
 type patience struct {
 	untilStarted        time.Duration
+	untilAnswered       time.Duration
 	quiet               time.Duration
 	quietWhenEmpty      time.Duration
 	untilNoiseIsIgnored time.Duration
 	total               time.Duration
 }
 
-var usual = patience{untilStarted: 15 * time.Second, quiet: 700 * time.Millisecond, quietWhenEmpty: 3 * time.Second, untilNoiseIsIgnored: 9 * time.Second, total: 25 * time.Second}
+var usual = patience{untilStarted: 30 * time.Second, untilAnswered: 20 * time.Second, quiet: 700 * time.Millisecond, quietWhenEmpty: 3 * time.Second, untilNoiseIsIgnored: 9 * time.Second, total: 25 * time.Second}
 
 type Browser struct {
-	paths    []string
+	programs []program
 	patience patience
 	options  []chromedp.ExecAllocatorOption
 }
@@ -44,28 +46,58 @@ func Find() *Browser {
 	if runsWithoutSandbox() {
 		return nil
 	}
-	if paths := installed(); len(paths) > 0 {
-		return &Browser{paths: paths, patience: usual}
+	if programs := installed(); len(programs) > 0 {
+		return &Browser{programs: programs, patience: usual}
 	}
 	return nil
 }
 
-var errNoStart = errors.New("the browser didn't start")
-
-// Open returns the address that the page ended up at, and its content as HTML.
+// Open returns the address that the page ended up at, and its content as HTML. Its
+// error says in plain words what each browser did.
 func (b *Browser) Open(ctx context.Context, link string) (address, content string, err error) {
-	for _, path := range b.paths {
-		address, content, err = b.open(ctx, path, link)
-		if !errors.Is(err, errNoStart) || ctx.Err() != nil {
+	var failures []string
+	for _, p := range b.programs {
+		address, content, err := b.open(ctx, p.path, link)
+		if err == nil {
+			return address, content, nil
+		}
+		if ctx.Err() != nil {
+			return "", "", ctx.Err()
+		}
+		failures = append(failures, p.name+" "+inWords(err))
+		if errors.Is(err, errPage) {
 			break
 		}
 	}
-	return address, content, err
+	return "", "", errors.New(strings.Join(failures, ", and "))
+}
+
+var (
+	errStart = errors.New("didn't start")
+	errPage  = errors.New("couldn't load the page")
+)
+
+const longestDetail = 160
+
+func inWords(err error) string {
+	starting, late := errors.Is(err, errStart), errors.Is(err, chromedp.ErrStartTimeout) || errors.Is(err, context.DeadlineExceeded)
+	switch {
+	case starting && late:
+		return "took too long to start"
+	case late:
+		return "took too long to show the page"
+	}
+	said := []rune(strings.Join(strings.Fields(err.Error()), " "))
+	if len(said) > longestDetail {
+		said = append(said[:longestDetail], '…')
+	}
+	if starting || errors.Is(err, errPage) {
+		return string(said)
+	}
+	return "stopped while it opened the page: " + string(said)
 }
 
 func (b *Browser) open(ctx context.Context, path, link string) (address, content string, err error) {
-	ctx, cancel := context.WithTimeout(ctx, b.patience.untilStarted+b.patience.total)
-	defer cancel()
 	options := append(chromedp.DefaultExecAllocatorOptions[:],
 		chromedp.ExecPath(path),
 		chromedp.StartTimeout(b.patience.untilStarted),
@@ -79,24 +111,32 @@ func (b *Browser) open(ctx context.Context, path, link string) (address, content
 	defer closeTab()
 
 	if err := prepare(ctx); err != nil {
-		return "", "", fmt.Errorf("%w: %w", errNoStart, err)
+		return "", "", fmt.Errorf("%w: %w", errStart, err)
 	}
 	var t traffic
 	if err := chromedp.Listen(ctx, t.note); err != nil {
 		return "", "", err
 	}
-	went, err := chromedp.Call(ctx, page.Navigate, page.NavigateParams{URL: link})
-	if err != nil {
+	if err := navigate(ctx, link, b.patience.untilAnswered); err != nil {
 		return "", "", err
-	}
-	if went.ErrorText != "" {
-		return "", "", fmt.Errorf("the page didn't load: %s", went.ErrorText)
 	}
 	if err := b.patience.settle(ctx, &t); err != nil {
 		return "", "", err
 	}
-	shown, err := chromedp.Run(ctx, chromedp.Evaluate[struct{ Address, Content string }](contentScript))
+	reading, cancel := context.WithTimeout(ctx, b.patience.untilNoiseIsIgnored)
+	defer cancel()
+	shown, err := chromedp.Run(reading, chromedp.Evaluate[struct{ Address, Content string }](contentScript))
 	return shown.Address, shown.Content, err
+}
+
+func navigate(ctx context.Context, link string, limit time.Duration) error {
+	ctx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	went, err := chromedp.Call(ctx, page.Navigate, page.NavigateParams{URL: link})
+	if err == nil && went.ErrorText != "" {
+		err = fmt.Errorf("%w (%s)", errPage, went.ErrorText)
+	}
+	return err
 }
 
 var (

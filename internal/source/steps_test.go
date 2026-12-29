@@ -25,7 +25,7 @@ func (s shown) Open(_ context.Context, link string) (string, string, error) {
 			return page.address, page.content, nil
 		}
 	}
-	return "", "", errors.New("the browser crashed")
+	return "", "", errors.New("Edge took too long to start")
 }
 
 type answer = func(http.ResponseWriter, *http.Request)
@@ -121,7 +121,7 @@ func TestThroughTheBrowser(t *testing.T) {
 		{"a shell that answers 404 isn't gone", "/careers/2", "Intern", posting.Open, "way to apply"},
 		{"a page with only menus is looked at again", "/careers/3", "Intern", posting.Open, "way to apply"},
 		{"empty in the browser too", "/careers/4", "", posting.Unknown, "even in a browser"},
-		{"the browser fails", "/careers/5", "", posting.Unknown, "couldn't open it"},
+		{"the browser fails", "/careers/5", "", posting.Unknown, "it needs a browser, but Edge took too long to start"},
 		{"filled, as the browser shows", "/careers/6", "", posting.Closed, "has been filled"},
 		{"a real 404 is gone", "/careers/7", "", posting.Closed, "404"},
 		{"a refusal is respected", "/careers/8", "", posting.Unknown, "refused"},
