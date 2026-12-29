@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -17,15 +18,22 @@ import (
 
 const ad = "Join the team as an intern and build our software in Go. "
 
-func hurried(t *testing.T) *Browser {
+// everyBrowser runs a test in each browser of this computer, because they differ.
+func everyBrowser(t *testing.T, test func(*testing.T, *Browser)) {
 	t.Helper()
-	paths := installed()
-	if len(paths) == 0 {
+	programs := installed()
+	if len(programs) == 0 {
 		t.Skip("this computer has no browser to test with")
 	}
+	for _, p := range programs {
+		t.Run(p.name, func(t *testing.T) { test(t, hurried(p)) })
+	}
+}
+
+func hurried(programs ...program) *Browser {
 	p := usual
 	p.untilStarted, p.quietWhenEmpty, p.untilNoiseIsIgnored = time.Minute, time.Second, 3*time.Second
-	return &Browser{paths: paths, patience: p}
+	return &Browser{programs: programs, patience: p}
 }
 
 func office(t *testing.T) *httptest.Server {
@@ -50,6 +58,11 @@ func office(t *testing.T) *httptest.Server {
 			time.Sleep(900 * time.Millisecond)
 			_, _ = w.Write([]byte(long))
 			return
+		case "/slow-restless":
+			time.Sleep(1500 * time.Millisecond)
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write([]byte("<!doctype html>" + pages["/restless"]))
+			return
 		case "/file":
 			w.Header().Set("Content-Disposition", "attachment")
 			_, _ = w.Write([]byte("x"))
@@ -68,8 +81,10 @@ func office(t *testing.T) *httptest.Server {
 	return srv
 }
 
-func TestOpen(t *testing.T) {
-	b, srv := hurried(t), office(t)
+func TestOpen(t *testing.T) { everyBrowser(t, opens) }
+
+func opens(t *testing.T, b *Browser) {
+	srv := office(t)
 	for _, tt := range []struct {
 		page, address string
 		shows         []string
@@ -104,8 +119,10 @@ func TestOpen(t *testing.T) {
 	}
 }
 
-func TestDownloadsAreRefused(t *testing.T) {
-	b, srv, home := hurried(t), office(t), t.TempDir()
+func TestDownloadsAreRefused(t *testing.T) { everyBrowser(t, refusesDownloads) }
+
+func refusesDownloads(t *testing.T, b *Browser) {
+	srv, home := office(t), t.TempDir()
 	b.options = append(b.options, chromedp.Env("HOME="+home))
 	if _, _, err := b.Open(context.Background(), srv.URL+"/drops"); err != nil {
 		t.Fatal(err)
@@ -118,8 +135,10 @@ func TestDownloadsAreRefused(t *testing.T) {
 	})
 }
 
-func TestLinkedInIsNeverReached(t *testing.T) {
-	b, srv := hurried(t), office(t)
+func TestLinkedInIsNeverReached(t *testing.T) { everyBrowser(t, neverReachesLinkedIn) }
+
+func neverReachesLinkedIn(t *testing.T, b *Browser) {
+	srv := office(t)
 	var mu sync.Mutex
 	var asked []string
 	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -148,8 +167,10 @@ func TestLinkedInIsNeverReached(t *testing.T) {
 	}
 }
 
-func TestOpenStopsWhenAsked(t *testing.T) {
-	b, srv := hurried(t), office(t)
+func TestOpenStopsWhenAsked(t *testing.T) { everyBrowser(t, stopsWhenAsked) }
+
+func stopsWhenAsked(t *testing.T, b *Browser) {
+	srv := office(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 400*time.Millisecond)
 	defer cancel()
 	start := time.Now()
@@ -161,19 +182,56 @@ func TestOpenStopsWhenAsked(t *testing.T) {
 	}
 }
 
-func TestNextBrowserWhenOneDoesNotStart(t *testing.T) {
-	b, srv := hurried(t), office(t)
+func TestNextBrowserWhenOneDoesNotStart(t *testing.T) { everyBrowser(t, helpsABrokenOne) }
+
+func helpsABrokenOne(t *testing.T, b *Browser) {
+	srv := office(t)
 	broken := filepath.Join(t.TempDir(), "chrome")
 	if err := os.WriteFile(broken, []byte("not a program"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	b.paths = append([]string{broken}, b.paths...)
+	b.programs = append([]program{{"Broken", broken}}, b.programs...)
 	if _, content, err := b.Open(context.Background(), srv.URL+"/ad"); err != nil || !strings.Contains(content, ad) {
 		t.Errorf("%v", err)
 	}
-	b.paths = b.paths[:1]
-	if _, _, err := b.Open(context.Background(), srv.URL+"/ad"); err == nil {
-		t.Error("a broken browser opened a page")
+	b.programs = b.programs[:1]
+	if _, _, err := b.Open(context.Background(), srv.URL+"/ad"); err == nil || !strings.HasPrefix(err.Error(), "Broken didn't start: ") {
+		t.Errorf("a broken browser: %v", err)
+	}
+}
+
+func TestSlowPages(t *testing.T) { everyBrowser(t, waitsForSlowPages) }
+
+func waitsForSlowPages(t *testing.T, b *Browser) {
+	srv := office(t)
+	b.patience.total = 500 * time.Millisecond
+	if _, content, err := b.Open(context.Background(), srv.URL+"/slow-restless"); err != nil || !strings.Contains(content, ad) {
+		t.Errorf("a page that answers late and never rests is read as it stands: %v", err)
+	}
+	b.patience.untilAnswered = 200 * time.Millisecond
+	if _, _, err := b.Open(context.Background(), srv.URL+"/slow-restless"); err == nil || !strings.HasSuffix(err.Error(), " took too long to show the page") {
+		t.Errorf("a page that answers too late: %v", err)
+	}
+	b.patience.untilAnswered = time.Minute
+	srv.Close()
+	if _, _, err := b.Open(context.Background(), srv.URL+"/ad"); err == nil || !strings.Contains(err.Error(), "couldn't load the page (net::ERR_") {
+		t.Errorf("a site that isn't there: %v", err)
+	}
+}
+
+func TestABrowserThatNeverAnswers(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("stopping a batch file there doesn't stop what it started")
+	}
+	hung := filepath.Join(t.TempDir(), "chrome")
+	if err := os.WriteFile(hung, []byte("#!/bin/sh\nexec sleep 60\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	b := hurried(program{"Chrome", hung}, program{"Edge", hung})
+	b.patience.untilStarted = 300 * time.Millisecond
+	_, _, err := b.Open(context.Background(), "http://acme.example")
+	if want := "Chrome took too long to start, and Edge took too long to start"; err == nil || err.Error() != want {
+		t.Errorf("got %v, want %s", err, want)
 	}
 }
 
@@ -181,10 +239,10 @@ func TestPlaces(t *testing.T) {
 	windows := places("windows", func(k string) string {
 		return map[string]string{"ProgramFiles": `C:\Program Files`, "ProgramFiles(x86)": `C:\Program Files (x86)`}[k]
 	})
-	if !slices.Contains(windows, `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`) || len(windows) != 10 {
+	if !slices.Contains(windows, program{"Edge", `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`}) || len(windows) != 10 {
 		t.Errorf("%q", windows)
 	}
-	if mac := places("darwin", func(string) string { return "/Users/sam" }); !slices.Contains(mac, "/Users/sam/Applications/Google Chrome.app/Contents/MacOS/Google Chrome") {
+	if mac := places("darwin", func(string) string { return "/Users/sam" }); !slices.Contains(mac, program{"Chrome", "/Users/sam/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}) {
 		t.Errorf("%q", mac)
 	}
 }
