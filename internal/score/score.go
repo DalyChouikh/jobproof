@@ -116,7 +116,7 @@ func Of(p *posting.Posting, f facts.Facts, r verdict.Result, u *profile.Profile,
 	add("Skills", pt.Skills, s.skills(f, u))
 	add("Area", pt.Track, area(f, u))
 	add("Dates", pt.Start, rows(r, "the ad gives no dates", "your dates fit", "Start", "Length"))
-	add("Language", pt.Language, rows(r, "the ad asks for no language", "you speak what it asks for", "Language"))
+	add("Language", pt.Language, rows(r, "I found no language that it asks for", "you speak what it asks for", "Language"))
 	add("Location", pt.Location, location(p, r, u))
 
 	if s.Checked > 0 {
