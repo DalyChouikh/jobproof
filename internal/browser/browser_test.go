@@ -195,7 +195,7 @@ func helpsABrokenOne(t *testing.T, b *Browser) {
 		t.Errorf("%v", err)
 	}
 	b.programs = b.programs[:1]
-	if _, _, err := b.Open(context.Background(), srv.URL+"/ad"); err == nil || !strings.HasPrefix(err.Error(), "Broken didn't start: ") {
+	if _, _, err := b.Open(context.Background(), srv.URL+"/ad"); err == nil || !strings.HasPrefix(err.Error(), "Broken didn't start (") {
 		t.Errorf("a broken browser: %v", err)
 	}
 }
@@ -235,6 +235,30 @@ func waitsForSlowPages(t *testing.T, b *Browser) {
 	srv.Close()
 	if _, _, err := b.Open(context.Background(), srv.URL+"/ad"); err == nil || !strings.Contains(err.Error(), "couldn't load the page (net::ERR_") {
 		t.Errorf("a site that isn't there: %v", err)
+	}
+}
+
+func TestABrowserThatClosesItself(t *testing.T) {
+	silent := "closed itself right after it started, without a reason"
+	if asAdministrator() {
+		silent = "closed itself right after it started. That can happen when jobproof runs as administrator, so try it in a normal window"
+	}
+	for _, tt := range []struct{ prints, says string }{
+		{"", silent},
+		{"[12:12:1229/115618.304276:FATAL:host.cc:145] No usable sandbox!", "didn't start (No usable sandbox!)"},
+	} {
+		closing := filepath.Join(t.TempDir(), "chrome.bat")
+		script := "#!/bin/sh\necho '" + tt.prints + "'\n"
+		if runtime.GOOS == "windows" {
+			script = "@echo." + tt.prints + "\r\n"
+		}
+		if err := os.WriteFile(closing, []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		_, _, err := hurried(program{"Chrome", closing}).Open(context.Background(), "http://acme.example")
+		if want := "Chrome " + tt.says; err == nil || err.Error() != want {
+			t.Errorf("got %v, want %s", err, want)
+		}
 	}
 }
 
