@@ -39,6 +39,7 @@ type Start struct {
 	Onwards  bool       `json:"onwards,omitempty"` // "from February": later is fine
 	Flexible bool       `json:"flexible,omitempty"`
 	Soon     bool       `json:"soon,omitempty"`
+	NoYear   bool       `json:"no_year,omitempty"` // the ad names only the month, and a year earlier is possible, too
 	Quote    string     `json:"quote"`
 }
 
@@ -158,7 +159,7 @@ func Find(p *posting.Posting, now time.Time) Facts {
 	}
 	f.AddPay(p.Pay...)
 	f.Office = office(p, list[1:])
-	f.Start = findStart(list, now)
+	f.Start = findStart(list, p.WrittenOn(now), now)
 	f.Length = findLength(list)
 	return f
 }

@@ -202,11 +202,11 @@ func (c *Checker) PreferredAI() profile.AI { return c.profile.AI }
 
 // Read has an agent read a tracked job, then decides again.
 func (c *Checker) Read(ctx context.Context, id int64, by *AI) (*Outcome, error) {
-	text, err := c.text(id)
+	p, err := c.posting(id)
 	if err != nil {
 		return nil, err
 	}
-	answer, who, err := by.Ask(ctx, reading.Prompt(text, c.now()), reading.Schema)
+	answer, who, err := by.Ask(ctx, reading.Prompt(p.Text, p.WrittenOn(c.now())), reading.Schema)
 	if err != nil {
 		return nil, err
 	}
@@ -217,20 +217,21 @@ func (c *Checker) Read(ctx context.Context, id int64, by *AI) (*Outcome, error) 
 	return c.Judge(id, ai, who)
 }
 
-func (c *Checker) text(id int64) (string, error) {
+func (c *Checker) posting(id int64) (*posting.Posting, error) {
 	st, err := store.Open(c.dir, c.now)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer st.Close()
 	j, err := st.Get(id)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	if _, ok := Stored(j); !ok || j.Text == "" {
-		return "", noText(id)
+	a, ok := Stored(j)
+	if !ok || j.Text == "" {
+		return nil, noText(id)
 	}
-	return j.Text, nil
+	return a.Posting, nil
 }
 
 func noText(id int64) error {
@@ -252,7 +253,7 @@ func (c *Checker) Judge(id int64, ai *reading.Reading, by string) (*Outcome, err
 	if !ok {
 		return nil, noText(id)
 	}
-	dropped := reading.Check(ai, j.Text, c.now())
+	dropped := reading.Check(ai, j.Text, old.Posting.WrittenOn(c.now()))
 	a := assess(old.Posting, ai, dropped, c.profile, c.now())
 	a.ReadBy, a.ReadOn = by, c.now().Format(time.DateOnly)
 	return track(st, a)

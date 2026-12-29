@@ -4,6 +4,7 @@ package posting
 import (
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/DalyChouikh/jobproof/internal/pay"
 	"golang.org/x/net/html"
@@ -56,6 +57,14 @@ type Posting struct {
 	SeenOn      string      `json:"seen_on_employer_site,omitempty"` // last day the employer's own site showed it
 	Status      Status      `json:"status"`
 	StatusProof string      `json:"status_proof"`
+}
+
+// WrittenOn is the day from which a month without a year is meant.
+func (p *Posting) WrittenOn(now time.Time) time.Time {
+	if d, err := time.Parse(time.DateOnly, p.PostedOn); err == nil && d.Before(now) {
+		return d
+	}
+	return now
 }
 
 var spaces = regexp.MustCompile(`[ \t\x{00a0}\x{200b}]+`)

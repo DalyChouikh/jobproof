@@ -31,6 +31,23 @@ func TestJobsForPeopleOfOnePlace(t *testing.T) {
 	}
 }
 
+func TestAStartWithoutAYearNeverMeansCantIfOneYearFits(t *testing.T) {
+	for _, tt := range []struct {
+		posted, text string
+		want         Level
+	}{
+		{"2026-07-01", "Available from October onwards for 6 months.", Can},
+		{"", "Available from October onwards for 6 months.", Ask},
+		{"", "Available from October 2027 onwards for 6 months.", Cant},
+		{"", "The internship starts in October.", Cant},
+	} {
+		job := &posting.Posting{Title: "Intern", PostedOn: tt.posted, Text: tt.text, Status: posting.Open}
+		if x := row(Decide(job, facts.Find(job, now), nil, nil, student(), now), "Start"); x.Level != tt.want {
+			t.Errorf("%s, posted on %q: %+v", tt.text, tt.posted, x)
+		}
+	}
+}
+
 func TestJobsForOneSchool(t *testing.T) {
 	job := &posting.Posting{Title: "Software Engineer Internship for XYZ Students", Countries: []string{"DE"}, Text: "You write Go.", Status: posting.Open}
 	for school, want := range map[string]Level{"ISSAT Sousse": Ask, "XYZ Institute": Can} {

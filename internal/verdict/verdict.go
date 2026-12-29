@@ -347,6 +347,23 @@ func (r *Result) language(l facts.Language, gap, have int, quick bool) {
 	}
 }
 
+// outside counts the months between the job's start, moved by shift months, and the user's.
+func outside(s *facts.Start, mine profile.Start, shift int) int {
+	const always = 1 << 20
+	from, to := s.From.Index()+shift, s.To.Index()+shift
+	switch {
+	case s.Onwards:
+		to = always
+	case s.To == "":
+		to = from
+	}
+	latest := mine.To.Index()
+	if mine.To == "" {
+		latest = always
+	}
+	return max(0, from-latest, mine.From.Index()-to)
+}
+
 func (r *Result) start(f facts.Facts, ai *reading.Reading, u *profile.Profile) {
 	if u.Start.From == "" {
 		return
@@ -355,6 +372,7 @@ func (r *Result) start(f facts.Facts, ai *reading.Reading, u *profile.Profile) {
 	if ai != nil && ai.Start != nil {
 		a := ai.Start
 		x := &facts.Start{From: a.From, To: a.To, Onwards: a.Onwards, Flexible: a.Flexible, Soon: a.Soon, Quote: a.Quote}
+		x.NoYear = s != nil && s.NoYear && s.From == x.From
 		if s != nil && s.From != "" && x.From != "" && s.From != x.From && !s.Flexible && !x.Flexible {
 			r.row("Start", Ask, x.Quote, "The AI read %s, the fixed rules read %s", x.From, s.From)
 			return
@@ -373,23 +391,7 @@ func (r *Result) start(f facts.Facts, ai *reading.Reading, u *profile.Profile) {
 		r.note("start", "I can start in "+u.Start.From.String()+". Is that too late?")
 		return
 	}
-	from, to := s.From.Index(), s.To.Index()
-	if s.To == "" {
-		to = from
-	}
-	if s.Onwards {
-		to = 1 << 20
-	}
-	latest := u.Start.To.Index()
-	if u.Start.To == "" {
-		latest = 1 << 20
-	}
-	away := 0
-	if from > latest {
-		away = from - latest
-	} else if to < u.Start.From.Index() {
-		away = u.Start.From.Index() - to
-	}
+	away := outside(s, u.Start, 0)
 	when_ := when.Range(s.From, s.To)
 	if s.Onwards {
 		when_ = when_ + " or later"
@@ -400,6 +402,9 @@ func (r *Result) start(f facts.Facts, ai *reading.Reading, u *profile.Profile) {
 	case away <= u.Rules.MonthsMargin:
 		r.row("Start", Ask, s.Quote, "It starts in %s, just outside your months", when_)
 		r.note("start", "Is the start in "+s.From.String()+" fixed, or can I start in "+u.Start.From.String()+"?")
+	case s.NoYear && outside(s, u.Start, -12) <= u.Rules.MonthsMargin:
+		r.row("Start", Ask, s.Quote, "It names a month without the year: %s fits, %s doesn't", s.From.Add(-12), s.From)
+		r.note("start", "Is the start in "+s.From.Add(-12).String()+" or in "+s.From.String()+"?")
 	default:
 		r.row("Start", Cant, s.Quote, "It starts in %s; you can start from %s", when_, when.Range(u.Start.From, u.Start.To))
 	}

@@ -119,6 +119,46 @@ func TestStart(t *testing.T) {
 	}
 }
 
+func TestAMonthWithoutAYearIsReadFromTheDayOfTheAd(t *testing.T) {
+	for _, tt := range []struct{ posted, text, want string }{
+		{"2026-07-01", "Available from October onwards for 6 months.", "2026-10  true false"},
+		{"2026-11-20", "The internship starts in February.", "2027-02 2027-02 false false"},
+		{"2026-11-20", "Available from October onwards for 6 months.", "2027-10  true true"},
+		{"", "Available from October onwards for 6 months.", "2027-10  true true"},
+		{"", "Start date: from October 2027", "2027-10  true false"},
+		{"", "The internship starts in April.", "2027-04 2027-04 false false"},
+		{"2025-01-10", "The internship starts in March.", ""},
+		{"2027-03-01", "The internship starts in February.", "2027-02 2027-02 false false"},
+	} {
+		got := ""
+		if s := Find(&posting.Posting{Title: "Intern", Text: tt.text, PostedOn: tt.posted}, now).Start; s != nil {
+			got = fmt.Sprintf("%s %s %v %v", string(s.From), string(s.To), s.Onwards, s.NoYear)
+		}
+		if got != tt.want {
+			t.Errorf("%s, posted on %q\n got %q\nwant %q", tt.text, tt.posted, got, tt.want)
+		}
+	}
+}
+
+func TestOtherThingsThatStart(t *testing.T) {
+	for _, text := range []string{
+		"Your dog is welcome in the office (by arrangement).",
+		"The whole company meets at our Annual Kick Off for a week in February.",
+		"A new office in Berlin from February 2027",
+		"We will begin reviewing applications in January 2027.",
+		"Interviews start in February 2027.",
+		"Applications open from March 2027.",
+		"The selection process begins in January 2027.",
+	} {
+		if s := find("Intern", text).Start; s != nil {
+			t.Errorf("%q: %+v", text, s)
+		}
+	}
+	if s := find("Intern", "Start date: March 2027, interviews begin in January 2027").Start; s == nil || s.From != "2027-03" {
+		t.Errorf("the start is there, too: %+v", s)
+	}
+}
+
 func TestSchoolPlace(t *testing.T) {
 	for in, want := range map[string]string{
 		"You are enrolled at a university in Berlin or Brandenburg in business or economics.": "DE",
