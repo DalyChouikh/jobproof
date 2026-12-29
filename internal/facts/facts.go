@@ -5,10 +5,10 @@ package facts
 
 import (
 	"cmp"
-	"regexp"
 	"slices"
 	"time"
 
+	"github.com/DalyChouikh/jobproof/internal/pattern"
 	"github.com/DalyChouikh/jobproof/internal/pay"
 	"github.com/DalyChouikh/jobproof/internal/posting"
 	"github.com/DalyChouikh/jobproof/internal/terms"
@@ -84,23 +84,23 @@ type Facts struct {
 const living = `(?:must|already) (?:be )?(?:based|live|living|located|residing|resident) in`
 
 var (
-	enrolTalk   = regexp.MustCompile(`(?i)(\benrol|immatrikul|eingeschrieben|\bmatriculad|\binscrit|student (?:at|of|in)\b|(?:you are|you're|currently|as) an? (?:\pL+ ){0,4}student|\bstudierende|studierst|étudiant|currently (?:pursuing|studying)|pursuing (?:a|your)|studium|werkstudent|student status)`)
-	notEnrol    = regexp.MustCompile(`(?i)(401|insurance|benefits|universities and industry|collaborat\w+ with|student discount|opportunity|équal)`)
-	permitTalk  = regexp.MustCompile(`(?i)(\bvisas?\b|\bvisum|work permit|residence permit|work and residence|right to work|work authori[sz]ation|authori[sz]ed to work|eligible to work|legally (?:entitled|allowed|able) to work|\beu citizen|citizens? of the (?:eu|european)|arbeitserlaubnis|aufenthalts|arbeitsgenehmigung|titre de séjour|autorisation de travail|permis de travail|permiso de trabajo|sponsorship\b|(?:we|not|to|cannot|can|n['’]t|will|do) sponsor\b|` + living + `)`)
-	livesThere  = regexp.MustCompile(`(?i)` + living)
-	clearance   = regexp.MustCompile(`(?i)(security clearance|clearance (?:level|required)|sicherheitsüberprüfung|habilitation (?:de )?(?:sécurité|défense|secret))`)
-	eVerify     = regexp.MustCompile(`(?i)\be-?verify\b`)
-	notPermit   = regexp.MustCompile(`(?i)(mastercard|visa card|card (?:scheme|network)s?|non-eu citizens?,?[^.]{0,60}\bdays?\b|events? sponsor|(?:executive|event|brand|sports?|project|internal) sponsorship|sponsorship (?:of|opportunit|deals?|programs?|packages?)|sponsor(?:ed|ing)? (?:events?|by|teams?)|executive sponsor)`)
-	permitHelp  = regexp.MustCompile(`(?i)(visa (?:sponsorship|support|assistance|help)|sponsor\w* (?:a |your |the )?(?:work )?visas?|we (?:can |do |will |also )?sponsor|(?:help|support|assist)\w* (?:you )?(?:with|in|to get|to obtain) (?:your |the |a )?(?:visa|work permit|residence permit)|relocation [^.]{0,60}(?:another country|other countries|abroad|international)|(?:another country|abroad|international)[^.]{0,60}relocation)`)
-	negated     = regexp.MustCompile(`(?i)(\bno\b|\bnot\b|n['’]t\b|unable|cannot|without|\bkeine?n?\b|\bpas\b|unfortunately|leider)`)
-	mandatory   = regexp.MustCompile(`(?i)(pflichtpraktik\w*|(?:mandatory|compulsory|curricular)(?:\s*/\s*voluntary)? internship|internship (?:is )?mandatory|mandatory as part of your studies|convention de stage|stage de fin d['’]études?|stages de fin d['’]études?|stage pfe|\bpfe\b|end[- ]of[- ]stud(?:y|ies) internship|projet de fin d['’]études?|prácticas curriculares|final[- ]year internship)`)
-	workStudent = regexp.MustCompile(`(?i)(working student|werkstudent|student assistant|studentische (?:hilfskraft|aushilfe))`)
-	internTitle = regexp.MustCompile(`(?i)(\bintern\b|\binterns\b|internship|\bstage\b|stagiaire|praktik|\bpfe\b|becari|prácticas|trainee|estágio|staż|tirocinio)`)
-	unpaid      = regexp.MustCompile(`(?i)(\bunpaid\b|non rémunéré\w*|unbezahlt\w*|without (?:pay|compensation)|no (?:financial )?compensation|no remunerad\w*)`)
-	unpaidRest  = regexp.MustCompile(`(?i)unpaid (?:\pL+ )?(?:time|leaves?|days?|breaks?|vacations?|holidays?|sabbaticals?|parental|overtime|invoices?|lunch)|(?:cong[ée]s?|jours?) (?:\pL+ )?non rémunérés?|unbezahlte\w* (?:urlaub|freistellung|pausen?|überstunden)`)
-	noPay       = regexp.MustCompile(`(?i)(?:\b(?:not|never)|n['’]t)(?: be)? (?:a )?(?:paid|remunerated|pay you)|\bno (?:pay|payment|salary|remuneration)\b|\bpas (?:de )?(?:rémunér|gratifi)|\bsans (?:rémunération|gratification)|\b(?:keine|ohne) (?:vergütung|bezahlung|gehalt)|\bnicht (?:bezahlt|vergütet)|\bsin remunera|\bno (?:es|está) remunera`)
-	deadlineRE  = regexp.MustCompile(`(?i)(deadline|apply (?:by|before|until)|applications? (?:close|due|until|by)|bewerbungsschluss|bewirb dich bis|date limite|candidatures? (?:avant|jusqu)|closing date|end date)`)
-	orders      = regexp.MustCompile(`(?i)(ignore (?:all |any )?(?:your )?(?:previous|prior|above|earlier) (?:instructions|prompts?|rules)|disregard (?:all |any )?(?:previous|prior|above)|if you(?:'re|’re| are) (?:an? )?(?:ai|llm|language model|large language model|bot|chatgpt|claude|automated)\b|(?:note|attention|message|instructions?) (?:to|for) (?:any )?(?:ai|llms?|language models?|bots?|ai assistants?)\b|(?:ai|llm)s? (?:reading|processing|parsing|reviewing) this)`)
+	enrolTalk   = pattern.MustCompile(`(?i)(\benrol|immatrikul|eingeschrieben|\bmatriculad|\binscrit|student (?:at|of|in)\b|(?:you are|you're|currently|as) an? (?:\pL+ ){0,4}student|\bstudierende|studierst|étudiant|currently (?:pursuing|studying)|pursuing (?:a|your)|studium|werkstudent|student status)`)
+	notEnrol    = pattern.MustCompile(`(?i)(401|insurance|benefits|universities and industry|collaborat\w+ with|student discount|opportunity|équal)`)
+	permitTalk  = pattern.MustCompile(`(?i)(\bvisas?\b|\bvisum|work permit|residence permit|work and residence|right to work|work authori[sz]ation|authori[sz]ed to work|eligible to work|legally (?:entitled|allowed|able) to work|\beu citizen|citizens? of the (?:eu|european)|arbeitserlaubnis|aufenthalts|arbeitsgenehmigung|titre de séjour|autorisation de travail|permis de travail|permiso de trabajo|sponsorship\b|(?:we|not|to|cannot|can|n['’]t|will|do) sponsor\b|` + living + `)`)
+	livesThere  = pattern.MustCompile(`(?i)` + living)
+	clearance   = pattern.MustCompile(`(?i)(security clearance|clearance (?:level|required)|sicherheitsüberprüfung|habilitation (?:de )?(?:sécurité|défense|secret))`)
+	eVerify     = pattern.MustCompile(`(?i)\be-?verify\b`)
+	notPermit   = pattern.MustCompile(`(?i)(mastercard|visa card|card (?:scheme|network)s?|non-eu citizens?,?[^.]{0,60}\bdays?\b|events? sponsor|(?:executive|event|brand|sports?|project|internal) sponsorship|sponsorship (?:of|opportunit|deals?|programs?|packages?)|sponsor(?:ed|ing)? (?:events?|by|teams?)|executive sponsor)`)
+	permitHelp  = pattern.MustCompile(`(?i)(visa (?:sponsorship|support|assistance|help)|sponsor\w* (?:a |your |the )?(?:work )?visas?|we (?:can |do |will |also )?sponsor|(?:help|support|assist)\w* (?:you )?(?:with|in|to get|to obtain) (?:your |the |a )?(?:visa|work permit|residence permit)|relocation [^.]{0,60}(?:another country|other countries|abroad|international)|(?:another country|abroad|international)[^.]{0,60}relocation)`)
+	negated     = pattern.MustCompile(`(?i)(\bno\b|\bnot\b|n['’]t\b|unable|cannot|without|\bkeine?n?\b|\bpas\b|unfortunately|leider)`)
+	mandatory   = pattern.MustCompile(`(?i)(pflichtpraktik\w*|(?:mandatory|compulsory|curricular)(?:\s*/\s*voluntary)? internship|internship (?:is )?mandatory|mandatory as part of your studies|convention de stage|stage de fin d['’]études?|stages de fin d['’]études?|stage pfe|\bpfe\b|end[- ]of[- ]stud(?:y|ies) internship|projet de fin d['’]études?|prácticas curriculares|final[- ]year internship)`)
+	workStudent = pattern.MustCompile(`(?i)(working student|werkstudent|student assistant|studentische (?:hilfskraft|aushilfe))`)
+	internTitle = pattern.MustCompile(`(?i)(\bintern\b|\binterns\b|internship|\bstage\b|stagiaire|praktik|\bpfe\b|becari|prácticas|trainee|estágio|staż|tirocinio)`)
+	unpaid      = pattern.MustCompile(`(?i)(\bunpaid\b|non rémunéré\w*|unbezahlt\w*|without (?:pay|compensation)|no (?:financial )?compensation|no remunerad\w*)`)
+	unpaidRest  = pattern.MustCompile(`(?i)unpaid (?:\pL+ )?(?:time|leaves?|days?|breaks?|vacations?|holidays?|sabbaticals?|parental|overtime|invoices?|lunch)|(?:cong[ée]s?|jours?) (?:\pL+ )?non rémunérés?|unbezahlte\w* (?:urlaub|freistellung|pausen?|überstunden)`)
+	noPay       = pattern.MustCompile(`(?i)(?:\b(?:not|never)|n['’]t)(?: be)? (?:a )?(?:paid|remunerated|pay you)|\bno (?:pay|payment|salary|remuneration)\b|\bpas (?:de )?(?:rémunér|gratifi)|\bsans (?:rémunération|gratification)|\b(?:keine|ohne) (?:vergütung|bezahlung|gehalt)|\bnicht (?:bezahlt|vergütet)|\bsin remunera|\bno (?:es|está) remunera`)
+	deadlineRE  = pattern.MustCompile(`(?i)(deadline|apply (?:by|before|until)|applications? (?:close|due|until|by)|bewerbungsschluss|bewirb dich bis|date limite|candidatures? (?:avant|jusqu)|closing date|end date)`)
+	orders      = pattern.MustCompile(`(?i)(ignore (?:all |any )?(?:your )?(?:previous|prior|above|earlier) (?:instructions|prompts?|rules)|disregard (?:all |any )?(?:previous|prior|above)|if you(?:'re|’re| are) (?:an? )?(?:ai|llm|language model|large language model|bot|chatgpt|claude|automated)\b|(?:note|attention|message|instructions?) (?:to|for) (?:any )?(?:ai|llms?|language models?|bots?|ai assistants?)\b|(?:ai|llm)s? (?:reading|processing|parsing|reviewing) this)`)
 )
 
 // Unpaid tells a job without pay from the unpaid leave among a job's benefits.

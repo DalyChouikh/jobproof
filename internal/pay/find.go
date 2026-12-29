@@ -1,11 +1,12 @@
 package pay
 
 import (
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/DalyChouikh/jobproof/internal/pattern"
 )
 
 const (
@@ -17,47 +18,53 @@ const (
 )
 
 var (
-	single = regexp.MustCompile(`(?i)` + amount + `(\s?\+)?`)
-	double = regexp.MustCompile(`(?i)` + amount + joint + amount + `(\s?\+)?`)
+	anyMoney = pattern.MustCompile(`(?i)` + money)
 
-	large = regexp.MustCompile(`(?i)^\s?(?:m|bn|b|mm|t|mio|mrd|mds?|million\w*|millones|milliards?|billion\w*|trillion\w*|milliarden|%|percent)\b|^\s?%`)
+	single = pattern.MustCompile(`(?i)` + amount + `(\s?\+)?`)
+	double = pattern.MustCompile(`(?i)` + amount + joint + amount + `(\s?\+)?`)
 
-	payWord = regexp.MustCompile(`(?i)(salar|salaire|gehalt|vergütung|entlohnung|verdienst|rémunér|gratification|indemnité de stage|compensation|\bpay\b|pay range|\bpaid\b|\bwages?\b|lohn\b|\bstipend\b|remunera|\bbrut\b|brutto|\bgross\b|\bbruto\b|\bOTE\b|on[- ]target|day rate|daily rate|hourly rate|tagessatz|\bTJM\b|base range)`)
+	large = pattern.MustCompile(`(?i)^\s?(?:m|bn|b|mm|t|mio|mrd|mds?|million\w*|millones|milliards?|billion\w*|trillion\w*|milliarden|%|percent)\b|^\s?%`)
+
+	payWord = pattern.MustCompile(`(?i)(salar|salaire|gehalt|vergütung|entlohnung|verdienst|rémunér|gratification|indemnité de stage|compensation|\bpay\b|pay range|\bpaid\b|\bwages?\b|lohn\b|\bstipend\b|remunera|\bbrut\b|brutto|\bgross\b|\bbruto\b|\bOTE\b|on[- ]target|day rate|daily rate|hourly rate|tagessatz|\bTJM\b|base range)`)
 	// other money in an ad: the company's, and what comes on top of the pay
-	otherMoney = regexp.MustCompile(`(?i)(rais(?:ed|ing)|fund|series [a-h]\b|revenue|turnover|\bARR\b|valu(?:ed|ation)|invest|chiffre d['’]affaires|umsatz|facturación|\bdeals?\b|contract value|budget|\bspen[dt]|\bsav(?:e|ed|ings?)\b|reimburs|expense|allowance|voucher|ticket|\bmeals?\b|lunch|\bfood\b|\bgym\b|sport|training|learning|education|equipment|home[- ]office|remote work|relocation|housing|transport|commut|mobility|internet|\bphone\b|well-?(?:ness|being)|bonus|bonif|prime\b|referral|\bequity\b|stock|\bshares?\b|donat|per (?:user|seat|customer|night)|\bcustomers?\b|\btransactions?\b|zuschuss|budget|weiterbildung|guthaben|remboursement|frais|mutuelle|chèque|cadeau|\bfee\b|\bfine\b|\bpremium\b|\bprice\b|\bcosts?\b|401)`)
+	otherMoney = pattern.MustCompile(`(?i)(rais(?:ed|ing)|fund|series [a-h]\b|revenue|turnover|\bARR\b|valu(?:ed|ation)|invest|chiffre d['’]affaires|umsatz|facturación|\bdeals?\b|contract value|budget|\bspen[dt]|\bsav(?:e|ed|ings?)\b|reimburs|expense|allowance|voucher|ticket|\bmeals?\b|lunch|\bfood\b|\bgym\b|sport|training|learning|education|equipment|home[- ]office|remote work|relocation|housing|transport|commut|mobility|internet|\bphone\b|well-?(?:ness|being)|bonus|bonif|prime\b|referral|\bequity\b|stock|\bshares?\b|donat|per (?:user|seat|customer|night)|\bcustomers?\b|\btransactions?\b|zuschuss|budget|weiterbildung|guthaben|remboursement|frais|mutuelle|chèque|cadeau|\bfee\b|\bfine\b|\bpremium\b|\bprice\b|\bcosts?\b|401)`)
 
 	periods = []struct {
 		per Per
-		re  *regexp.Regexp
+		re  *pattern.Pattern
 	}{
-		{Hour, regexp.MustCompile(`(?i)(?:(?:\b(?:per|an|a|par|pro|die|por|la|each)|/|de l['’])\s*(?:hours?|hr|h|heure|stunde|std|hora|uur)\b|\bhourly|stündlich|stundenlohn)`)},
-		{Day, regexp.MustCompile(`(?i)(?:(?:\b(?:per|a|par|pro|por|each)|/)\s*(?:day|jour|tag|dag|día|dia)\b|\b(?:daily|day) rate|tagessatz|\bTJM\b)`)},
-		{Week, regexp.MustCompile(`(?i)(?:(?:\b(?:per|a|par|pro|por|each)|/)\s*(?:week|semaine|woche|semana)\b|\bweekly)`)},
-		{Month, regexp.MustCompile(`(?i)(?:(?:\b(?:per|a|par|pro|im|por|al|each)|/)\s*(?:months?|mo|mois|monat|maand|mes|mês)\b|\bmonthly|mensuel|monatlich|mensual|mensa(?:l|is)\b)`)},
-		{Year, regexp.MustCompile(`(?i)(?:(?:\b(?:per|a|par|pro|im|por|al|each)|/)\s*(?:years?|yr|an|année|jahr|jaar|año|ano)\b|\bannual|\bannuel|\byearly|\bjährlich|jahres(?:gehalt|brutto)|\bp\.\s?a\.|\bper annum|\banual)`)},
+		{Hour, pattern.MustCompile(`(?i)(?:(?:\b(?:per|an|a|par|pro|die|por|la|each)|/|de l['’])\s*(?:hours?|hr|h|heure|stunde|std|hora|uur)\b|\bhourly|stündlich|stundenlohn)`)},
+		{Day, pattern.MustCompile(`(?i)(?:(?:\b(?:per|a|par|pro|por|each)|/)\s*(?:day|jour|tag|dag|día|dia)\b|\b(?:daily|day) rate|tagessatz|\bTJM\b)`)},
+		{Week, pattern.MustCompile(`(?i)(?:(?:\b(?:per|a|par|pro|por|each)|/)\s*(?:week|semaine|woche|semana)\b|\bweekly)`)},
+		{Month, pattern.MustCompile(`(?i)(?:(?:\b(?:per|a|par|pro|im|por|al|each)|/)\s*(?:months?|mo|mois|monat|maand|mes|mês)\b|\bmonthly|mensuel|monatlich|mensual|mensa(?:l|is)\b)`)},
+		{Year, pattern.MustCompile(`(?i)(?:(?:\b(?:per|a|par|pro|im|por|al|each)|/)\s*(?:years?|yr|an|année|jahr|jaar|año|ano)\b|\bannual|\bannuel|\byearly|\bjährlich|jahres(?:gehalt|brutto)|\bp\.\s?a\.|\bper annum|\banual)`)},
 	}
 
 	// "40 hours per week" and "30 days of holiday per year" say nothing about the pay
-	otherCount = regexp.MustCompile(`(?i)\d+\s*-?\s*(?:hours?|hrs?|h|heures?|stunden|std|horas?|uur|days?|jours?|tage|días|dagen|weeks?|wochen|semaines?)\b(?: \pL+){0,3}\s*(?:per|a|an|each|/|par|pro|por|im)\s*(?:day|week|month|year|jour|semaine|mois|an|année|tag|woche|monat|jahr|semana|mes|año|dag|maand|jaar)\b`)
-	commission = regexp.MustCompile(`(?i)^\W*commissions?\W*$`)
-	netWord    = regexp.MustCompile(`(?i)(\bnet\b|\bnets?\b|\bnetto\b|\bneto\b|after tax)`)
-	targetWord = regexp.MustCompile(`(?i)(\bOTE\b|on[- ]target|with commission|incl\w* (?:commission|variable))`)
-	fromWord   = regexp.MustCompile(`(?i)(?:\bfrom|starting(?: at| from)?|\bminimum(?: \pL+){0,3} of|at least|à partir d['e’]\s?|\bdès|\bab|\bdesde|a partir de|mindestens)\s*$`)
-	upToWord   = regexp.MustCompile(`(?i)(?:up to|\bmax(?:imum|\.)?(?: of)?|jusqu['’](?:à|a)|bis zu|hasta|até)\s*$`)
-	clause     = regexp.MustCompile(`(?i)[+;,(•|]|\bplus\b|\band\b|\bund\b|\bet\b|\by\b`)
-	filler     = regexp.MustCompile(`(?i)[^\pL\d]+`)
+	otherCount = pattern.MustCompile(`(?i)\d+\s*-?\s*(?:hours?|hrs?|h|heures?|stunden|std|horas?|uur|days?|jours?|tage|días|dagen|weeks?|wochen|semaines?)\b(?: \pL+){0,3}\s*(?:per|a|an|each|/|par|pro|por|im)\s*(?:day|week|month|year|jour|semaine|mois|an|année|tag|woche|monat|jahr|semana|mes|año|dag|maand|jaar)\b`)
+	commission = pattern.MustCompile(`(?i)^\W*commissions?\W*$`)
+	netWord    = pattern.MustCompile(`(?i)(\bnet\b|\bnets?\b|\bnetto\b|\bneto\b|after tax)`)
+	targetWord = pattern.MustCompile(`(?i)(\bOTE\b|on[- ]target|with commission|incl\w* (?:commission|variable))`)
+	fromWord   = pattern.MustCompile(`(?i)(?:\bfrom|starting(?: at| from)?|\bminimum(?: \pL+){0,3} of|at least|à partir d['e’]\s?|\bdès|\bab|\bdesde|a partir de|mindestens)\s*$`)
+	upToWord   = pattern.MustCompile(`(?i)(?:up to|\bmax(?:imum|\.)?(?: of)?|jusqu['’](?:à|a)|bis zu|hasta|até)\s*$`)
+	clause     = pattern.MustCompile(`(?i)[+;,(•|]|\bplus\b|\band\b|\bund\b|\bet\b|\by\b`)
+	filler     = pattern.MustCompile(`(?i)[^\pL\d]+`)
 )
 
 const (
 	near     = 60 // letters around an amount that say what it is
 	heading  = 60
 	fewWords = 2
+	digits   = "0123456789"
 	widest   = 10 // how many times more the end of a range can be than its start
 )
 
 // Find returns the amounts in a sentence that are the job's pay. The heading above
 // it helps when the sentence is only an amount.
 func Find(sentence, above string) []Range {
+	if !strings.ContainsAny(sentence, digits) || !anyMoney.MatchString(sentence) {
+		return nil
+	}
 	headed := len(above) < heading && payWord.MatchString(above) && !otherMoney.MatchString(above)
 	var out []Range
 	for _, f := range amounts(sentence) {
@@ -98,7 +105,7 @@ type found struct {
 }
 
 func amounts(s string) []found {
-	if !strings.ContainsAny(s, "0123456789") {
+	if !strings.ContainsAny(s, digits) {
 		return nil
 	}
 	type span struct {
@@ -248,7 +255,7 @@ func (f *found) alone(sentence string) bool {
 	return f.Per != "" && len(strings.Fields(filler.ReplaceAllString(rest, " "))) <= fewWords
 }
 
-var decimals = regexp.MustCompile(`[.,]\d{1,2}$`)
+var decimals = pattern.MustCompile(`[.,]\d{1,2}$`)
 
 func value(s string, thousand bool) float64 {
 	fraction := decimals.FindString(s)

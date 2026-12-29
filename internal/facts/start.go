@@ -1,25 +1,25 @@
 package facts
 
 import (
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/DalyChouikh/jobproof/internal/pattern"
 	"github.com/DalyChouikh/jobproof/internal/when"
 )
 
 var (
-	startTalk  = regexp.MustCompile(`(?i)(\bstart|\bbegin|\bcommenc|\bdébut|\bdémarr|\beintritt|\bbeginn|\bab (?:dem )?(?:sofort|\d|\pL+ 20)|à partir|dès (?:le |que )|earliest|frühest|kicks? off|\bcohort\b|\bintake\b|incorporaci|inicio|available from|\bfrom (?:\d|` + monthWord + `))`)
-	hiring     = regexp.MustCompile(`(?i)((?:start|begin|commenc|open)\w* (?:\pL+ ){0,2}(?:review|interview|screen|shortlist|recruit|select|hiring)|(?:reviews?|interviews?|screenings?|selection|recruitment|hiring|application)(?: process| period| window| phase| rounds?)? (?:will )?(?:start|begin|commence|open)|applications? (?:will )?open|bewerbungsphase|candidatures? (?:ouvert|à partir))`)
-	notStart   = regexp.MustCompile(`(?i)(founded|since|gegründet|depuis|fondée|raised|\bsaw\b|start-?up|series [a-e]\b|posted|published|graduat|deadline|apply (?:by|before)|bewerbungsschluss|date limite|born|kick-?start|annual|company[- ]wide|off-?site|retreat|new (?:office|building|headquarters)|neue[sn]? büro|nouveaux? bureaux?|starting (?:salary|point)|get(?:ting)? started)`)
-	flexible   = regexp.MustCompile(`(?i)(flexible (?:start|beginn|starting)|start(?:ing)?(?: date)?[^.]{0,20}(?:flexible|by (?:mutual |prior )?(?:agreement|arrangement)|negotiable|to be (?:agreed|discussed))|nach (?:absprache|vereinbarung)|by (?:prior |mutual )?(?:agreement|arrangement)|/ ?alignment|à convenir|(?:your|the) preferred start(?:ing)? date|date de début flexible)`)
-	soon       = regexp.MustCompile(`(?i)(\basap\b|as soon as possible|immediate(?:ly)? (?:start|available|availability)?|start(?:ing)? (?:now|immediately)|ab sofort|schnellstmöglich|nächstmöglich|dès que possible|immédiat|de inmediato)`)
-	onwards    = regexp.MustCompile(`(?i)(earliest|frühest|\bfrom\b|\bab\b|à partir|onwards?|or later|dès |or after|starting from|au plus tôt)`)
-	startDate  = regexp.MustCompile(`(?i)start(?:ing)? (?:date|on|in)\b`)
-	startLabel = regexp.MustCompile(`(?i)(\bstart(?:ing)? date|date de début|\bstart(?:datum|termin)|eintrittsdatum)`)
-	range2     = regexp.MustCompile(`(?i)(\bto\b|\buntil\b|\band\b|\bor\b|\bbis\b|\bund\b|\boder\b|\bet\b|\bou\b|\bà\b|-|–|/)`)
-	season     = regexp.MustCompile(`(?i)\b(spring|summer|autumn|fall|winter|printemps|été|automne|hiver|frühjahr|sommer|herbst)\s+(20\d\d)\b`)
+	startTalk  = pattern.MustCompile(`(?i)(\bstart|\bbegin|\bcommenc|\bdébut|\bdémarr|\beintritt|\bbeginn|\bab (?:dem )?(?:sofort|\d|\pL+ 20)|à partir|dès (?:le |que )|earliest|frühest|kicks? off|\bcohort\b|\bintake\b|incorporaci|inicio|available from|\bfrom (?:\d|` + monthWord + `))`)
+	hiring     = pattern.MustCompile(`(?i)((?:start|begin|commenc|open)\w* (?:\pL+ ){0,2}(?:review|interview|screen|shortlist|recruit|select|hiring)|(?:reviews?|interviews?|screenings?|selection|recruitment|hiring|application)(?: process| period| window| phase| rounds?)? (?:will )?(?:start|begin|commence|open)|applications? (?:will )?open|bewerbungsphase|candidatures? (?:ouvert|à partir))`)
+	notStart   = pattern.MustCompile(`(?i)(founded|since|gegründet|depuis|fondée|raised|\bsaw\b|start-?up|series [a-e]\b|posted|published|graduat|deadline|apply (?:by|before)|bewerbungsschluss|date limite|born|kick-?start|annual|company[- ]wide|off-?site|retreat|new (?:office|building|headquarters)|neue[sn]? büro|nouveaux? bureaux?|starting (?:salary|point)|get(?:ting)? started)`)
+	flexible   = pattern.MustCompile(`(?i)(flexible (?:start|beginn|starting)|start(?:ing)?(?: date)?[^.]{0,20}(?:flexible|by (?:mutual |prior )?(?:agreement|arrangement)|negotiable|to be (?:agreed|discussed))|nach (?:absprache|vereinbarung)|by (?:prior |mutual )?(?:agreement|arrangement)|/ ?alignment|à convenir|(?:your|the) preferred start(?:ing)? date|date de début flexible)`)
+	soon       = pattern.MustCompile(`(?i)(\basap\b|as soon as possible|immediate(?:ly)? (?:start|available|availability)?|start(?:ing)? (?:now|immediately)|ab sofort|schnellstmöglich|nächstmöglich|dès que possible|immédiat|de inmediato)`)
+	onwards    = pattern.MustCompile(`(?i)(earliest|frühest|\bfrom\b|\bab\b|à partir|onwards?|or later|dès |or after|starting from|au plus tôt)`)
+	startDate  = pattern.MustCompile(`(?i)start(?:ing)? (?:date|on|in)\b`)
+	startLabel = pattern.MustCompile(`(?i)(\bstart(?:ing)? date|date de début|\bstart(?:datum|termin)|eintrittsdatum)`)
+	range2     = pattern.MustCompile(`(?i)(\bto\b|\buntil\b|\band\b|\bor\b|\bbis\b|\bund\b|\boder\b|\bet\b|\bou\b|\bà\b|-|–|/)`)
+	season     = pattern.MustCompile(`(?i)\b(spring|summer|autumn|fall|winter|printemps|été|automne|hiver|frühjahr|sommer|herbst)\s+(20\d\d)\b`)
 )
 
 const monthWord = `(?:january|february|march|april|may|june|july|august|september|october|november|december|janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre|januar|februar|märz|juni|juli|oktober|dezember)`

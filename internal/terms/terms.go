@@ -4,11 +4,12 @@ package terms
 
 import (
 	_ "embed"
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
 	"unicode"
+
+	"github.com/DalyChouikh/jobproof/internal/pattern"
 )
 
 //go:embed skills.txt
@@ -100,8 +101,8 @@ func SkillsAt(text string) []SkillAt {
 }
 
 var (
-	beforeGo = regexp.MustCompile(`(?i)(,|/|\(|\bin|\bwith|\band|\bor|languages?:?|•)\s*$`)
-	afterGo  = regexp.MustCompile(`^\s+(and|or|[Dd]eveloper|[Ee]ngineer|[Bb]ackend|services?|microservices?|code)\b`)
+	beforeGo = pattern.MustCompile(`(?i)(,|/|\(|\bin|\bwith|\band|\bor|languages?:?|•)\s*$`)
+	afterGo  = pattern.MustCompile(`^\s+(and|or|[Dd]eveloper|[Ee]ngineer|[Bb]ackend|services?|microservices?|code)\b`)
 )
 
 // goContext tells the language from the verb: "Go, Python" and "in Go." count,
@@ -132,8 +133,8 @@ func edges(s string, from, to int) bool {
 }
 
 var (
-	separator   = regexp.MustCompile(`\s*(?:[,;\n•]|\s+(?:and|et|und)\s+)\s*`)
-	listOpening = regexp.MustCompile(`(?i)^(and|et|und|i know|i use|also)\s+`)
+	separator   = pattern.MustCompile(`\s*(?:[,;\n•]|\s+(?:and|et|und)\s+)\s*`)
+	listOpening = pattern.MustCompile(`(?i)^(and|et|und|i know|i use|also)\s+`)
 )
 
 func SplitList(s string) []string {
@@ -176,16 +177,16 @@ func AreaLabel(id string) string {
 
 var areaRE = []struct {
 	id string
-	re *regexp.Regexp
+	re *pattern.Pattern
 }{
-	{"fullstack", regexp.MustCompile(`(?i)\bfull[\s-]?stack\b`)},
-	{"ai", regexp.MustCompile(`(?i)\b(ai|ki|ia|a\.i\.|ml|llms?|genai|gen ai|agentic|agents?|machine learning|deep learning|artificial intelligence|künstliche intelligenz|intelligence artificielle|nlp|computer vision|ki-gestützte?)\b`)},
-	{"backend", regexp.MustCompile(`(?i)\b(back[\s-]?end|api|golang|server[\s-]side)\b|\bGo\b (?:developer|engineer)`)},
-	{"frontend", regexp.MustCompile(`(?i)\b(front[\s-]?end|ui developer|ui engineer|web developer|web development|web applications?)\b`)},
-	{"mobile", regexp.MustCompile(`(?i)\b(mobile|ios|android|flutter|react native)\b`)},
-	{"cloud", regexp.MustCompile(`(?i)\b(cloud|devops|sre|site reliability|platform|infrastructure|kubernetes)\b`)},
-	{"data", regexp.MustCompile(`(?i)\b(data|analytics|bi|données|daten)\b`)},
-	{"security", regexp.MustCompile(`(?i)\b(security|cyber\s?security|cybersecurity|sécurité|sicherheit|appsec)\b`)},
+	{"fullstack", pattern.MustCompile(`(?i)\bfull[\s-]?stack\b`)},
+	{"ai", pattern.MustCompile(`(?i)\b(ai|ki|ia|a\.i\.|ml|llms?|genai|gen ai|agentic|agents?|machine learning|deep learning|artificial intelligence|künstliche intelligenz|intelligence artificielle|nlp|computer vision|ki-gestützte?)\b`)},
+	{"backend", pattern.MustCompile(`(?i)\b(back[\s-]?end|api|golang|server[\s-]side)\b|\bGo\b (?:developer|engineer)`)},
+	{"frontend", pattern.MustCompile(`(?i)\b(front[\s-]?end|ui developer|ui engineer|web developer|web development|web applications?)\b`)},
+	{"mobile", pattern.MustCompile(`(?i)\b(mobile|ios|android|flutter|react native)\b`)},
+	{"cloud", pattern.MustCompile(`(?i)\b(cloud|devops|sre|site reliability|platform|infrastructure|kubernetes)\b`)},
+	{"data", pattern.MustCompile(`(?i)\b(data|analytics|bi|données|daten)\b`)},
+	{"security", pattern.MustCompile(`(?i)\b(security|cyber\s?security|cybersecurity|sécurité|sicherheit|appsec)\b`)},
 }
 
 func AreasIn(title string) []string {
@@ -198,7 +199,7 @@ func AreasIn(title string) []string {
 	return out
 }
 
-var titleTail = regexp.MustCompile(`(?i)(\s*\((?:[mfwdxh]|all genders|div|gn|f/h|h/f)[^)]*\).*$|\s+(?:–|—|-|\||:)\s+.*$|\s+(?:for|at|within)\s+.*$)`)
+var titleTail = pattern.MustCompile(`(?i)(\s*\((?:[mfwdxh]|all genders|div|gn|f/h|h/f)[^)]*\).*$|\s+(?:–|—|-|\||:)\s+.*$|\s+(?:for|at|within)\s+.*$)`)
 
 // Role is the first part of a title: "Backend Intern" of "Backend Intern (m/f/d) - Payments".
 func Role(title string) string { return titleTail.ReplaceAllString(title, "") }
@@ -221,11 +222,11 @@ func CloseArea(area string, others []string) bool {
 }
 
 var (
-	softwareWork = regexp.MustCompile(`(?i)(software|\bfirmware\b|\bprogramm(?:er|ier|eur|ador)|\b(?:web|app|game|frontend|backend|fullstack|sap)?[- ]?(?:developer|entwickler|développeu|desarrollador|sviluppator|developper)|(?:web|app|it|system|anwendungs)-?(?:development|entwicklung)|\binformati(?:k|que|ca|cs)|wirtschaftsinformatik|computer (?:science|engineer)|\b(?:web|it|qa|test automation|prompt|automation) (?:engineer|intern|praktik|werkstudent|working student)|\b(?:java|python|php|typescript|javascript|kotlin|golang|c\+\+|c#|react|angular|node\.?js|\.net)(?:$|[^\pL])|\b(?:devops|sre)\b|information technology|desenvolv|forward[- ]deployed|applied scientist|^engineering (?:intern|working student))`)
-	notSoftware  = regexp.MustCompile(`(?i)(\bbusiness developer|real estate developer|leadership developer)`)
-	technical    = regexp.MustCompile(`(?i)(engineer|ingenieur|ingénieur|ingeniero|scientist|architect)`)
-	otherWork    = regexp.MustCompile(`(?i)(marketing|\bsales\b|vertrieb|\bseo\b|social media|\bcontent\b|recruit|talent|\bhr\b|human resources|personalwesen|people (?:ops|operations|partner)|\blegal\b|jurist|\blaw\b|attorney|datenschutz|data protection|\bfinanc|finanz|accounting|buchhalt|controlling|\btax\b|steuer|customer|kunden|account (?:exec|manag)|business development|partnership|procurement|einkauf|logisti|supply chain|teacher|tutor|writer|editor|graphic|grafik|(?:ui|ux|product|web) design|community|founder.{0,3}associate|communication|kommunikation|office (?:manag|assist)|insurance|versicherung|driver|fahrer|data entry|call cent|project manag|projektmanag|product manag|produktmanag|programm? manag)`)
-	otherField   = regexp.MustCompile(`(?i)(construction|mechanical|electrical|elektro|maschinenbau|\bcivil\b|chemi|biolog|clinical|nurse|pflege)`)
+	softwareWork = pattern.MustCompile(`(?i)(software|\bfirmware\b|\bprogramm(?:er|ier|eur|ador)|\b(?:web|app|game|frontend|backend|fullstack|sap)?[- ]?(?:developer|entwickler|développeu|desarrollador|sviluppator|developper)|(?:web|app|it|system|anwendungs)-?(?:development|entwicklung)|\binformati(?:k|que|ca|cs)|wirtschaftsinformatik|computer (?:science|engineer)|\b(?:web|it|qa|test automation|prompt|automation) (?:engineer|intern|praktik|werkstudent|working student)|\b(?:java|python|php|typescript|javascript|kotlin|golang|c\+\+|c#|react|angular|node\.?js|\.net)(?:$|[^\pL])|\b(?:devops|sre)\b|information technology|desenvolv|forward[- ]deployed|applied scientist|^engineering (?:intern|working student))`)
+	notSoftware  = pattern.MustCompile(`(?i)(\bbusiness developer|real estate developer|leadership developer)`)
+	technical    = pattern.MustCompile(`(?i)(engineer|ingenieur|ingénieur|ingeniero|scientist|architect)`)
+	otherWork    = pattern.MustCompile(`(?i)(marketing|\bsales\b|vertrieb|\bseo\b|social media|\bcontent\b|recruit|talent|\bhr\b|human resources|personalwesen|people (?:ops|operations|partner)|\blegal\b|jurist|\blaw\b|attorney|datenschutz|data protection|\bfinanc|finanz|accounting|buchhalt|controlling|\btax\b|steuer|customer|kunden|account (?:exec|manag)|business development|partnership|procurement|einkauf|logisti|supply chain|teacher|tutor|writer|editor|graphic|grafik|(?:ui|ux|product|web) design|community|founder.{0,3}associate|communication|kommunikation|office (?:manag|assist)|insurance|versicherung|driver|fahrer|data entry|call cent|project manag|projektmanag|product manag|produktmanag|programm? manag)`)
+	otherField   = pattern.MustCompile(`(?i)(construction|mechanical|electrical|elektro|maschinenbau|\bcivil\b|chemi|biolog|clinical|nurse|pflege)`)
 )
 
 // Software tells whether a title names work with software, such as "Java Developer"
@@ -247,7 +248,7 @@ func Technical(title string) bool {
 
 func FindAreas(s string) []string {
 	out := AreasIn(s)
-	if regexp.MustCompile(`(?i)\b(any|general|software engineering|software engineer|everything|all)\b`).MatchString(s) && !contains(out, "general") {
+	if pattern.MustCompile(`(?i)\b(any|general|software engineering|software engineer|everything|all)\b`).MatchString(s) && !contains(out, "general") {
 		out = append(out, "general")
 	}
 	return out
@@ -255,31 +256,31 @@ func FindAreas(s string) []string {
 
 var languages = []struct {
 	name string
-	re   *regexp.Regexp
+	re   *pattern.Pattern
 }{
-	{"English", regexp.MustCompile(`(?i)(?:^|[^\pL])(english|englisch(?:e|en|kenntnisse|sprachkenntnisse)?|anglais(?:e|es)?|anglophones?|inglés|ingles|angielski(?:ego)?)(?:$|[^\pL])`)},
-	{"German", regexp.MustCompile(`(?i)(?:^|[^\pL])(german|deutsch(?:e|en|kenntnisse|sprachkenntnisse|sprachig|sprachige)?|allemand(?:e|es)?|alemán)(?:$|[^\pL])`)},
-	{"French", regexp.MustCompile(`(?i)(?:^|[^\pL])(french|französisch(?:e|en|kenntnisse)?|français(?:e|es)?|francais(?:e|es)?|francophones?|francés)(?:$|[^\pL])`)},
-	{"Spanish", regexp.MustCompile(`(?i)(?:^|[^\pL])(spanish|spanisch(?:e|en|kenntnisse)?|espagnol(?:e|es)?|español|castellano)(?:$|[^\pL])`)},
-	{"Italian", regexp.MustCompile(`(?i)(?:^|[^\pL])(italian|italienisch(?:e|en)?|italien(?:ne)?|italiano)(?:$|[^\pL])`)},
-	{"Dutch", regexp.MustCompile(`(?i)(?:^|[^\pL])(dutch|niederländisch(?:e|en)?|néerlandais(?:e)?|nederlands)(?:$|[^\pL])`)},
-	{"Polish", regexp.MustCompile(`(?:^|[^\pL])(Polish|Polnisch(?:e|en)?|polonais(?:e)?|polski(?:ego)?)(?:$|[^\pL])`)},
-	{"Portuguese", regexp.MustCompile(`(?i)(?:^|[^\pL])(portuguese|portugiesisch(?:e|en)?|portugais(?:e)?|português)(?:$|[^\pL])`)},
-	{"Arabic", regexp.MustCompile(`(?i)(?:^|[^\pL])(arabic|arabisch(?:e|en)?|arabe|árabe|derja|tunisian arabic)(?:$|[^\pL])`)},
-	{"Swedish", regexp.MustCompile(`(?i)(?:^|[^\pL])(swedish|svenska|schwedisch)(?:$|[^\pL])`)},
-	{"Danish", regexp.MustCompile(`(?i)(?:^|[^\pL])(danish|dansk|dänisch)(?:$|[^\pL])`)},
-	{"Norwegian", regexp.MustCompile(`(?i)(?:^|[^\pL])(norwegian|norsk|norwegisch)(?:$|[^\pL])`)},
-	{"Finnish", regexp.MustCompile(`(?i)(?:^|[^\pL])(finnish|suomi|finnisch)(?:$|[^\pL])`)},
-	{"Czech", regexp.MustCompile(`(?i)(?:^|[^\pL])(czech|čeština|tschechisch)(?:$|[^\pL])`)},
-	{"Turkish", regexp.MustCompile(`(?i)(?:^|[^\pL])(turkish|türkçe|türkisch)(?:$|[^\pL])`)},
-	{"Russian", regexp.MustCompile(`(?i)(?:^|[^\pL])(russian|russisch|russe)(?:$|[^\pL])`)},
-	{"Ukrainian", regexp.MustCompile(`(?i)(?:^|[^\pL])(ukrainian|ukrainisch)(?:$|[^\pL])`)},
-	{"Chinese", regexp.MustCompile(`(?i)(?:^|[^\pL])(chinese|mandarin|chinesisch|chinois)(?:$|[^\pL])`)},
-	{"Japanese", regexp.MustCompile(`(?i)(?:^|[^\pL])(japanese|japanisch|japonais)(?:$|[^\pL])`)},
-	{"Hindi", regexp.MustCompile(`(?i)(?:^|[^\pL])(hindi)(?:$|[^\pL])`)},
-	{"Romanian", regexp.MustCompile(`(?i)(?:^|[^\pL])(romanian|rumänisch|română)(?:$|[^\pL])`)},
-	{"Hungarian", regexp.MustCompile(`(?i)(?:^|[^\pL])(hungarian|ungarisch|magyar)(?:$|[^\pL])`)},
-	{"Greek", regexp.MustCompile(`(?i)(?:^|[^\pL])(greek|griechisch)(?:$|[^\pL])`)},
+	{"English", pattern.MustCompile(`(?i)(?:^|[^\pL])(english|englisch(?:e|en|kenntnisse|sprachkenntnisse)?|anglais(?:e|es)?|anglophones?|inglés|ingles|angielski(?:ego)?)(?:$|[^\pL])`)},
+	{"German", pattern.MustCompile(`(?i)(?:^|[^\pL])(german|deutsch(?:e|en|kenntnisse|sprachkenntnisse|sprachig|sprachige)?|allemand(?:e|es)?|alemán)(?:$|[^\pL])`)},
+	{"French", pattern.MustCompile(`(?i)(?:^|[^\pL])(french|französisch(?:e|en|kenntnisse)?|français(?:e|es)?|francais(?:e|es)?|francophones?|francés)(?:$|[^\pL])`)},
+	{"Spanish", pattern.MustCompile(`(?i)(?:^|[^\pL])(spanish|spanisch(?:e|en|kenntnisse)?|espagnol(?:e|es)?|español|castellano)(?:$|[^\pL])`)},
+	{"Italian", pattern.MustCompile(`(?i)(?:^|[^\pL])(italian|italienisch(?:e|en)?|italien(?:ne)?|italiano)(?:$|[^\pL])`)},
+	{"Dutch", pattern.MustCompile(`(?i)(?:^|[^\pL])(dutch|niederländisch(?:e|en)?|néerlandais(?:e)?|nederlands)(?:$|[^\pL])`)},
+	{"Polish", pattern.MustCompile(`(?:^|[^\pL])(Polish|Polnisch(?:e|en)?|polonais(?:e)?|polski(?:ego)?)(?:$|[^\pL])`)},
+	{"Portuguese", pattern.MustCompile(`(?i)(?:^|[^\pL])(portuguese|portugiesisch(?:e|en)?|portugais(?:e)?|português)(?:$|[^\pL])`)},
+	{"Arabic", pattern.MustCompile(`(?i)(?:^|[^\pL])(arabic|arabisch(?:e|en)?|arabe|árabe|derja|tunisian arabic)(?:$|[^\pL])`)},
+	{"Swedish", pattern.MustCompile(`(?i)(?:^|[^\pL])(swedish|svenska|schwedisch)(?:$|[^\pL])`)},
+	{"Danish", pattern.MustCompile(`(?i)(?:^|[^\pL])(danish|dansk|dänisch)(?:$|[^\pL])`)},
+	{"Norwegian", pattern.MustCompile(`(?i)(?:^|[^\pL])(norwegian|norsk|norwegisch)(?:$|[^\pL])`)},
+	{"Finnish", pattern.MustCompile(`(?i)(?:^|[^\pL])(finnish|suomi|finnisch)(?:$|[^\pL])`)},
+	{"Czech", pattern.MustCompile(`(?i)(?:^|[^\pL])(czech|čeština|tschechisch)(?:$|[^\pL])`)},
+	{"Turkish", pattern.MustCompile(`(?i)(?:^|[^\pL])(turkish|türkçe|türkisch)(?:$|[^\pL])`)},
+	{"Russian", pattern.MustCompile(`(?i)(?:^|[^\pL])(russian|russisch|russe)(?:$|[^\pL])`)},
+	{"Ukrainian", pattern.MustCompile(`(?i)(?:^|[^\pL])(ukrainian|ukrainisch)(?:$|[^\pL])`)},
+	{"Chinese", pattern.MustCompile(`(?i)(?:^|[^\pL])(chinese|mandarin|chinesisch|chinois)(?:$|[^\pL])`)},
+	{"Japanese", pattern.MustCompile(`(?i)(?:^|[^\pL])(japanese|japanisch|japonais)(?:$|[^\pL])`)},
+	{"Hindi", pattern.MustCompile(`(?i)(?:^|[^\pL])(hindi)(?:$|[^\pL])`)},
+	{"Romanian", pattern.MustCompile(`(?i)(?:^|[^\pL])(romanian|rumänisch|română)(?:$|[^\pL])`)},
+	{"Hungarian", pattern.MustCompile(`(?i)(?:^|[^\pL])(hungarian|ungarisch|magyar)(?:$|[^\pL])`)},
+	{"Greek", pattern.MustCompile(`(?i)(?:^|[^\pL])(greek|griechisch)(?:$|[^\pL])`)},
 }
 
 // English is the language of the app itself.
@@ -321,16 +322,16 @@ var levels = map[string]int{"A1": 1, "A2": 2, "B1": 3, "B2": 4, "C1": 5, "C2": 6
 func Rank(level string) int { return levels[strings.ToUpper(strings.TrimSpace(level))] }
 
 var (
-	cefr       = regexp.MustCompile(`(?i)(?:^|[^\pL\d])([ABC][12])(?:$|[^\pL\d])`)
+	cefr       = pattern.MustCompile(`(?i)(?:^|[^\pL\d])([ABC][12])(?:$|[^\pL\d])`)
 	levelWords = []struct {
 		level string
-		re    *regexp.Regexp
+		re    *pattern.Pattern
 	}{
-		{"native", regexp.MustCompile(`(?i)\b(native|mother tongue|bilingual|bilingue|langue maternelle|muttersprach\w*|first language)\b`)},
-		{"A2", regexp.MustCompile(`(?i)\b(basic|beginner|a little|a bit|grundkenntnisse|notions|débutant|elementary)\b`)},
-		{"B1", regexp.MustCompile(`(?i)\b(conversational|intermediate|moyen|intermédiaire|working knowledge)\b`)},
-		{"C1", regexp.MustCompile(`(?i)\b(advanced|very good|excellent|sehr gute?[ns]?|avancé|verhandlungssicher\w*|fließend\w*|fluent|fluently|fluency|courant|couramment|fluide|proficient|proficiency)\b`)},
-		{"B2", regexp.MustCompile(`(?i)\b(good|gute?[ns]?|bon|bonne|upper intermediate|professional)\b`)},
+		{"native", pattern.MustCompile(`(?i)\b(native|mother tongue|bilingual|bilingue|langue maternelle|muttersprach\w*|first language)\b`)},
+		{"A2", pattern.MustCompile(`(?i)\b(basic|beginner|a little|a bit|grundkenntnisse|notions|débutant|elementary)\b`)},
+		{"B1", pattern.MustCompile(`(?i)\b(conversational|intermediate|moyen|intermédiaire|working knowledge)\b`)},
+		{"C1", pattern.MustCompile(`(?i)\b(advanced|very good|excellent|sehr gute?[ns]?|avancé|verhandlungssicher\w*|fließend\w*|fluent|fluently|fluency|courant|couramment|fluide|proficient|proficiency)\b`)},
+		{"B2", pattern.MustCompile(`(?i)\b(good|gute?[ns]?|bon|bonne|upper intermediate|professional)\b`)},
 	}
 )
 
