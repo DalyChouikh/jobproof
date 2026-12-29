@@ -84,8 +84,8 @@ func Range(from, to Month) string {
 	return from.String() + " to " + to.String()
 }
 
-// Shown is how people read a day, as in "Dec 26 2026".
-const Shown = "Jan 2 2006"
+// Shown is how people read a day, as in "26 Dec 2026".
+const Shown = "2 Jan 2006"
 
 var day = regexp.MustCompile(`\b20\d\d-\d\d-\d\d\b`)
 

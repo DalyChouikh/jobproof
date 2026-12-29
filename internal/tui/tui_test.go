@@ -299,7 +299,7 @@ func TestCheckALink(t *testing.T) {
 	p.do("r")
 	p.sees("Checked again")
 	p.do("end")
-	p.sees("https://acme.example.com/jobs/1", "sent the PDF", "To apply → Applied", "Applied   Dec 28 2026")
+	p.sees("https://acme.example.com/jobs/1", "sent the PDF", "To apply → Applied", "Applied   28 Dec 2026")
 	p.misses("2026-12-28")
 	p.do("esc", "esc")
 	p.sees("All 1", "Ask first 1", "Applied")

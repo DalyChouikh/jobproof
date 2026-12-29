@@ -153,10 +153,10 @@ func TestPersonChecksAndTracksAJob(t *testing.T) {
 	if out := r.do("", 0, "list", "--status", "applied"); !strings.Contains(out, "Backend Intern") {
 		t.Error(out)
 	}
-	if out := r.do("Another ad from the same company. You write Python and you like it a lot, every day of the week.", 0, "check", "--text", "-", "--title", "Data Intern", "--company", "Acme GmbH"); !strings.Contains(out, "You already applied to Acme GmbH: Backend Intern (job 1, applied, applied Dec 28 2026)") {
+	if out := r.do("Another ad from the same company. You write Python and you like it a lot, every day of the week.", 0, "check", "--text", "-", "--title", "Data Intern", "--company", "Acme GmbH"); !strings.Contains(out, "You already applied to Acme GmbH: Backend Intern (job 1, applied, applied 28 Dec 2026)") {
 		t.Error(out)
 	}
-	if out := r.do("", 0, "show", "1"); !strings.Contains(out, "\n  Dec 28 2026  ") || strings.Contains(out, "2026-12") {
+	if out := r.do("", 0, "show", "1"); !strings.Contains(out, "\n  28 Dec 2026  ") || strings.Contains(out, "2026-12") {
 		t.Error(out)
 	}
 	if out := r.do("", 0, "export", "--csv"); !strings.HasPrefix(out, "job,company,title") || strings.Count(out, "\n") != 3 {

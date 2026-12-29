@@ -22,10 +22,10 @@ func TestDatesInFields(t *testing.T) {
 
 func TestInWords(t *testing.T) {
 	for text, want := range map[string]string{
-		"2026-12-26":                      "Dec 26 2026",
-		"the deadline was 2026-12-05":     "the deadline was Dec 5 2026",
-		"from 2026-01-01 to 2026-02-30":   "from Jan 1 2026 to 2026-02-30",
-		"Dec 26 2026":                     "Dec 26 2026",
+		"2026-12-26":                      "26 Dec 2026",
+		"the deadline was 2026-12-05":     "the deadline was 5 Dec 2026",
+		"from 2026-01-01 to 2026-02-30":   "from 1 Jan 2026 to 2026-02-30",
+		"26 Dec 2026":                     "26 Dec 2026",
 		"in 2026-12, or job 2026-12-2634": "in 2026-12, or job 2026-12-2634",
 		"":                                "",
 	} {
@@ -33,7 +33,7 @@ func TestInWords(t *testing.T) {
 			t.Errorf("%q: %q, want %q", text, got, want)
 		}
 	}
-	if got := Dates("Apply until Dec 26 2026"); len(got) != 1 || got[0] != "2026-12-26" {
+	if got := Dates("Apply until 26 Dec 2026"); len(got) != 1 || got[0] != "2026-12-26" {
 		t.Errorf("what is shown can be read back: %v", got)
 	}
 }
