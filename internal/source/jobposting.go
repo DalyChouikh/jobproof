@@ -2,8 +2,10 @@ package source
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 
+	"github.com/DalyChouikh/jobproof/internal/pay"
 	"github.com/DalyChouikh/jobproof/internal/place"
 	"github.com/DalyChouikh/jobproof/internal/posting"
 	"github.com/DalyChouikh/jobproof/internal/when"
@@ -76,6 +78,7 @@ func (j ldJob) fill(p *posting.Posting) {
 	p.Text = posting.HTMLText(html.UnescapeString(one(j["description"])))
 	p.PostedOn, p.Deadline = date(one(j["datePosted"])), date(one(j["validThrough"]))
 	p.Remote = strings.EqualFold(one(j["jobLocationType"]), "TELECOMMUTE")
+	p.Pay = j.pay()
 	var locs []string
 	list, ok := j["jobLocation"].([]any)
 	if !ok {
@@ -105,6 +108,29 @@ func (j ldJob) fill(p *posting.Posting) {
 		}
 	}
 	p.Location = strings.Join(locs, "; ")
+}
+
+func (j ldJob) pay() []pay.Range {
+	salary, _ := j["baseSalary"].(map[string]any)
+	currency := first(texts(salary["currency"]))
+	value, ok := salary["value"].(map[string]any)
+	if !ok {
+		value = salary
+	}
+	number := func(keys ...string) float64 {
+		for _, k := range keys {
+			switch n := value[k].(type) {
+			case float64:
+				return n
+			case string:
+				if f, err := strconv.ParseFloat(n, 64); err == nil {
+					return f
+				}
+			}
+		}
+		return 0
+	}
+	return pay.Field(number("minValue", "value"), number("maxValue", "value"), currency, first(texts(value["unitText"])))
 }
 
 func date(s string) string {

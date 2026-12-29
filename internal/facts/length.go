@@ -13,7 +13,7 @@ var (
 	notLength   = regexp.MustCompile(`(?i)(per month|a month|/ ?month|monthly|par mois|pro monat|/ ?monat|€|\beur\b|\bvacation|holiday|\bdays? off|\bleave\b|after \w+ months|once you|\bprobation|last \w+ months|past \w+ months|within (?:the )?(?:first |next )?\w+ months|months? ago|livrée?s? en|in (?:just |only )?\w+ months\b|over the (?:last|past)|every \w+ months|raised|experience|erfahrung|expérience|months? of (?:continuous )?(?:employment|work)|notice)`)
 	atLeast     = regexp.MustCompile(`(?i)(at least|minimum|\bmin\.?\b|mindestens|au moins|or (?:more|longer)|\+)`)
 	upTo        = regexp.MustCompile(`(?i)(up to|jusqu|bis zu|maximum|\bmax\.?\b|at most|hasta)`)
-	numberWords = map[string]int{"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "twelve": 12, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "sept": 7, "huit": 8, "drei": 3, "vier": 4, "fünf": 5, "sechs": 6, "acht": 8, "zwölf": 12}
+	numberWords = map[string]int{"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "twelve": 12, "un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "sept": 7, "huit": 8, "ein": 1, "eine": 1, "einen": 1, "zwei": 2, "drei": 3, "vier": 4, "fünf": 5, "sechs": 6, "acht": 8, "zwölf": 12, "uno": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "dois": 2, "três": 3, "quatro": 4}
 )
 
 var (

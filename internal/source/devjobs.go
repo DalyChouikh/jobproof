@@ -53,7 +53,8 @@ func (r *Reader) devJobs(ctx context.Context, p *posting.Posting, host string) e
 				case "location":
 					p.Location = v
 				case "workplace":
-					p.Remote = strings.EqualFold(v, "remote")
+					p.Workplace = posting.WorkplaceOf(v)
+					p.Remote = p.Workplace == posting.Remote
 				case "employment type":
 					p.Employment = v
 				case "not mentioned in the job post", "skills":

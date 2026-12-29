@@ -114,7 +114,7 @@ func years(s string) (least, most int) {
 		return 0, 0
 	}
 	for _, m := range yearsRE.FindAllStringSubmatch(s, -1) {
-		n := countOf(m[1])
+		n := toInt(m[1])
 		if n == 0 || n > mostYears {
 			continue
 		}
@@ -124,11 +124,4 @@ func years(s string) (least, most int) {
 		most = max(most, n)
 	}
 	return least, most
-}
-
-func countOf(s string) int {
-	if n := toInt(s); n > 0 {
-		return n
-	}
-	return map[string]int{"zwei": 2, "dos": 2, "tres": 3, "cinco": 5}[strings.ToLower(s)]
 }
