@@ -244,12 +244,13 @@ func TestTheContactInTheAd(t *testing.T) {
 
 func TestThingsForLettersInTheProfile(t *testing.T) {
 	p := applicant(t, &fakeAgent{id: "one", name: "First AI"})
-	p.env.Desk.Spare = filepath.Join(p.env.Dir, "spare")
+	long := strings.Repeat("long", 20)
+	p.env.Desk.Files, p.env.Desk.Spare = filepath.Join(p.env.Dir, long, "usual"), filepath.Join(p.env.Dir, long, "spare")
 	p.open()
 	p.do("p", "up")
-	p.sees("Folder", p.env.Desk.Files, "Own text", "With a text of your own", "Contact")
+	p.sees("▌ Folder", "Own text", "With a text of your own", "Contact")
 	p.do("enter")
-	p.sees("Where do your letters and resumes go?", "the usual one", p.env.Desk.Spare)
+	p.sees("Where do your letters and resumes go?", "The usual one", filepath.Join("long", "usual"), "In your home", filepath.Join("long", "spare"))
 	p.do("down", "enter")
 	p.sees("Saved.")
 	if got := p.profile().Folder; got != p.env.Desk.Spare {
