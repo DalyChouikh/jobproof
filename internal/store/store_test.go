@@ -1,6 +1,7 @@
 package store
 
 import (
+	"database/sql"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -123,9 +124,14 @@ func TestExportComesBack(t *testing.T) {
 	if _, err := a.Import([]byte(backup), same2); err != nil {
 		t.Fatal(err)
 	}
+	first, _ := a.Find("https://a.com/1", "", "", "")
+	if err := a.SaveText(first.ID, &Text{Kind: "letter", Text: "Dear Acme,"}, "Cover letter"); err != nil {
+		t.Fatal(err)
+	}
 	jobs, _ := a.List(Filter{})
 	for _, j := range jobs {
 		j.History, _ = a.History(j.ID)
+		j.Texts, _ = a.Texts(j.ID)
 	}
 	b, _ := json.Marshal(map[string]any{"jobs": jobs})
 	c := open(t, t.TempDir())
@@ -133,8 +139,11 @@ func TestExportComesBack(t *testing.T) {
 		t.Fatalf("%+v %v", r, err)
 	}
 	j, _ := c.Find("https://a.com/1", "", "", "")
-	if h, _ := c.History(j.ID); len(h) != 4 || j.Notes != "call on Monday" {
+	if h, _ := c.History(j.ID); len(h) != 5 || j.Notes != "call on Monday" {
 		t.Errorf("%+v %+v", h, j)
+	}
+	if x, _ := c.Texts(j.ID); len(x) != 1 || x[0].Text != "Dear Acme," || x[0].SavedAt == "" {
+		t.Errorf("texts: %+v", x)
 	}
 }
 
@@ -150,5 +159,59 @@ func TestNewerFileIsRefused(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "tracker.db")); err != nil {
 		t.Error(err)
+	}
+}
+
+func TestAFileOfTheFirstVersionIsUpdated(t *testing.T) {
+	dir := t.TempDir()
+	db, err := sql.Open("sqlite3", "file:"+filepath.ToSlash(filepath.Join(dir, "tracker.db")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(steps[0] + `PRAGMA user_version = 1; INSERT INTO jobs(company, title, same, status, added_on) VALUES('Acme', 'Backend Intern', 'x', 'Applied', '2026-12-01');`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	s := open(t, dir)
+	if j, err := s.Get(1); err != nil || j.Status != "Applied" {
+		t.Fatalf("%+v %v", j, err)
+	}
+	if err := s.SaveText(1, &Text{Kind: "letter", Text: "Dear Acme,"}, "Cover letter"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTextsOfAJob(t *testing.T) {
+	s := open(t, t.TempDir())
+	j := &Job{URL: "https://a.com/1", Company: "Acme", Title: "Backend Intern"}
+	if _, err := s.Check(j); err != nil {
+		t.Fatal(err)
+	}
+	letter := &Text{Kind: "letter", Text: "First", MadeWith: json.RawMessage(`{"why":"x"}`)}
+	answer := &Text{Kind: "answer", About: "Why us?", Text: "Because"}
+	for _, x := range []*Text{letter, answer} {
+		if err := s.SaveText(j.ID, x, "Text"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	letter.Text = "Second"
+	if err := s.SaveText(j.ID, letter, "Text"); err != nil {
+		t.Fatal(err)
+	}
+	list, err := s.Texts(j.ID)
+	if err != nil || len(list) != 2 || list[0].Text != "Second" || string(list[0].MadeWith) != `{"why":"x"}` || list[1].About != "Why us?" {
+		t.Fatalf("%+v %v", list, err)
+	}
+	if h, _ := s.History(j.ID); len(h) != 3 {
+		t.Errorf("saving the same text again on one day needs no new line: %+v", h)
+	}
+	if err := s.RemoveText(letter.ID); err != nil {
+		t.Fatal(err)
+	}
+	if list, _ = s.Texts(j.ID); len(list) != 1 {
+		t.Errorf("%+v", list)
+	}
+	if err := s.SaveText(99, &Text{Kind: "letter", Text: "x"}, "Text"); err == nil {
+		t.Error("saved a text for a job that isn't there")
 	}
 }

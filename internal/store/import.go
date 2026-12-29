@@ -144,6 +144,11 @@ func (s *Store) Import(b []byte, clean func(string) (string, error)) (Imported, 
 		if err := s.oldHistory(tx, id, own, h); err != nil {
 			return out, err
 		}
+		for _, t := range own.Texts {
+			if err := insertText(tx, id, &t); err != nil {
+				return out, err
+			}
+		}
 		if err := s.event(tx, id, "imported", j.Status); err != nil {
 			return out, err
 		}

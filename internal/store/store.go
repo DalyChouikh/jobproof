@@ -46,6 +46,7 @@ type Job struct {
 	CheckedOn string          `json:"checked_on,omitempty"`
 	AddedOn   string          `json:"added_on"`
 	History   []Event         `json:"history,omitempty"` // only in exports
+	Texts     []Text          `json:"texts,omitempty"`   // only in exports
 }
 
 type Event struct {
@@ -61,7 +62,8 @@ type Store struct {
 	now func() time.Time
 }
 
-const schema = `
+// steps brings a file from one version to the next. A released step never changes.
+var steps = []string{`
 CREATE TABLE jobs (
   id INTEGER PRIMARY KEY,
   url TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '',
@@ -76,8 +78,14 @@ CREATE TABLE jobs (
 CREATE INDEX jobs_same ON jobs(same);
 CREATE TABLE links (url TEXT PRIMARY KEY, job INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE);
 CREATE TABLE history (id INTEGER PRIMARY KEY, job INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE, at TEXT NOT NULL, what TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '');
-CREATE INDEX history_job ON history(job);
-PRAGMA user_version = 1;`
+CREATE INDEX history_job ON history(job);`, `
+CREATE TABLE texts (
+  id INTEGER PRIMARY KEY, job INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL, about TEXT NOT NULL DEFAULT '', subject TEXT NOT NULL DEFAULT '', text TEXT NOT NULL,
+  made_with TEXT NOT NULL DEFAULT '', saved_at TEXT NOT NULL
+);
+CREATE INDEX texts_job ON texts(job);`,
+}
 
 // Open opens tracker.db in dir, and creates it the first time.
 func Open(dir string, now func() time.Time) (*Store, error) {
@@ -94,17 +102,29 @@ func Open(dir string, now func() time.Time) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("tracker.db can't be opened: %w", err)
 	}
-	switch {
-	case v == 0:
-		if _, err := db.Exec("BEGIN;" + schema + "COMMIT;"); err != nil {
-			db.Close()
-			return nil, err
-		}
-	case v > 1:
+	if v > len(steps) {
 		db.Close()
 		return nil, errors.New("tracker.db was made by a newer jobproof: update jobproof first")
 	}
+	for ; v < len(steps); v++ {
+		if err := upgrade(db, v); err != nil {
+			db.Close()
+			return nil, fmt.Errorf("tracker.db can't be updated: %w", err)
+		}
+	}
 	return &Store{db, now}, nil
+}
+
+func upgrade(db *sql.DB, from int) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(steps[from] + fmt.Sprintf("PRAGMA user_version = %d;", from+1)); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Store) Close() error { return s.db.Close() }
@@ -254,6 +274,19 @@ func insert(tx *sql.Tx, j *Job, outside string) (int64, error) {
 		return 0, err
 	}
 	return r.LastInsertId()
+}
+
+// Record adds something that the user did for a job to its history.
+func (s *Store) Record(job int64, what, detail string) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := s.event(tx, job, what, detail); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Store) event(tx *sql.Tx, id int64, what, detail string) error {
