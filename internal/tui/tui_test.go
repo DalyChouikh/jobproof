@@ -57,7 +57,7 @@ func finishSetup(t *testing.T, env Env) {
 	}
 	for id, text := range map[string]string{
 		"files": "none", "degree": "bachelor", "career": "none", "links": "none", "looking": "1", "home": "I live in Tunisia and can work only there", "study": "ISSAT Sousse in Tunisia, until 2027", "mandatory": "1",
-		"timing": "February to April 2027, for 4 to 6 months", "languages": "English B2, French B1", "areas": "1", "places": "Germany",
+		"timing": "February to April 2027, for 4 to 6 months", "languages": "English B2, French B1", "areas": "1", "places": "Germany", "office": "3", "pay": "any",
 		"skills": "Go, Docker", "never": "unpaid jobs",
 	} {
 		if s.Profile().Looking == "" {
@@ -210,9 +210,9 @@ func (p *person) track(jobs ...check.Pasted) {
 
 func TestFirstVisitIsTheSetup(t *testing.T) {
 	p := sitDown(t, false)
-	p.sees("Hello!", "1 of 15", "Where is your resume?")
+	p.sees("Hello!", "1 of 17", "Where is your resume?")
 	p.do("down", "down", "enter")
-	p.sees("2 of 15", "What are you looking for?")
+	p.sees("2 of 17", "What are you looking for?")
 	p.do("enter")
 	p.sees("Where do you live?")
 	p.do("tunis", "enter", "enter")
@@ -236,6 +236,18 @@ func TestFirstVisitIsTheSetup(t *testing.T) {
 	p.do("down", "down", "enter", "space", "enter")
 	p.sees("Where do you want to work?")
 	p.do("space", "deutschland", "enter", "enter", "enter")
+	p.sees("How many days a week could you work in the office?")
+	p.do("up", "up", "enter")
+	p.sees("Is there a least pay that you would accept?")
+	p.do("down", "enter")
+	p.sees("In which currency?")
+	p.do("enter")
+	p.sees("How much per month, before tax?")
+	p.do("a lot", "enter")
+	p.sees("Type the amount as a number", "How much per month, before tax?")
+	p.do("backspace", "backspace", "backspace", "backspace", "backspace", "1200", "enter")
+	p.sees("You want at least €1,200 a month, before tax.")
+	p.do("enter")
 	p.sees("Which skills")
 	p.do("golang", "enter", "k8s", "enter", "design thinking", "enter")
 	p.sees("✓ Go, Kubernetes, design thinking")
@@ -258,7 +270,7 @@ func TestFirstVisitIsTheSetup(t *testing.T) {
 
 	u := p.profile()
 	if u.Looking != profile.Internship || u.Length != (profile.Length{Min: 4, Max: 6}) || len(u.Languages) != 2 || strings.Join(u.Places, " ") != "remote DE" || strings.Join(u.Skills, ",") != "Go,Kubernetes,design thinking" || !u.Rules.NeverUnpaid ||
-		u.Degree != "bachelor" || len(u.Career) != 1 || strings.Join(u.Career[0].Skills(), " ") != "Go" || len(u.Links) != 1 {
+		u.Degree != "bachelor" || *u.Office != 3 || u.Pay.String() != "€1,200 a month" || len(u.Career) != 1 || strings.Join(u.Career[0].Skills(), " ") != "Go" || len(u.Links) != 1 {
 		t.Errorf("%+v", u)
 	}
 	p.open()
@@ -269,7 +281,7 @@ func TestSetupContinuesAndGoesBack(t *testing.T) {
 	p := sitDown(t, false)
 	p.do("down", "down", "enter", "enter")
 	p.open()
-	p.sees("3 of 14", "Where do you live?")
+	p.sees("Welcome back", "3 of 16", "Where do you live?")
 	p.do("xyz")
 	p.sees("Nothing matches")
 	p.do("esc")

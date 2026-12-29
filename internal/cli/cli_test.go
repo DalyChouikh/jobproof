@@ -72,6 +72,8 @@ var answers = [][2]string{
 	{"degree", `{"choice":"master"}`},
 	{"areas", `{"choices":["backend","ai"]}`},
 	{"places", `{"places":["Germany","France"]}`},
+	{"office", `{"choice":"3"}`},
+	{"pay", `{"least":1000,"currency":"EUR","per":"month"}`},
 	{"skills", `{"skills":["Go","Docker"]}`},
 	{"career", `{"entries":[{"kind":"project","title":"Queue Watcher","from":"2026-01","to":"now","lines":["A command-line tool in Go"]}]}`},
 	{"links", `{"links":["https://github.com/sami-exemple"]}`},

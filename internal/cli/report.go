@@ -53,6 +53,9 @@ func outcomeData(o *check.Outcome) map[string]any {
 		return out
 	}
 	out["rows"] = o.Verdict.Rows
+	if o.Verdict.Pay != nil {
+		out["pay"] = o.Verdict.Pay
+	}
 	if len(o.Verdict.Notes) > 0 {
 		out["ask_employer"] = o.Verdict.Notes
 	}
@@ -82,6 +85,12 @@ func (a *App) print(o *check.Outcome) {
 		fmt.Fprintf(w, "  %s %-13s  %s\n", a.paint(colors[r.Level], marks[r.Level]), r.Check, r.Why)
 		if r.Quote != "" && r.Level != verdict.Can {
 			fmt.Fprintf(w, "                   %s\n", a.paint(dim, "“"+shorten(r.Quote, 220)+"”"))
+		}
+	}
+	if v.Pay != nil {
+		fmt.Fprintf(w, "  · %-13s  %s\n", "Pay", v.Pay)
+		if v.Pay.Quote != "" {
+			fmt.Fprintf(w, "                   %s\n", a.paint(dim, "“"+shorten(v.Pay.Quote, 220)+"”"))
 		}
 	}
 	for _, x := range v.Warnings {

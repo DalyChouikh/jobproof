@@ -271,14 +271,20 @@ func (j *job) proof(width int) string {
 	var out []string
 	for _, r := range j.record.Verdict.Rows {
 		style, sign := j.look.level(r.Level)
-		body := lipgloss.NewStyle().Width(max(1, width-checkColumn)).Render(oneLine(r.Why))
-		if r.Quote != "" {
-			body += "\n" + j.quote(r.Quote, width-checkColumn)
-		}
-		name := lipgloss.NewStyle().Width(checkColumn).Render(style.Render(sign) + " " + r.Check)
-		out = append(out, lipgloss.JoinHorizontal(lipgloss.Top, name, body))
+		out = append(out, j.row(style.Render(sign)+" "+r.Check, r.Why, r.Quote, width))
+	}
+	if p := j.record.Verdict.Pay; p != nil {
+		out = append(out, j.row("· Pay", p.String(), p.Quote, width))
 	}
 	return strings.Join(out, "\n")
+}
+
+func (j *job) row(name, why, quote string, width int) string {
+	body := lipgloss.NewStyle().Width(max(1, width-checkColumn)).Render(oneLine(why))
+	if quote != "" {
+		body += "\n" + j.quote(quote, width-checkColumn)
+	}
+	return lipgloss.JoinHorizontal(lipgloss.Top, lipgloss.NewStyle().Width(checkColumn).Render(name), body)
 }
 
 func (j *job) quote(s string, width int) string {

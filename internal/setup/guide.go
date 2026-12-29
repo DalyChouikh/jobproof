@@ -195,6 +195,8 @@ func planOf(q *Question, p *profile.Profile, now time.Time) plan {
 		return languagesPlan(p)
 	case "places":
 		return placesPlan(p)
+	case "pay":
+		return payPlan(p)
 	case "skills":
 		return skillsPlan(p)
 	case "career":
@@ -227,7 +229,10 @@ func filled(values ...string) []string {
 }
 
 func choicePlan(q *Question, p *profile.Profile) plan {
-	saved := map[string][]string{"looking": filled(p.Looking), "mandatory": filled(p.Mandatory), "areas": p.Areas, "degree": filled(p.Degree)}
+	saved := map[string][]string{"looking": filled(p.Looking), "mandatory": filled(p.Mandatory), "areas": p.Areas, "degree": filled(p.Degree), "office": {strconv.Itoa(profile.AnyOfficeDays)}}
+	if p.Office != nil {
+		saved["office"] = []string{strconv.Itoa(*p.Office)}
+	}
 	return plan{
 		field: only(&Field{Ask: q.Ask, Options: q.Options, Many: q.Kind == Multi, Picked: saved[q.ID]}),
 		answer: func(got [][]string) answer {

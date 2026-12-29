@@ -138,6 +138,8 @@ func TestAgentValuesAreChecked(t *testing.T) {
 		"languages": `{"languages":[{"name":"French","level":"so-so"}]}`,
 		"areas":     `{"choices":["poetry"]}`,
 		"places":    `{"places":["Germany"],"why":"extra field"}`,
+		"office":    `{"choice":"6"}`,
+		"pay":       `{"least":1500,"currency":"EUR"}`,
 	} {
 		if u, err := s.AnswerValues(id, []byte(v)); err == nil {
 			t.Errorf("%s accepted %s as %q", id, v, u.Sentence)
@@ -159,6 +161,8 @@ func TestWholeChat(t *testing.T) {
 		"master",
 		"1, 3, 4",
 		"germany, eu, remote", "yes",
+		"3",
+		"1500", "1500 euros a month", "yes",
 		"Go, TypeScript, React", "yes",
 		"Backend intern at Northwind Labs, June to August 2026", "yes",
 		"github.com/sami-exemple", "yes",
@@ -176,7 +180,7 @@ func TestWholeChat(t *testing.T) {
 	if p.Looking != "internship" || p.Country != "TN" || p.Study.School != "ISSAT Sousse" || p.Mandatory != "yes" ||
 		p.Start.From != "2027-03" || p.Start.To != "2027-04" || p.Length.Min != 4 || p.Length.Max != 6 ||
 		len(p.Languages) != 3 || strings.Join(p.Areas, ",") != "backend,fullstack,ai" || strings.Join(p.Places, ",") != "DE,EU,remote" ||
-		strings.Join(p.Skills, ",") != "Go,TypeScript,React" || len(p.Resumes) != 0 || p.Degree != "master" || len(p.Career) != 1 || len(p.Links) != 1 {
+		strings.Join(p.Skills, ",") != "Go,TypeScript,React" || len(p.Resumes) != 0 || p.Degree != "master" || p.Office == nil || *p.Office != 3 || p.Pay.String() != "€1,500 a month" || len(p.Career) != 1 || len(p.Links) != 1 {
 		t.Errorf("wrong profile: %+v", p)
 	}
 }

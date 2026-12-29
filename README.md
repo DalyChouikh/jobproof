@@ -39,7 +39,7 @@ That opens the app. It starts with your resume:
 
 1. Let it look for the file by name in Desktop, Documents and Downloads, or give the path. It reads PDF, Word (.docx), OpenDocument and text, and you can pick several.
 2. Check one page with everything it found: jobs, projects, studies, degree, skills, languages and links. Change what is wrong. Nothing is saved before your yes.
-3. Answer what a resume rarely says: what you look for, when you can start, where you want to work, where you already may, and what you never want. You pick from lists and type only what can't be listed.
+3. Answer what a resume rarely says: what you look for, when you can start, where you want to work and how many days in the office, the least pay you'd accept, where you already may work, and what you never want. You pick from lists and type only what can't be listed.
 
 No resume? Pick your skills from a list and add your projects by hand.
 
@@ -109,6 +109,8 @@ jobproof has no account, no server and no API key.
 
 When an ad doesn't mention something, that's a note, not a verdict. Years of experience and a degree never lead to "can't apply" on their own, because companies often take people with less.
 
+More days in the office than you want means "ask first", with the question to send. Pay never changes the verdict: jobproof shows what the ad says, and warns you when it's less than the least you want. It compares months with years, and nothing else: it doesn't convert currencies or guess hours.
+
 The score from 0 to 100 only sorts your list, and never changes a verdict. It's the share of the points that could be checked, and each part says why:
 
 ```
@@ -142,7 +144,7 @@ jobproof itself connects only to the job page you give it. For a full check, you
 
 ## What's not there yet
 
-- Internships are checked most closely. For other jobs it doesn't look at your notice period, salary or driving licence.
+- Internships are checked most closely. For other jobs it doesn't look at your notice period or driving licence.
 - It doesn't write a resume or a letter for you.
 - It can't read a scanned resume or an old `.doc` file. Export it as PDF or `.docx`.
 - It reads ads in English, German, French and Spanish.

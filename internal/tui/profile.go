@@ -28,13 +28,14 @@ type interview struct {
 	session  *setup.Session
 	guide    *setup.Guide
 	one      bool
+	opened   string // the question that greets the user
 	sentence string // waits for a yes
 	*prompt
 }
 
 func newInterview(env Env, l *look, s *setup.Session) (*interview, error) {
 	q, _, _ := s.Next()
-	i := &interview{env: env, look: l, session: s}
+	i := &interview{env: env, look: l, session: s, opened: q.ID}
 	return i, i.ask(q.ID)
 }
 
@@ -110,11 +111,19 @@ func (i *interview) update(msg tea.Msg) tea.Cmd {
 	}
 	understood, err := i.guide.Sentence()
 	if err != nil {
-		return tea.Batch(i.reopen(), fail(err))
+		return i.again(err)
 	}
 	i.sentence = understood
 	i.prompt = newPrompt(i.look, &setup.Field{Ask: "Is that right?", Options: []setup.Option{{Value: yes, Label: "Yes, save it"}, {Value: no, Label: "No, change it"}}})
 	return nil
+}
+
+// again goes back one field only, so the values before it stay.
+func (i *interview) again(err error) tea.Cmd {
+	if i.guide.Back() {
+		i.next()
+	}
+	return fail(err)
 }
 
 func (i *interview) reopen() tea.Cmd {
@@ -149,10 +158,7 @@ func (i *interview) at(list []*setup.Question) int {
 
 func (i *interview) save() tea.Cmd {
 	if err := i.session.Save(i.guide); err != nil {
-		if !i.guide.NeedsYes() && i.guide.Back() {
-			i.next()
-		}
-		return fail(err)
+		return i.again(err)
 	}
 	fromFile := i.guide.Question().Kind == setup.File && len(i.session.Waiting()) > 0
 	q, _, _ := i.session.Next()
@@ -188,6 +194,16 @@ func (i *interview) keys() []key.Binding {
 	return keys
 }
 
+func (i *interview) greeting(at int) string {
+	switch {
+	case i.session.Profile().Looking == "":
+		return "Hello! A few questions about you, then I can check any job. Everything stays on this computer."
+	case at == 0:
+		return "I can read your resume now, and I only ask what I don't know yet. Your other answers and your jobs are kept."
+	}
+	return "Welcome back. I only ask what I don't know yet. Your other answers and your jobs are kept."
+}
+
 func (i *interview) view(width, height int) string {
 	var head []string
 	if !i.one {
@@ -197,12 +213,8 @@ func (i *interview) view(width, height int) string {
 		if i.session.Profile().Looking == "" { // this answer decides which questions follow
 			of = len(setup.Questions())
 		}
-		if at == 0 {
-			hello := "Hello! A few questions about you, then I can check any job. Everything stays on this computer."
-			if i.session.Profile().Looking != "" {
-				hello = "I can read your resume now, and I only ask what I don't know yet. Your other answers and your jobs are kept."
-			}
-			head = append(head, i.look.dim.Width(width).Render(hello), "")
+		if i.guide.Question().ID == i.opened {
+			head = append(head, i.look.dim.Width(width).Render(i.greeting(at)), "")
 		}
 		head = append(head, i.look.bar(at+1, of, progressWidth)+i.look.dim.Render(fmt.Sprintf("  %d of %d", at+1, of)), "")
 	}
@@ -242,7 +254,7 @@ func (a *about) start() tea.Cmd {
 
 func (a *about) rows() []aboutRow {
 	answers := map[string]string{}
-	for _, line := range setup.Summary(a.session.Profile()) {
+	for _, line := range a.session.Summary() {
 		answers[line[0]] = oneLine(line[1])
 	}
 	var out []aboutRow

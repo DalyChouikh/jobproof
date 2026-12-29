@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/DalyChouikh/jobproof/internal/career"
+	"github.com/DalyChouikh/jobproof/internal/pay"
 	"github.com/DalyChouikh/jobproof/internal/terms"
 	"github.com/DalyChouikh/jobproof/internal/when"
 	"github.com/goccy/go-yaml"
@@ -37,6 +38,8 @@ type Profile struct {
 	Languages []Language `yaml:"languages" json:"languages"`
 	Areas     []string   `yaml:"areas,flow" json:"areas"`
 	Places    []string   `yaml:"places,flow" json:"places"`
+	Office    *int       `yaml:"office_days,omitempty" json:"office_days,omitempty"` // the most days a week; 0 is remote only
+	Pay       *pay.Least `yaml:"pay,omitempty" json:"pay,omitempty"`
 	Degree    string     `yaml:"degree,omitempty" json:"degree,omitempty"` // finished, or the one they study for
 	Resumes   []Resume   `yaml:"resumes,omitempty" json:"resumes,omitempty"`
 	Links     []string   `yaml:"links,omitempty" json:"links,omitempty"`
@@ -45,6 +48,22 @@ type Profile struct {
 	Skills []string       `yaml:"-" json:"skills"` // kept in facts.md
 	Career []career.Entry `yaml:"-" json:"career"` // kept in career.yaml
 	Rules  Rules          `yaml:"-" json:"rules"`  // kept in rules.yaml
+}
+
+// AnyOfficeDays is a whole week.
+const AnyOfficeDays = 5
+
+func (p *Profile) PicksOnlyRemote() bool { return len(p.Places) == 1 && p.Places[0] == "remote" }
+
+// OfficeDays returns known false when the user never said how many days they could come.
+func (p *Profile) OfficeDays() (most int, known bool) {
+	switch {
+	case p.PicksOnlyRemote():
+		return 0, true
+	case p.Office == nil:
+		return 0, false
+	}
+	return *p.Office, true
 }
 
 type Study struct {

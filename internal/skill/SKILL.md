@@ -48,10 +48,12 @@ To change an answer later, send a new one for the same question. It works the sa
    - Mention every language the ad asks for, also the ones the user speaks.
    - `kind`, `experience` and `degree` are what the job is and asks for, not what the user has. Leave them out when they are only a plus.
    - In `skills`, put alternatives together in one `any_of` ("AWS, GCP or Azure"). Use `not_asked` for a skill the ad only mentions, such as a customer or the team's own tools. The quote must name every skill in `any_of`.
+   - `pay` is only a quote: the words with the amount this person gets. jobproof reads the numbers from it.
+   - In `office`, `days` is how many days a week the person must be in the office, so "up to 2 days from home" is 3. Use 0 when the ad gives no number.
    - Give no opinion on how well the user fits. jobproof compares the ad with the profile itself.
    - Without `next_step` the answer is complete, for example because the same ad was read before.
 3. If `dropped` lists something, fix the quote once and run `judge` again.
-4. Tell the user the verdict first, then the rows that aren't "can_apply" with their quote, then the score, the resume to send with its `resume_path`, and the questions worth asking the employer. In the score, a part that is `unknown` wasn't stated in the ad or the profile, so it doesn't count. `met_needs` says in which job or project the user can prove a skill; without `in` they only listed it. In `unmet_needs`, knowing any one of `any_of` would do, and a `plus` costs no points. Pass on every warning. Don't change the verdict or soften it.
+4. Tell the user the verdict first, then the rows that aren't "can_apply" with their quote, then the score, the resume to send with its `resume_path`, and the questions worth asking the employer. In the score, a part that is `unknown` wasn't stated in the ad or the profile, so it doesn't count. `met_needs` says in which job or project the user can prove a skill; without `in` they only listed it. In `unmet_needs`, knowing any one of `any_of` would do, and a `plus` costs no points. `pay` is what the ad says about money, compared with the least the user wants; without `enough` it couldn't be compared, and `why` says why. It never changes the verdict, and you don't convert currencies yourself. Pass on every warning. Don't change the verdict or soften it.
 
 If the page can't be read, ask the user to paste the ad, or open it with your own browser if you have one. Then: `jobproof check "<link>" --text - --title "…" --company "…" --location "…" --json`. Add `--open` only if you or the user saw a working apply button. Never open LinkedIn yourself, and never try to pass a human check.
 

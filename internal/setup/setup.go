@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -138,6 +139,21 @@ func Questions() []*Question {
 			Example:   "Germany, the rest of the EU, or remote",
 			Fields:    map[string]string{"places": "list of countries; use \"EU\" for the whole EU, \"remote\" for remote work and \"anywhere\" for any country"},
 			newAnswer: func(*Question, *profile.Profile) answer { return &places{} },
+		},
+		{
+			ID: "office", Ask: "How many days a week could you work in the office?", Kind: Choice, Options: officeDays,
+			applies:   func(p *profile.Profile) bool { return !p.PicksOnlyRemote() },
+			fromWords: officeFromWords,
+			saveChoice: func(p *profile.Profile, a *choice) {
+				days, _ := strconv.Atoi(a.Choice)
+				p.Office = &days
+			},
+		},
+		{
+			ID: "pay", Ask: "What is the least pay you would accept, before tax?", Kind: Text,
+			Example:   "1500 euros a month, or: any",
+			Fields:    map[string]string{"least": "the lowest amount before tax, as a number; 0 when any pay is fine", "currency": "its code, such as EUR", "per": "month, year, day or hour"},
+			newAnswer: func(*Question, *profile.Profile) answer { return &leastPay{} },
 		},
 		{
 			ID: "skills", Ask: "Which skills could you talk about in an interview?", Kind: Text,
@@ -429,7 +445,8 @@ func Limits(p *profile.Profile) string {
 	return "the rules are finished for internships. For other jobs I don't check how long the contract lasts."
 }
 
-func Summary(p *profile.Profile) [][2]string {
+func (s *Session) Summary() [][2]string {
+	p := s.p
 	var out [][2]string
 	add := func(id string, ok bool, a answer) {
 		if ok {
@@ -448,6 +465,14 @@ func Summary(p *profile.Profile) [][2]string {
 	add("degree", p.Degree != "", &choice{q: question("degree"), Choice: p.Degree})
 	add("areas", len(p.Areas) > 0, &choice{q: question("areas"), Choices: p.Areas})
 	add("places", len(p.Places) > 0, &places{p.Places})
+	if p.Office != nil && !p.PicksOnlyRemote() {
+		add("office", true, &choice{q: question("office"), Choice: strconv.Itoa(*p.Office)})
+	}
+	if p.Pay != nil {
+		add("pay", true, &leastPay{p.Pay.Amount, p.Pay.Currency, p.Pay.Per})
+	} else {
+		add("pay", s.done("pay"), &leastPay{})
+	}
 	add("skills", len(p.Skills) > 0, &skills{p.Skills})
 	add("career", len(p.Career) > 0, &history{Entries: p.Career})
 	add("links", len(p.Links) > 0, &links{p.Links})
