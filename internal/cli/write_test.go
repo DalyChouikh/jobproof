@@ -21,9 +21,12 @@ func (h *helper) ID() string      { return "codex" }
 func (h *helper) Name() string    { return "Codex" }
 func (h *helper) Installed() bool { return true }
 func (h *helper) Caution() string { return "" }
-func (h *helper) Ask(_ context.Context, prompt, _ string) ([]byte, error) {
+func (h *helper) Models() []check.Model {
+	return []check.Model{{ID: "gpt-6.3-astra", Name: "GPT-6.3 Astra"}}
+}
+func (h *helper) Ask(_ context.Context, _, prompt, _ string) (*check.Answer, error) {
 	h.prompt = prompt
-	return []byte(h.answer), nil
+	return &check.Answer{Text: []byte(h.answer)}, nil
 }
 
 // apply has one checked job, number 1.
@@ -78,6 +81,9 @@ func TestAnAgentWritesALetterFromFacts(t *testing.T) {
 		t.Errorf("%v", texts)
 	}
 	has(t, r.do("", 0, "write", "1", "letter", "--remove"), "Removed.")
+	if left, _ := os.ReadDir(r.app.Files); len(left) != 0 {
+		t.Errorf("the files stay: %v", left)
+	}
 }
 
 func TestWriteForPeople(t *testing.T) {
@@ -101,7 +107,7 @@ func TestTheirOwnAIWritesADraft(t *testing.T) {
 	h := &helper{answer: `{"sentences":[{"text":"I take the bus every day.","paragraph":1,"from":["W1"],"quote":null}]}`}
 	r.app.Agents = []check.Agent{h}
 	r.do("", 0, "write", "1", "letter", "--name", "Sami Ben Ali", "--reach", "sami@example.com")
-	has(t, r.do("", 0, "write", "1", "letter", "--why", "I take the bus every day", "--ai=codex"), "I take the bus every day.", "Kind regards")
+	has(t, r.do("", 0, "write", "1", "letter", "--why", "I take the bus every day", "--ai=codex"), "Dear Acme Hiring Team,", "I take the bus every day.", "Kind regards", "First draft by Codex (GPT-6.3 Astra).")
 	for _, secret := range []string{"Sami", "sami@example.com"} {
 		if strings.Contains(h.prompt, secret) {
 			t.Errorf("the AI got %q", secret)
@@ -121,7 +127,7 @@ func TestAnswersAsData(t *testing.T) {
 
 func TestResumeForOneJob(t *testing.T) {
 	r := apply(t)
-	has(t, r.do("", 0, "resume", "1"), "A resume for this job would have:", "Queue Watcher", "jobproof resume 1 --make")
+	has(t, r.do("", 0, "resume", "1"), "A resume for this job would have, in the order of word.docx:", "Queue Watcher", "jobproof resume 1 --make")
 	has(t, r.do("", 1, "resume", "1", "--make"), "Tell me once", "--reach")
 	made := r.data("", "resume", "1", "--make", "--name", "Sami Ben Ali", "--reach", "sami@example.com", "--use", "Queue Watcher", "--skill", "Go")
 	word := made["files"].(map[string]any)["word"].(string)
@@ -133,6 +139,41 @@ func TestResumeForOneJob(t *testing.T) {
 		t.Errorf("%v", about)
 	}
 	has(t, r.do("", 0, "write", "1"), "You made one for this job on 28 Dec 2026")
-	has(t, r.do("", 1, "resume", "1", "--make", "--skill", "Kubernetes"), "isn't in your profile")
-	has(t, r.do("", 1, "resume", "1", "--make", "--use", "Moon landing"), "There is no")
+	has(t, r.do("", 1, "resume", "1", "--make"), "You have a resume for this job from 28 Dec 2026", "Add --replace")
+	has(t, r.do("", 1, "resume", "1", "--make", "--replace", "--skill", "Rust"), "isn't in your profile")
+	has(t, r.do("", 1, "resume", "1", "--make", "--replace", "--use", "Moon landing"), "There is no")
+	has(t, r.do("", 2, "resume", "1", "--make", "--pages", "3"), "one page or two")
+	if err := os.WriteFile(word, []byte("mine"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	has(t, r.do("", 1, "resume", "1", "--make"), "you changed it yourself")
+	r.data("", "resume", "1", "--make", "--replace")
+	if err := os.WriteFile(filepath.Join(r.app.Files, filepath.Base(word)), []byte("mine again"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	has(t, r.do("", 1, "resume", "1", "--remove"), "You changed the Word file yourself", "--yes")
+	has(t, r.do("", 0, "resume", "1", "--remove", "--yes"), "Removed.")
+	if left, _ := os.ReadDir(r.app.Files); len(left) != 0 {
+		t.Errorf("the files stay: %v", left)
+	}
+	has(t, r.do("", 1, "resume", "1", "--remove"), "There is no file for this job")
+}
+
+func TestTheTopOfAResume(t *testing.T) {
+	r := apply(t)
+	h := &helper{answer: `{"sentences":[{"text":"Backend Developer | Go","paragraph":1,"from":["F1"],"quote":null},{"text":"Wrote a command-line tool in Go.","paragraph":2,"from":["F2"],"quote":null}]}`}
+	r.app.Agents = []check.Agent{h}
+	r.do("", 0, "write", "1", "letter", "--name", "Sami Ben Ali", "--reach", "sami@example.com")
+	plan := r.data("", "resume", "1")["headline_and_summary"].(map[string]any)
+	if len(plan["facts"].([]any)) == 0 || len(plan["rules"].([]any)) == 0 || !strings.Contains(plan["send"].(string), "--headline") {
+		t.Errorf("%v", plan)
+	}
+	has(t, r.do("", 1, "resume", "1", "--make", "--headline", "Kubernetes Expert", "--summary", "Wrote a tool in Go."), "can't prove", "“Kubernetes”", "“Expert”", "--true")
+	made := r.data("", "resume", "1", "--make", "--headline", "Kubernetes Fan", "--summary", "Wrote a tool in Go.", "--true", "Kubernetes")
+	if used := made["used"].(map[string]any); used["headline"] != "Kubernetes Fan" {
+		t.Errorf("%v", made)
+	}
+	has(t, r.do("", 0, "resume", "1", "--make", "--replace", "--ai"), "Codex (GPT-6.3 Astra) wrote this from your facts", "Backend Developer | Go")
+	h.answer = strings.ReplaceAll(h.answer, "Go", "Kubernetes")
+	has(t, r.do("", 0, "resume", "1", "--make", "--replace", "--ai"), "and I didn't use them, because the headline or the summary says something I can't prove", "“Kubernetes”")
 }

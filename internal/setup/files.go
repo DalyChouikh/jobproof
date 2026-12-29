@@ -111,7 +111,7 @@ func (a *files) sentence() string {
 func (a *files) save(p *profile.Profile) {
 	var list []profile.Resume
 	for _, f := range a.found {
-		r := profile.Resume{Name: f.File, Path: f.Path, Area: generalArea, Skills: slices.Concat(f.Skills, f.Mentioned)}
+		r := profile.Resume{Name: f.File, Path: f.Path, Area: generalArea, Skills: slices.Concat(f.Skills, f.Mentioned), Reader: career.Version}
 		if d, err := document.Date(f.Path); err == nil {
 			r.Date = d.Format(fileDate)
 		}

@@ -21,6 +21,7 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/source"
 	"github.com/DalyChouikh/jobproof/internal/store"
 	"github.com/DalyChouikh/jobproof/internal/verdict"
+	"github.com/DalyChouikh/jobproof/internal/when"
 	"github.com/DalyChouikh/jobproof/internal/wish"
 )
 
@@ -53,6 +54,8 @@ func New(dir string, reader *source.Reader, now func() time.Time) (*Checker, err
 type Assessment struct {
 	Posting    *posting.Posting `json:"posting"`
 	Reading    *reading.Reading `json:"reading,omitempty"`
+	ReadBy     string           `json:"read_by,omitempty"` // the AI and its model
+	ReadOn     string           `json:"read_on,omitempty"`
 	Verdict    verdict.Result   `json:"verdict"`
 	Score      score.Score      `json:"score"`
 	Resume     string           `json:"resume,omitempty"`
@@ -62,6 +65,19 @@ type Assessment struct {
 
 func (a Assessment) NeedsReading() bool {
 	return a.Verdict.Quick && a.Posting.Status != posting.Closed && a.Posting.Text != ""
+}
+
+// How says who read the ad and who decided.
+func (a Assessment) How() string {
+	switch {
+	case a.NeedsReading():
+		return "Quick check without AI: it can miss details in long sentences."
+	case a.Verdict.Quick:
+		return ""
+	case a.ReadBy == "":
+		return "Full check: an AI read the ad, and fixed rules decided."
+	}
+	return fmt.Sprintf("Full check: %s read the ad on %s, and fixed rules decided.", a.ReadBy, when.InWords(a.ReadOn))
 }
 
 type Outcome struct {
@@ -150,7 +166,7 @@ func (c *Checker) Again(j *store.Job) (Assessment, bool) {
 	if !ok {
 		return Assessment{}, false
 	}
-	return assess(old.Posting, old.Reading, old.Verdict.Dropped, c.profile, c.now()), true
+	return assess(old.Posting, old.Reading, old.Verdict.Dropped, c.profile, c.now()).readBy(old), true
 }
 
 // Keep puts a posting that a search found in the tracker.
@@ -182,23 +198,23 @@ func (a Assessment) Preview() *Record {
 
 func (c *Checker) Wish() wish.Wish { return wish.Of(c.profile, c.now()) }
 
-func (c *Checker) PreferredAI() string { return c.profile.AI.Use }
+func (c *Checker) PreferredAI() profile.AI { return c.profile.AI }
 
 // Read has an agent read a tracked job, then decides again.
-func (c *Checker) Read(ctx context.Context, id int64, by Agent) (*Outcome, error) {
+func (c *Checker) Read(ctx context.Context, id int64, by *AI) (*Outcome, error) {
 	text, err := c.text(id)
 	if err != nil {
 		return nil, err
 	}
-	answer, err := by.Ask(ctx, reading.Prompt(text, c.now()), reading.Schema)
+	answer, who, err := by.Ask(ctx, reading.Prompt(text, c.now()), reading.Schema)
 	if err != nil {
 		return nil, err
 	}
 	ai, err := reading.Parse(answer)
 	if err != nil {
-		return nil, fmt.Errorf("%s didn't fill the form, so I kept the quick check: %w", by.Name(), err)
+		return nil, fmt.Errorf("%s didn't fill the form, so I kept the quick check: %w", who, err)
 	}
-	return c.Judge(id, ai)
+	return c.Judge(id, ai, who)
 }
 
 func (c *Checker) text(id int64) (string, error) {
@@ -221,8 +237,8 @@ func noText(id int64) error {
 	return fmt.Errorf("job %d has no text to read: check its link first", id)
 }
 
-// Judge decides again for a tracked job, with an AI's reading of its text.
-func (c *Checker) Judge(id int64, ai *reading.Reading) (*Outcome, error) {
+// Judge decides again for a tracked job, with what the AI called by read in its text.
+func (c *Checker) Judge(id int64, ai *reading.Reading, by string) (*Outcome, error) {
 	st, err := store.Open(c.dir, c.now)
 	if err != nil {
 		return nil, err
@@ -237,7 +253,9 @@ func (c *Checker) Judge(id int64, ai *reading.Reading) (*Outcome, error) {
 		return nil, noText(id)
 	}
 	dropped := reading.Check(ai, j.Text, c.now())
-	return track(st, assess(old.Posting, ai, dropped, c.profile, c.now()))
+	a := assess(old.Posting, ai, dropped, c.profile, c.now())
+	a.ReadBy, a.ReadOn = by, c.now().Format(time.DateOnly)
+	return track(st, a)
 }
 
 // Stored returns the last assessment of a tracked job. Imported jobs have none.
@@ -285,21 +303,28 @@ func (c *Checker) quick(p *posting.Posting) (*Outcome, error) {
 		return nil, err
 	}
 	defer st.Close()
-	ai, dropped, err := earlier(st, p)
+	old, err := earlier(st, p)
 	if err != nil {
 		return nil, err
 	}
-	return track(st, assess(p, ai, dropped, c.profile, c.now()))
+	return track(st, assess(p, old.Reading, old.Verdict.Dropped, c.profile, c.now()).readBy(old))
 }
 
-// earlier returns the AI's reading of the same text, which is still true.
-func earlier(st *store.Store, p *posting.Posting) (*reading.Reading, []reading.Dropped, error) {
+// earlier returns the last check of the same text. What an AI read there is still true.
+func earlier(st *store.Store, p *posting.Posting) (Assessment, error) {
 	j, err := st.Find(p.URL, p.Company, p.Title, p.Location)
 	if err != nil || j == nil || j.Text != p.Text {
-		return nil, nil, err
+		return Assessment{}, err
 	}
 	old, _ := Stored(j)
-	return old.Reading, old.Verdict.Dropped, nil
+	return old, nil
+}
+
+func (a Assessment) readBy(old Assessment) Assessment {
+	if a.Reading != nil {
+		a.ReadBy, a.ReadOn = old.ReadBy, old.ReadOn
+	}
+	return a
 }
 
 func assess(p *posting.Posting, ai *reading.Reading, dropped []reading.Dropped, u *profile.Profile, now time.Time) Assessment {

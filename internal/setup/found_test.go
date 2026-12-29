@@ -164,12 +164,11 @@ func TestEntriesFromAnAgentMustBeInTheFile(t *testing.T) {
 
 type reader struct{ answer string }
 
-func (r reader) Name() string { return "Test AI" }
-func (r reader) Ask(_ context.Context, prompt, _ string) ([]byte, error) {
+func (r reader) Ask(_ context.Context, prompt, _ string) ([]byte, string, error) {
 	if !strings.Contains(prompt, "Fictive Labs") {
-		return nil, os.ErrInvalid
+		return nil, "", os.ErrInvalid
 	}
-	return []byte(r.answer), nil
+	return []byte(r.answer), "Test AI (Two)", nil
 }
 
 func TestAnAIReadsTheResumeToo(t *testing.T) {
@@ -186,6 +185,9 @@ func TestAnAIReadsTheResumeToo(t *testing.T) {
 	second, err := s.ReadWith(context.Background(), reader{`{"entries":[{"kind":"job","title":"Backend Engineering Intern · Fictive Labs","dates":"June 2026 – August 2026","lines":["Built an API in Go"]}],"skills":["PostgreSQL","Cobol"],"languages":[]}`})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if second.By != "Test AI (Two)" {
+		t.Errorf("read by %q", second.By)
 	}
 	if err := s.Take(second); err != nil {
 		t.Fatal(err)
@@ -214,5 +216,56 @@ func TestChatFindsTheResume(t *testing.T) {
 	p := s.Profile()
 	if len(p.Resumes) != 1 || p.Study == nil || len(p.Languages) == 0 || p.Degree == "" || len(p.Skills) != 0 || len(p.Career) == 0 || len(p.Links) == 0 {
 		t.Errorf("%+v\n%s", p, out.String())
+	}
+}
+
+func TestReadTheSameFilesAgain(t *testing.T) {
+	s := open(t)
+	if err := s.ReadAgain(); err == nil {
+		t.Error("read again without a file")
+	}
+	if _, err := s.AnswerText("files", latex); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ConfirmAll(); err != nil {
+		t.Fatal(err)
+	}
+	p := s.Profile()
+	if p.Outdated() {
+		t.Error("just read, and already outdated")
+	}
+	good := slices.Clone(p.Career)
+	p.Career = append([]career.Entry{{Kind: career.Job, Title: "Cut in the middl", File: good[0].File}}, career.Entry{Kind: career.Project, Title: "Told in the chat"})
+	p.Resumes[0].Reader = 0
+	p.Skills = append(p.Skills, "Actions", "Juggling")
+	p.Resumes = append(p.Resumes, profile.Resume{Name: "gone.pdf", Path: filepath.Join(t.TempDir(), "gone.pdf"), Area: "ai"})
+	if !p.Outdated() {
+		t.Fatal("an older jobproof read it")
+	}
+	if err := s.ReadAgain(); err != nil {
+		t.Fatal(err)
+	}
+	if p.Outdated() || len(p.Resumes) != 2 || p.Resumes[1].Name != "gone.pdf" {
+		t.Errorf("%+v", p.Resumes)
+	}
+	if err := s.Refuse(); err != nil || len(s.Waiting()) != 0 || p.Career[0].Title != "Cut in the middl" {
+		t.Errorf("%v, %+v", err, p.Career)
+	}
+	p.Resumes[0].Reader, p.Resumes[0].Skills = 0, []string{"Actions"}
+	if err := s.ReadAgain(); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ConfirmAll(); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(p.Career); n != len(good)+1 || slices.ContainsFunc(p.Career, func(e career.Entry) bool { return e.Title == "Cut in the middl" }) {
+		t.Errorf("%d entries: %+v", n, p.Career)
+	}
+	if slices.Contains(p.Skills, "Actions") || !slices.Contains(p.Skills, "Juggling") {
+		t.Errorf("%q", p.Skills)
+	}
+	p.Resumes[0].Reader = 0
+	if err := s.KeepReading(); err != nil || p.Outdated() {
+		t.Error(err)
 	}
 }

@@ -11,12 +11,15 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/application"
 	"github.com/DalyChouikh/jobproof/internal/career"
 	"github.com/DalyChouikh/jobproof/internal/check"
-	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/setup"
 	"github.com/DalyChouikh/jobproof/internal/writing"
 )
 
-const byMe = "me"
+const (
+	byMe    = "me"
+	inTheAd = "ad"
+	byName  = "name"
+)
 
 // asker is a prompt or a box.
 type asker interface {
@@ -76,44 +79,13 @@ func (a *asking) answer(msg tea.Msg) (finished, back bool, err error) {
 
 func (a *asking) keys() []key.Binding { return append(a.asker.keys(), bind("esc", "back", "esc")) }
 
-// contact asks once for what goes under a letter and on top of a resume.
-func contact(env Env, l *look, c *application.Case, withReach bool) []question {
-	first := func(s string) []string { return []string{s} }
-	save := func(change func(*profile.Contact)) error {
-		change(&c.Profile.Contact)
-		return env.Desk.SaveContact(c.Profile.Contact)
-	}
-	missing := c.Profile.Contact
-	list := []question{{
-		ask: func() asker {
-			if missing.Name != "" {
-				return nil
-			}
-			return newPrompt(l, &setup.Field{Ask: "What is your name?", Hint: "It goes at the end of your letters and on top of a resume. I keep it on this computer and give it to no AI.", Example: "Sami Ben Ali", Picked: first(c.Contact().Name)})
-		},
-		take: func(v []string) error { return save(func(x *profile.Contact) { x.Name = v[0] }) },
-	}}
-	if !withReach {
-		return list
-	}
-	return append(list, question{
-		ask: func() asker {
-			if missing.Reach != "" {
-				return nil
-			}
-			return newPrompt(l, &setup.Field{Ask: "How can they reach you?", Hint: "Your email, and a phone number or a town if you like. No AI gets this either.", Example: "sami@example.com · Tunis", Picked: first(c.Contact().Reach)})
-		},
-		take: func(v []string) error { return save(func(x *profile.Contact) { x.Reach = v[0] }) },
-	})
-}
-
 // compose asks what only the user knows, then opens the text.
 type compose struct {
 	env   Env
 	look  *look
 	file  *application.Case
 	order writing.Order
-	by    check.Agent // nil when the user writes
+	by    *check.AI // nil when the user writes
 	asking
 }
 
@@ -122,7 +94,7 @@ func newCompose(env Env, l *look, c *application.Case, o writing.Order) *compose
 	if x.order.Language == "" {
 		x.order.Language = c.Language
 	}
-	x.questions = slices.Concat(contact(env, l, c, false), x.language(), x.about(), x.words())
+	x.questions = slices.Concat(contact(env, l, c.Profile, c.Reach(), false, false), x.language(), x.about(), x.words())
 	x.begin()
 	return x
 }
@@ -229,26 +201,73 @@ func (x *compose) openPoints() question {
 	}
 }
 
+// whoReads offers the contact person of the ad, and the greeting for when nobody is named.
+func (x *compose) whoReads() []question {
+	person := x.file.Person()
+	picked := inTheAd
+	switch {
+	case x.order.To != "" && x.order.To != person:
+		picked = byName
+	case person == "":
+		picked = nobody
+	}
+	return []question{
+		{
+			ask: func() asker {
+				f := &setup.Field{Ask: "Who reads it?", Hint: "A name is best. Look for one in the ad or on the page of the team.", Picked: []string{picked}}
+				if person != "" {
+					f.Hint = "The ad names this contact. Check that it's the right person."
+					f.Options = []setup.Option{{Value: inTheAd, Label: person}}
+				}
+				f.Options = append(f.Options,
+					setup.Option{Value: nobody, Label: "I don't know a name  “" + writing.Greeting(x.order.Kind, x.order.Language, x.file.Posting.Company) + "”"},
+					setup.Option{Value: byName, Label: "I know the name"})
+				return newPrompt(x.look, f)
+			},
+			take: func(v []string) error {
+				switch picked = v[0]; picked {
+				case inTheAd:
+					x.order.To = person
+				case nobody:
+					x.order.To = ""
+				}
+				return nil
+			},
+		},
+		{
+			ask: func() asker {
+				if picked != byName {
+					return nil
+				}
+				return newPrompt(x.look, &setup.Field{Ask: "What is their name?", Hint: "As you would greet them.", Example: "Ms Weber", Picked: []string{x.order.To}})
+			},
+			take: func(v []string) error {
+				x.order.To = v[0]
+				return nil
+			},
+		},
+	}
+}
+
 func (x *compose) words() []question {
-	reader := x.line(setup.Field{Ask: "Who reads it?", Hint: "The name as you would greet them. Leave it empty if you don't know one.", Example: "Ms Weber", Optional: true}, &x.order.To)
 	own := func(ask, hint, example string, optional bool) question {
 		return x.line(setup.Field{Ask: ask, Hint: hint, Example: example, Optional: optional}, &x.order.Own)
 	}
 	switch x.order.Kind {
 	case writing.Letter:
-		return []question{x.use(), own("What should they know that your resume doesn't say?", "What was hard, what you decided, what came of it. Rough words are fine. Leave it empty if there is nothing.", "Nobody could stop working while I moved the reports, so I did it table by table.", true), reader, x.writer()}
+		return slices.Concat([]question{x.use(), own("What should they know that your resume doesn't say?", "What was hard, what you decided, what came of it. Rough words are fine. Leave it empty if there is nothing.", "Nobody could stop working while I moved the reports, so I did it table by table.", true)}, x.whoReads(), []question{x.writer()})
 	case writing.Answer:
 		return []question{x.use(), own("What do you want to say?", "In your own words, as rough as you like. What you leave out here, nobody makes up.", "The bus never came on time, so I counted for a month.", true), x.writer()}
 	case writing.Email:
-		return []question{reader, own("What do you want to say?", "In your own words, as rough as you like.", "Is it fine to send it on Friday?", true), x.writer()}
+		return append(x.whoReads(), own("What do you want to say?", "In your own words, as rough as you like.", "Is it fine to send it on Friday?", true), x.writer())
 	case writing.Thanks:
-		return []question{reader, own("What did you talk about that you liked?", "One thing that you really talked about. This is what makes the email yours.", "I liked how you explained the way you test new routes at night.", false)}
+		return append(x.whoReads(), own("What did you talk about that you liked?", "One thing that you really talked about. This is what makes the email yours.", "I liked how you explained the way you test new routes at night.", false))
 	case writing.NewDate:
-		return []question{reader, own("When can you talk to them?", "", "Tuesday or Wednesday, from 9:00 to 16:00", false)}
+		return append(x.whoReads(), own("When can you talk to them?", "", "Tuesday or Wednesday, from 9:00 to 16:00", false))
 	case writing.Question:
-		return []question{reader}
+		return x.whoReads()
 	}
-	return []question{reader, own("Do you want to add anything?", "One or two sentences of your own. Leave it empty if not.", "", true)}
+	return append(x.whoReads(), own("Do you want to add anything?", "One or two sentences of your own. Leave it empty if not.", "", true))
 }
 
 // use offers jobs, projects and studies, with those that fit this job first.
@@ -293,25 +312,27 @@ func (x *compose) writer() question {
 		ask: func() asker {
 			options := []setup.Option{{Value: byMe, Label: "I do. Show me my facts and where to start"}}
 			picked, caution := byMe, ""
-			for _, a := range x.env.Agents {
-				if a.Installed() {
-					options = append(options, setup.Option{Value: a.ID(), Label: a.Name() + ", from what I said here"})
-					if a.ID() == x.file.Profile.AI.Use {
-						picked, caution = a.ID(), " "+a.Caution()
-					}
+			for _, a := range check.Installed(x.env.Agents, x.file.Profile.AI.Models) {
+				options = append(options, setup.Option{Value: a.ID(), Label: a.Label() + ", from what I said here"})
+				if a.ID() == x.file.Profile.AI.Use {
+					picked, caution = a.ID(), " "+a.Caution()
 				}
 			}
 			if len(options) == 1 {
 				x.by = nil
 				return nil
 			}
-			hint := "An AI gets the ad, your answers here, the jobs and projects you picked, and your school, dates, skills and languages. It doesn't get your name or your contact. I check every sentence, and you finish the text." + caution
+			hint := "An AI gets the ad, your answers here, the jobs and projects you picked, and your school, dates, skills and languages. It doesn't get your name or your contact. I check every sentence, and you finish the text."
+			if x.file.Profile.Sample != "" {
+				hint += " It also reads your own text, to write the way you do."
+			}
+			hint += caution
 			return newPrompt(x.look, &setup.Field{Ask: "Who writes the first draft?", Hint: hint, Options: options, Picked: []string{picked}})
 		},
 		take: func(v []string) (err error) {
 			x.by = nil
 			if v[0] != byMe {
-				x.by, err = check.Choose(x.env.Agents, v[0])
+				x.by, err = check.Choose(x.env.Agents, v[0], x.file.Profile.AI.Models)
 			}
 			return err
 		},

@@ -8,6 +8,7 @@ import (
 
 	"github.com/DalyChouikh/jobproof/internal/application"
 	"github.com/DalyChouikh/jobproof/internal/setup"
+	"github.com/DalyChouikh/jobproof/internal/writing"
 )
 
 const (
@@ -22,10 +23,11 @@ type files struct {
 	look  *look
 	title string
 	made  *application.Made
+	tips  []writing.Tip
 	*prompt
 }
 
-func newFiles(env Env, l *look, title string, m *application.Made) *files {
+func newFiles(env Env, l *look, title string, m *application.Made, tips []writing.Tip) *files {
 	f := &setup.Field{Ask: "What now?"}
 	if env.Show != nil {
 		if m.PDF != "" {
@@ -34,7 +36,14 @@ func newFiles(env Env, l *look, title string, m *application.Made) *files {
 		f.Options = append(f.Options, setup.Option{Value: openWord, Label: "Change it in Word"})
 	}
 	f.Options = append(f.Options, setup.Option{Value: done, Label: "Done"})
-	return &files{env, l, title, m, newPrompt(l, f)}
+	return &files{env, l, title, m, tips, newPrompt(l, f)}
+}
+
+func bothFiles(f *application.OwnFile) string {
+	if f.PDF == "" {
+		return f.Name()
+	}
+	return f.Name() + " and its PDF"
 }
 
 func (f *files) press(msg tea.Msg) (open tea.Cmd, closed bool) {
@@ -61,8 +70,11 @@ func (f *files) view(width, height int) string {
 	}
 	note := f.look.item(f.look.good.Render("✓"), f.title, width) + "\n" +
 		f.look.item(" ", name, width) + "\n" + f.look.dim.Render(f.look.item(" ", "in "+filepath.Dir(f.made.Word), width))
-	for _, n := range f.made.Notes() {
+	for _, n := range f.made.Remarks() {
 		note += "\n" + f.look.item(f.look.unsure.Render("!"), n, width)
+	}
+	for _, t := range f.tips {
+		note += "\n" + f.look.dim.Render(f.look.item("·", t.Say+" ("+t.Guide+")", width))
 	}
 	return note + "\n\n" + f.prompt.view(width, height-lipgloss.Height(note)-1)
 }

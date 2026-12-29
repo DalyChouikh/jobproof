@@ -3,8 +3,12 @@
 package paper
 
 import (
+	"cmp"
 	"regexp"
+	"slices"
 	"strings"
+
+	"github.com/DalyChouikh/jobproof/internal/link"
 )
 
 type Style int
@@ -12,25 +16,40 @@ type Style int
 const (
 	Text Style = iota
 	Name
+	Headline
 	Contact
 	Heading
 	Entry
+	Detail // under an entry: the place, the tools and the dates
 	Bullet
 	Strong
 )
 
-// Line is one paragraph. Right stands at the end of its line, such as a date.
+// Line is one paragraph, from left to right and without columns, because the programs
+// that read applications lose what stands beside it. Lead is a bold start.
 type Line struct {
 	Style Style
+	Lead  string
 	Text  string
-	Right string
+	Links []link.Link
 }
+
+const linkColour = "1F3A68"
+
+// Room is how close the lines stand.
+type Room int
+
+const (
+	Wide  Room = iota // a letter
+	Close             // a resume
+	Tight             // a resume on one page
+)
 
 type Page struct {
 	Title    string
 	Author   string
 	Language string // a code, such as "en"
-	Dense    bool   // a resume, which has little room
+	Room     Room
 	Lines    []Line
 }
 
@@ -42,25 +61,52 @@ var address = regexp.MustCompile(`https?://[^\s|·,;]+|[\w.+-]+@[\w-]+(?:\.[\w-]
 
 type run struct{ text, link string }
 
-// runs splits off web and mail addresses, which people want to click.
-func runs(text string) []run {
+type stretch struct {
+	from, to int
+	run      run
+}
+
+// runs splits off web and mail addresses, and the words that have a link.
+func runs(l Line) []run {
+	var found []stretch
+	add := func(from, to int, r run) {
+		if !slices.ContainsFunc(found, func(s stretch) bool { return from < s.to && s.from < to }) {
+			found = append(found, stretch{from, to, r})
+		}
+	}
+	for _, x := range l.Links {
+		if i := strings.Index(l.Text, x.Words); x.Words != "" && i >= 0 {
+			add(i, i+len(x.Words), run{x.Words, x.URL})
+		}
+	}
+	for _, at := range address.FindAllStringIndex(l.Text, -1) {
+		a := l.Text[at[0]:at[1]]
+		if strings.Contains(a, "://") {
+			add(at[0], at[1], run{Shown(a), a})
+		} else {
+			add(at[0], at[1], run{a, "mailto:" + a})
+		}
+	}
+	slices.SortFunc(found, func(a, b stretch) int { return cmp.Compare(a.from, b.from) })
 	var out []run
 	last := 0
-	for _, at := range address.FindAllStringIndex(text, -1) {
-		if at[0] > last {
-			out = append(out, run{text: text[last:at[0]]})
+	for _, s := range found {
+		if s.from > last {
+			out = append(out, run{text: l.Text[last:s.from]})
 		}
-		a := text[at[0]:at[1]]
-		if strings.Contains(a, "://") {
-			_, shown, _ := strings.Cut(a, "://")
-			out = append(out, run{strings.TrimSuffix(strings.TrimPrefix(shown, "www."), "/"), a})
-		} else {
-			out = append(out, run{a, "mailto:" + a})
-		}
-		last = at[1]
+		out = append(out, s.run)
+		last = s.to
 	}
-	if last < len(text) {
-		out = append(out, run{text: text[last:]})
+	if last < len(l.Text) {
+		out = append(out, run{text: l.Text[last:]})
 	}
 	return out
+}
+
+// Shown is a web address as people write it.
+func Shown(url string) string {
+	if _, after, ok := strings.Cut(url, "://"); ok {
+		url = after
+	}
+	return strings.TrimSuffix(strings.TrimPrefix(url, "www."), "/")
 }

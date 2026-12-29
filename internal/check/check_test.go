@@ -85,7 +85,7 @@ func TestCheckThenJudge(t *testing.T) {
 
 	full, err := c.Judge(quick.Job.ID, &reading.Reading{
 		Languages: []reading.Language{{Name: "German", Level: "C1", Need: "required", Quote: "Fluent German is a must."}},
-	})
+	}, "an agent")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +121,7 @@ func TestJudgeNeedsACheckedJob(t *testing.T) {
 		t.Fatal(err)
 	}
 	st.Close()
-	if _, err := c.Judge(1, &reading.Reading{}); err == nil {
+	if _, err := c.Judge(1, &reading.Reading{}, "an agent"); err == nil {
 		t.Error("a job without a text was judged")
 	}
 }

@@ -14,6 +14,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/DalyChouikh/jobproof/internal/check"
 )
 
 const (
@@ -22,14 +24,18 @@ const (
 	longestCleanup    = 15 * time.Second
 	timeToStop        = 2 * time.Second
 	longestReason     = 300
+
+	role = "You help one person with a job application. Read what you are given, and answer only with the form."
 )
 
 type Agent struct {
 	id, name, program string
 	caution           string
-	command           func(dir, schema string) (args, env []string, err error)
+	models            []check.Model
+	command           func(dir, model, schema string) (args, env []string, err error)
 	question          func(prompt, schema string) string
 	answer            func(out []byte) (answer []byte, problem string)
+	usedModel         func(out []byte, asked string) string
 	usage             string
 	loginCheck        []string
 	genuine           func(program string) bool
@@ -44,6 +50,8 @@ func (a *Agent) ID() string      { return a.id }
 func (a *Agent) Name() string    { return a.name }
 func (a *Agent) Caution() string { return a.caution }
 
+func (a *Agent) Models() []check.Model { return a.models }
+
 func (a *Agent) Installed() bool {
 	_, err := a.find()
 	return err == nil
@@ -57,7 +65,7 @@ func (a *Agent) find() (program string, err error) {
 	return program, nil
 }
 
-func (a *Agent) Ask(ctx context.Context, prompt, schema string) ([]byte, error) {
+func (a *Agent) Ask(ctx context.Context, model, prompt, schema string) (*check.Answer, error) {
 	program, err := a.find()
 	if err != nil {
 		return nil, err
@@ -67,7 +75,7 @@ func (a *Agent) Ask(ctx context.Context, prompt, schema string) ([]byte, error) 
 		return nil, err
 	}
 	defer os.RemoveAll(dir)
-	args, env, err := a.command(dir, schema)
+	args, env, err := a.command(dir, model, schema)
 	if err != nil {
 		return nil, err
 	}
@@ -76,19 +84,19 @@ func (a *Agent) Ask(ctx context.Context, prompt, schema string) ([]byte, error) 
 	}
 	limited, cancel := context.WithTimeout(ctx, longestAnswer)
 	defer cancel()
-	out, problem := a.run(limited, dir, prompt, program, args, env)
+	out, used, problem := a.run(limited, dir, model, prompt, program, args, env)
 	switch {
 	case ctx.Err() != nil:
 		return nil, ctx.Err()
 	case limited.Err() != nil:
 		return nil, fmt.Errorf("%s didn't answer in %d minutes", a.name, int(longestAnswer.Minutes()))
 	case problem != "":
-		return nil, a.explain(ctx, program, problem)
+		return nil, a.explain(ctx, program, model, problem)
 	}
-	return out, nil
+	return &check.Answer{Text: out, Model: used}, nil
 }
 
-func (a *Agent) run(ctx context.Context, dir, prompt, program string, args, env []string) (answer []byte, problem string) {
+func (a *Agent) run(ctx context.Context, dir, model, prompt, program string, args, env []string) (answer []byte, used, problem string) {
 	var out, errs bytes.Buffer
 	cmd := exec.CommandContext(ctx, program, args...)
 	cmd.Dir, cmd.Env = dir, append(os.Environ(), env...)
@@ -103,7 +111,10 @@ func (a *Agent) run(ctx context.Context, dir, prompt, program string, args, env 
 	}
 	answer, problem = a.answer(out.Bytes())
 	if err == nil && (problem != "" || len(answer) > 0) {
-		return answer, problem
+		if a.usedModel != nil {
+			used = a.usedModel(out.Bytes(), model)
+		}
+		return answer, used, problem
 	}
 	if problem == "" && a.usage != "" && strings.Contains(errs.String(), a.usage) {
 		problem = "unknown option"
@@ -117,7 +128,7 @@ func (a *Agent) run(ctx context.Context, dir, prompt, program string, args, env 
 	if problem == "" {
 		problem = "it gave no answer"
 	}
-	return nil, problem
+	return nil, "", problem
 }
 
 // stop also ends what the program started: npm installs only a launcher, and
@@ -137,10 +148,13 @@ var (
 	noSignIn      = regexp.MustCompile(`(?i)not (logged|signed) in`)
 	failedLogin   = regexp.MustCompile(`(?i)authentication (failed|required)`)
 	refusedLogin  = regexp.MustCompile(`(?i)failed to authenticate|\b401\b`)
+	refusedModel  = regexp.MustCompile(`(?i)\bmodel\b.*\b(not (?:supported|exist|found|available|have access)|may not exist|does(?:n't| not) exist|unsupported|unavailable|requires a newer version|invalid)\b|\b(?:invalid|unknown|unsupported) model\b|issue with the selected model`)
 )
 
-func (a *Agent) explain(ctx context.Context, program, problem string) error {
+func (a *Agent) explain(ctx context.Context, program, model, problem string) error {
 	switch {
+	case model != "" && refusedModel.MatchString(problem):
+		return fmt.Errorf("%s can't use the model %s with your version or your plan. Choose another model in your profile, or update %s. It said: %s", a.name, check.ModelNamed(a, model).Name, a.name, problem)
 	case unknownOption.MatchString(problem):
 		return fmt.Errorf("this version of %s doesn't fit this version of jobproof, so update both. It said: %s", a.name, problem)
 	case noSignIn.MatchString(problem) && a.signedIn(ctx, program):

@@ -15,9 +15,12 @@ func TestFilesGoWhereTheUserLooks(t *testing.T) {
 	t.Setenv("JOBPROOF_HOME", "")
 	folder := func() string {
 		t.Helper()
-		f, err := Folder()
+		f, spare, err := Folders()
 		if err != nil {
 			t.Fatal(err)
+		}
+		if want := filepath.Join(home, "jobproof"); spare != want && spare != "" {
+			t.Errorf("the spare one is %s", spare)
 		}
 		return f
 	}

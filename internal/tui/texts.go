@@ -108,7 +108,7 @@ func (x *texts) arrange() {
 
 func resumeNote(c *application.Case) string {
 	if m := c.OwnResume; m != nil {
-		return "You made one for this job on " + when.InWords(m.Day()) + ": " + m.Detail
+		return "You made one for this job on " + when.InWords(m.Day()) + ": " + m.Name()
 	}
 	return c.Need.Why
 }

@@ -54,6 +54,9 @@ func outcomeData(o *check.Outcome) map[string]any {
 		return out
 	}
 	out["rows"] = o.Verdict.Rows
+	if o.ReadBy != "" {
+		out["read_by"], out["read_on"] = o.ReadBy, o.ReadOn
+	}
 	if o.Verdict.Pay != nil {
 		out["pay"] = o.Verdict.Pay
 	}
@@ -129,8 +132,11 @@ func (a *App) print(o *check.Outcome) {
 	if o.ResumePath != "" && v.Verdict != verdict.Cant {
 		fmt.Fprintf(w, "The file: %s\n", o.ResumePath)
 	}
-	if o.NeedsReading() {
-		fmt.Fprintf(w, "\n%s\n", a.paint(dim, "Quick check without AI: I can miss details in long sentences. For the full check, add --ai or ask your agent to check this link."))
+	if how := o.How(); how != "" {
+		if o.NeedsReading() {
+			how += " For the full check, add --ai or ask your agent to check this link."
+		}
+		fmt.Fprintf(w, "\n%s\n", a.paint(dim, how))
 	}
 	verb := "Updated"
 	if o.New {

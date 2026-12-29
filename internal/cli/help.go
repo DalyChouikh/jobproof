@@ -18,6 +18,7 @@ const help = `jobproof tells you if you can really apply to a job, and proves it
   jobproof resume 12             which resume to send, or one made for this job
   jobproof write 12              a cover letter, a form answer or an email for it
   jobproof set 12 applied        change a status
+  jobproof settings              your AI and its model, and where files go
   jobproof skill install         teach Claude Code, Codex and other agents to use it
 
 More: import <file>, export, judge, version, help <command>
@@ -28,6 +29,7 @@ var usage = map[string]string{
 	"setup": `jobproof setup            continue the questions, or start them
 jobproof setup --show     what you told jobproof so far
 jobproof setup --redo timing   change one answer
+jobproof setup --read-again    read your resume files again, after you changed them
 
 For agents:
   --next                      the next question
@@ -54,15 +56,27 @@ jobproof check --text ad.txt --title "Backend Intern" --company Acme --location 
   --text <file> | -    read the job from a file or from standard input
   --ai                 also have your own AI read the job
   --ai=codex           choose which one: claude, codex, opencode or antigravity
+  --model "Opus 5.6"   and with which model, only this time
   --open               you saw yourself that the job still takes applications`,
-	"judge": `jobproof judge <job> --reading <file> | -     check an AI's reading of a job and decide`,
-	"list":  `jobproof list [--status applied] [--verdict can_apply|ask_first|cant_apply] [--min 70] [--search berlin]`,
-	"show":  `jobproof show <job>`,
-	"resume": `jobproof resume <job>           which of your resumes to send, and if a new one would help
-jobproof resume <job> --make    make one for this job from the lines of your own resume
+	"judge": `jobproof judge <job> --reading <file> | -     check an AI's reading of a job and decide
 
+  --by "…"             which AI read it, with its model, so that the user can see it later`,
+	"list": `jobproof list [--status applied] [--verdict can_apply|ask_first|cant_apply] [--min 70] [--search berlin]`,
+	"show": `jobproof show <job>`,
+	"resume": `jobproof resume <job>           which of your resumes to send, and if a new one would help
+jobproof resume <job> --make    make one for this job. It keeps the order, the headings and
+                                the lines of your closest resume
+jobproof resume <job> --remove  delete the Word and PDF files of the one for this job
+
+  --ai, --ai=codex     have your own AI write the headline and the summary from your facts
+  --headline "…"       or give them yourself
+  --summary "…"
+  --true "…"           words in them that are true, though your profile doesn't say so
   --use "<name>"       a job, project or study that goes in; repeat it for each one
   --skill <skill>      a skill that goes in; repeat it for each one
+  --pages 1            one page. Without it, two at most
+  --replace            make a new one in place of the one you have
+  --yes                with --remove: also when you changed the Word file yourself
   --name "…"           your name, asked once
   --reach "…"          how they can reach you, asked once: "sami@example.com · Tunis"`,
 	"write": `jobproof write <job>             what this job needs now, and what you have
@@ -82,7 +96,9 @@ Texts: letter, answer, application, question, follow-up, thanks, new-date, withd
   --text <file> | -    save your own version, and check it
   --true "…"           words of the text that are true, though your profile doesn't say so
   --file               save the letter as Word and PDF
-  --remove             forget the text
+  --replace            also when you changed the Word file yourself
+  --remove             forget the text, and delete its files. With --yes, also when you
+                       changed the Word file yourself
 
 For agents:
   --draft <file> | -   a draft in the form that --json gives
@@ -92,6 +108,13 @@ I check each text for things you never told me, and I never send anything.`,
 	"set": `jobproof set <job> <status> [--note "…"] [--dry-run]
 
 Statuses: To apply, Applied, Screening, Interview, Technical test, Offer, Accepted, Rejected, Withdrawn, Skipped, Closed`,
+	"settings": `jobproof settings                  what jobproof works with
+
+  --ai codex             your AI: claude, codex, opencode, antigravity or none
+  --model "GPT-6 Luna"   its model
+  --folder <path>        where letters and resumes go, or "usual"
+  --sample <file> | -    a text you wrote yourself, such as an old letter. Your AI reads it to
+                         write the way you do, and takes no fact from it. "none" forgets it`,
 	"import": `jobproof import <file>     bring in a Career hub backup or a jobproof export (JSON)`,
 	"export": `jobproof export [--csv]    write every job to standard output`,
 	"skill": `jobproof skill install [--project]    for all your folders, or only for this one

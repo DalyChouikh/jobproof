@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/reading"
 	"github.com/DalyChouikh/jobproof/internal/verdict"
 )
@@ -16,18 +17,27 @@ type fakeAgent struct {
 	answer  string
 	err     error
 	prompt  string
+	model   string // that it says it used
 }
+
+var twoModels = []Model{{"big-2", "Big 2"}, {"small-1", "Small 1"}, {OwnChoice, "Its own"}}
 
 func (f *fakeAgent) ID() string      { return f.id }
 func (f *fakeAgent) Name() string    { return "Fake " + f.id }
 func (f *fakeAgent) Caution() string { return "" }
 func (f *fakeAgent) Installed() bool { return !f.missing }
-func (f *fakeAgent) Ask(_ context.Context, prompt, schema string) ([]byte, error) {
+func (f *fakeAgent) Models() []Model { return twoModels }
+func (f *fakeAgent) Ask(_ context.Context, _, prompt, schema string) (*Answer, error) {
 	f.prompt = prompt
 	if schema != reading.Schema {
 		return nil, errors.New("wrong schema")
 	}
-	return []byte(f.answer), f.err
+	return &Answer{Text: []byte(f.answer), Model: f.model}, f.err
+}
+
+func with(f *fakeAgent) *AI {
+	ai := With(f, "")
+	return &ai
 }
 
 const answer = `{"languages":[{"name":"German","level":null,"need":"required","quote":"Fluent German is a must"},
@@ -45,7 +55,7 @@ func TestReadWithAnAgent(t *testing.T) {
 		t.Fatal("a quick check needs no reading")
 	}
 	by := &fakeAgent{id: "a", answer: answer}
-	full, err := c.Read(context.Background(), quick.Job.ID, by)
+	full, err := c.Read(context.Background(), quick.Job.ID, with(by))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,9 +69,17 @@ func TestReadWithAnAgent(t *testing.T) {
 		t.Errorf("the prompt misses something:\n%s", by.prompt)
 	}
 
+	const how = "Full check: Fake a (Big 2) read the ad on "
+	if !strings.HasPrefix(full.How(), how) || !strings.HasPrefix(quick.How(), "Quick check without AI") {
+		t.Errorf("%q, %q", full.How(), quick.How())
+	}
+
 	again, err := c.Text(Pasted{Text: ad, Company: "Acme", Location: "Berlin, Germany"})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !strings.HasPrefix(again.How(), how) {
+		t.Errorf("it forgot who read the ad: %q", again.How())
 	}
 	if again.New || again.Verdict.Quick || again.Verdict.Verdict != verdict.Cant || len(again.Verdict.Dropped) != 1 {
 		t.Errorf("checking the same text again forgot the AI's reading: %+v", again.Verdict)
@@ -70,7 +88,7 @@ func TestReadWithAnAgent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if changed.New || !changed.NeedsReading() {
+	if changed.New || !changed.NeedsReading() || changed.ReadBy != "" {
 		t.Error("the text changed, so the old reading is no longer true")
 	}
 }
@@ -85,7 +103,7 @@ func TestReadKeepsTheQuickCheck(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := c.Read(context.Background(), quick.Job.ID, by); err == nil || !strings.Contains(err.Error(), want) {
+		if _, err := c.Read(context.Background(), quick.Job.ID, with(by)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("got %v, want %q", err, want)
 		}
 		again, err := c.Text(Pasted{Text: ad, Company: "Acme"})
@@ -97,7 +115,7 @@ func TestReadKeepsTheQuickCheck(t *testing.T) {
 
 func TestReadNeedsAJob(t *testing.T) {
 	c, _ := checker(t)
-	if _, err := c.Read(context.Background(), 7, &fakeAgent{id: "a"}); err == nil {
+	if _, err := c.Read(context.Background(), 7, with(&fakeAgent{id: "a"})); err == nil {
 		t.Error("read a job that isn't there")
 	}
 }
@@ -106,18 +124,52 @@ func TestChoose(t *testing.T) {
 	gone, here := &fakeAgent{id: "gone", missing: true}, &fakeAgent{id: "here"}
 	both := []Agent{gone, here}
 	for id, want := range map[string]string{"": "", "here": "", "gone": "can't find Fake gone", "other": "use one of: gone, here"} {
-		a, err := Choose(both, id)
-		if want == "" && (err != nil || a != Agent(here)) {
+		a, err := Choose(both, id, nil)
+		if want == "" && (err != nil || a.Agent != Agent(here)) {
 			t.Errorf("%q: got %v, %v", id, a, err)
 		}
 		if want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
 			t.Errorf("%q: got %v, want %q", id, err, want)
 		}
 	}
-	if _, err := Choose([]Agent{gone}, ""); err == nil || !strings.Contains(err.Error(), "Install Fake gone") {
+	if _, err := Choose([]Agent{gone}, "", nil); err == nil || !strings.Contains(err.Error(), "Install Fake gone") {
 		t.Errorf("got %v", err)
 	}
-	if _, err := Choose(nil, ""); err == nil {
+	if _, err := Choose(nil, "", nil); err == nil {
 		t.Error("chose from nothing")
+	}
+}
+
+func TestTheModelIsNamed(t *testing.T) {
+	for _, x := range []struct{ saved, used, before, after string }{
+		{"", "", "Fake a (Big 2)", "Fake a (Big 2)"},
+		{"small-1", "small-1", "Fake a (Small 1)", "Fake a (Small 1)"},
+		{"small-1", "big-2", "Fake a (Small 1)", "Fake a (Big 2)"},
+		{"new-3", "", "Fake a (new-3)", "Fake a (new-3)"},
+		{OwnChoice, "", "Fake a", "Fake a"},
+		{OwnChoice, "small-1", "Fake a", "Fake a (Small 1)"},
+	} {
+		ai, err := Choose([]Agent{&fakeAgent{id: "a", model: x.used}}, "a", map[string]string{"a": x.saved, "b": "big-2"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, by, err := ai.Ask(context.Background(), "", reading.Schema)
+		if err != nil || ai.Label() != x.before || by != x.after {
+			t.Errorf("%+v: %q, then %q, %v", x, ai.Label(), by, err)
+		}
+	}
+	if m := ModelNamed(&fakeAgent{}, "small 1"); m.ID != "small-1" {
+		t.Errorf("%+v", m)
+	}
+}
+
+func TestTheUsualModelIsNotWrittenDown(t *testing.T) {
+	a := &fakeAgent{id: "a"}
+	saved := Remember(profile.AI{Use: "a"}, With(a, "small-1"))
+	if saved.Models["a"] != "small-1" || saved.Use != "a" {
+		t.Errorf("%+v", saved)
+	}
+	if again := Remember(saved, With(a, "Big 2")); len(again.Models) != 0 || saved.Models["a"] != "small-1" {
+		t.Errorf("%+v, and before %+v", again, saved)
 	}
 }

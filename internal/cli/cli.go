@@ -32,6 +32,7 @@ type App struct {
 	Reader   *source.Reader
 	Agents   []check.Agent
 	Files    string              // where letters and resumes go
+	Spare    string              // when that folder can't be written
 	Printer  application.Printer // nil when nothing here can make a PDF
 	Screen   func() error        // opens the full-screen app; nil outside a terminal
 	json     bool
@@ -103,6 +104,8 @@ func (a *App) command(name string) func([]string) error {
 		return a.writeText
 	case "set":
 		return a.set
+	case "settings":
+		return a.settings
 	case "import":
 		return a.importFile
 	case "export":
