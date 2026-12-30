@@ -62,6 +62,7 @@ func (sh *sheet) content(width int, note string) string {
 		parts = append(parts, sh.proof(width))
 		parts = append(parts, sh.warnings(width)...)
 		parts = append(parts, sh.dropped(width)...)
+		parts = append(parts, sh.goodToKnow(width)...)
 		parts = append(parts, sh.questions(width)...)
 		parts = append(parts, sh.resume(width)...)
 		parts = append(parts, sh.section("Score", sh.score(width)))
@@ -146,6 +147,17 @@ func (sh *sheet) dropped(width int) []string {
 		return nil
 	}
 	return []string{sh.section("The AI also said this, but the ad doesn't prove it, so it doesn't count:", strings.Join(out, "\n"))}
+}
+
+func (sh *sheet) goodToKnow(width int) []string {
+	var out []string
+	for _, x := range sh.record.Verdict.GoodToKnow {
+		out = append(out, sh.row(x.About, x.Says, x.Quote, width))
+	}
+	if out == nil {
+		return nil
+	}
+	return []string{sh.section("Good to know", strings.Join(out, "\n"))}
 }
 
 func (sh *sheet) questions(width int) []string {

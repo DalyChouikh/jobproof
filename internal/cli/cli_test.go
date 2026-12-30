@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -168,6 +169,27 @@ func TestPersonChecksAndTracksAJob(t *testing.T) {
 	}
 	if out := r.do("", 0, "import", file); !strings.Contains(out, "Added 0 jobs. 2 were already there") {
 		t.Error(out)
+	}
+}
+
+func TestGoodToKnowIsShown(t *testing.T) {
+	r := start(t)
+	r.setup()
+	const ad = "Good English skills. You write Go for our payment team, every day of the week.\nYou take part in the on-call rotation.\nNo cover letter needed."
+	out := r.do(ad, 0, "check", "--text", "-", "--title", "Backend Intern", "--company", "Contoso", "--location", "Berlin, Germany")
+	for _, want := range []string{"Good to know:", "On call            On-call duty comes with the job\n", "“You take part in the on-call rotation.”", "Cover letter       Not needed\n"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("%q is missing:\n%s", want, out)
+		}
+	}
+	for _, data := range []map[string]any{
+		r.data(`{"languages":[{"name":"English","need":"required","quote":"Good English skills"}]}`, "judge", "1", "--reading", "-"),
+		r.data("", "show", "1"),
+	} {
+		list, _ := data["good_to_know"].([]any)
+		if len(list) != 2 || !reflect.DeepEqual(list[0], map[string]any{"about": "On call", "says": "On-call duty comes with the job", "quote": "You take part in the on-call rotation."}) {
+			t.Errorf("%v", data["good_to_know"])
+		}
 	}
 }
 

@@ -431,6 +431,19 @@ func TestChangeOneAnswer(t *testing.T) {
 	p.sees("Saved.", "You live in France")
 }
 
+func TestGoodToKnowIsOnTheJob(t *testing.T) {
+	p := sitDown(t, true)
+	p.track(check.Pasted{Text: ad + "\nYou take part in the on-call rotation.\nWillingness to travel up to 25% of the time.\nNo cover letter needed.", Title: "Data Intern", Company: "Contoso"})
+	p.do("enter")
+	for range 30 {
+		p.do("down")
+		if strings.Contains(p.screen(), "Cover letter     Not needed") {
+			break
+		}
+	}
+	p.sees("Good to know", "On call          On-call duty comes with the job", "│ “You take part in the on-call rotation.”", "Travel           Up to 25% of the time", "Cover letter     Not needed")
+}
+
 func TestPostingCantControlTheTerminal(t *testing.T) {
 	p := sitDown(t, true)
 	p.track(check.Pasted{Text: ad + "\nFluent German\x1b[2J\x1b]0;owned\x07 is a must.", Title: "Intern\x1b[2J\u202e", Company: "Acme\x07"})

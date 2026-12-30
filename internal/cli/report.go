@@ -63,6 +63,9 @@ func outcomeData(o *check.Outcome) map[string]any {
 	if len(o.Verdict.Notes) > 0 {
 		out["ask_employer"] = o.Verdict.Notes
 	}
+	if len(o.Verdict.GoodToKnow) > 0 {
+		out["good_to_know"] = o.Verdict.GoodToKnow
+	}
 	return out
 }
 
@@ -107,6 +110,13 @@ func (a *App) print(o *check.Outcome) {
 		fmt.Fprint(w, "\nThe AI also said this, but the ad doesn't prove it, so it doesn't count:\n")
 		for _, d := range v.Dropped {
 			fmt.Fprintf(w, "  - %s: %s\n", d.What, d.Why)
+		}
+	}
+	if len(v.GoodToKnow) > 0 {
+		fmt.Fprint(w, "\nGood to know:\n")
+		for _, x := range v.GoodToKnow {
+			fmt.Fprintf(w, "  %-17s  %s\n", x.About, x.Says)
+			fmt.Fprintf(w, "                     %s\n", a.paint(dim, "“"+shorten(x.Quote, 220)+"”"))
 		}
 	}
 	if len(v.Notes) > 0 {
