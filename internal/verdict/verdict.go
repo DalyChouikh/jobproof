@@ -44,13 +44,15 @@ type Note struct {
 }
 
 type Result struct {
-	Verdict  Level             `json:"verdict"`
-	Quick    bool              `json:"quick"` // made without AI
-	Rows     []Row             `json:"rows"`
-	Pay      *Pay              `json:"pay,omitempty"`
-	Notes    []Note            `json:"notes,omitempty"`
-	Warnings []string          `json:"warnings,omitempty"`
-	Dropped  []reading.Dropped `json:"dropped,omitempty"`
+	Verdict  Level    `json:"verdict"`
+	Quick    bool     `json:"quick"` // made without AI
+	Rows     []Row    `json:"rows"`
+	Pay      *Pay     `json:"pay,omitempty"`
+	Notes    []Note   `json:"notes,omitempty"`
+	Warnings []string `json:"warnings,omitempty"`
+	// GoodToKnow never changes the verdict or the score.
+	GoodToKnow []facts.Extra     `json:"good_to_know,omitempty"`
+	Dropped    []reading.Dropped `json:"dropped,omitempty"`
 }
 
 func (r *Result) row(check string, l Level, quote, why string, a ...any) {
@@ -67,6 +69,7 @@ func Decide(p *posting.Posting, f facts.Facts, ai *reading.Reading, dropped []re
 		r.finish()
 		return r
 	}
+	r.GoodToKnow = f.GoodToKnow
 	intern := u.Looking == profile.Internship
 	if strings.TrimSpace(p.Text) != "" {
 		r.kind(p, f, u)
@@ -91,7 +94,7 @@ func Decide(p *posting.Posting, f facts.Facts, ai *reading.Reading, dropped []re
 	r.warn(p, f, ai, u, now)
 	r.finish()
 	if r.Verdict == Cant {
-		r.Notes = nil
+		r.Notes, r.GoodToKnow = nil, nil
 	}
 	return r
 }
