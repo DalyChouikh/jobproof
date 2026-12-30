@@ -135,6 +135,9 @@ func recordData(d *check.Record) map[string]any {
 		if v.Pay != nil {
 			out["pay"] = v.Pay
 		}
+		if len(v.GoodToKnow) > 0 {
+			out["good_to_know"] = v.GoodToKnow
+		}
 		if len(v.Warnings) > 0 {
 			out["warnings"] = v.Warnings
 		}

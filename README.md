@@ -180,6 +180,8 @@ When an ad doesn't mention something, that's a note, not a verdict. Years of exp
 
 More days in the office than you want means "ask first", with the question to send. Pay never changes the verdict: jobproof shows what the ad says, and warns you when it's less than the least you want. It compares months with years, and nothing else: it doesn't convert currencies or guess hours.
 
+Below the verdict, "Good to know" lists what else the ad says that you'd want to read before you apply: night, weekend and on-call work, hours a week, travel, a driving licence, what to send, whether they want a cover letter, rules on using AI, a test and a background check. Each one comes with its sentence. None of them changes the verdict or the score. If something isn't listed, jobproof didn't find it, which doesn't prove that it isn't there.
+
 The score from 0 to 100 only sorts your list, and never changes a verdict. It's the share of the points that could be checked, and each part says why:
 
 ```
@@ -217,7 +219,7 @@ jobproof itself connects only to the job page you give it, to the job system beh
 
 ## What's not there yet
 
-- Internships are checked most closely. For other jobs it doesn't look at your notice period or driving licence.
+- Internships are checked most closely. For other jobs it doesn't compare the ad with your notice period or driving licence.
 - It doesn't translate your resume. A resume for one job is in the language of your own lines.
 - The check of a text finds what it can compare: skills, numbers, dates, names and common claims. Read the text yourself before you send it.
 - It can't read a scanned resume or an old `.doc` file. Export it as PDF or `.docx`.
