@@ -1,6 +1,7 @@
 package verdict
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -163,6 +164,22 @@ func TestMissingInformationIsANote(t *testing.T) {
 	r := decide(t, "Intern", "Berlin, Germany", "Good English skills.", "")
 	if r.Verdict != Can || len(r.Notes) < 3 {
 		t.Errorf("%s, notes %+v", r.Verdict, r.Notes)
+	}
+}
+
+func TestGoodToKnowNeverChangesTheVerdict(t *testing.T) {
+	const ad = "Good English skills. Duration: 6 months. Start: March 2027."
+	const extra = "\nYou join our on-call rotation.\nWillingness to travel up to 80% of the time.\nA driving licence is required.\nPlease send a cover letter."
+	plain, full := decide(t, "Intern", "Berlin, Germany", ad, ""), decide(t, "Intern", "Berlin, Germany", ad+extra, "")
+	if len(plain.GoodToKnow) != 0 || len(full.GoodToKnow) != 4 {
+		t.Errorf("%+v, %+v", plain.GoodToKnow, full.GoodToKnow)
+	}
+	full.GoodToKnow = nil
+	if !reflect.DeepEqual(plain, full) {
+		t.Errorf("%+v\n%+v", plain, full)
+	}
+	if r := decide(t, "Intern", "Berlin, Germany", "12-month internship."+extra, `{"length":{"min":12,"max":12,"quote":"12-month internship"}}`); r.Verdict != Cant || r.GoodToKnow != nil {
+		t.Errorf("nobody applies there: %+v", r)
 	}
 }
 

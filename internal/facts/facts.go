@@ -79,6 +79,7 @@ type Facts struct {
 	Pay            []pay.Range `json:"pay,omitempty"`
 	Office         *Office     `json:"office,omitempty"`
 	OrdersToAI     []string    `json:"orders_to_ai,omitempty"`
+	GoodToKnow     []Extra     `json:"good_to_know,omitempty"`
 }
 
 const living = `(?:must|already) (?:be )?(?:based|live|living|located|residing|resident) in`
@@ -171,6 +172,7 @@ func Find(p *posting.Posting, now time.Time) Facts {
 	f.Office = office(p, list[1:])
 	f.Start = findStart(list, p.WrittenOn(now), now)
 	f.Length = findLength(list)
+	f.GoodToKnow = extras(list[1:])
 	return f
 }
 
