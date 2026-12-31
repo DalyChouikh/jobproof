@@ -162,7 +162,7 @@ func Sentences(text string) []string {
 
 var (
 	sentenceEnd  = regexp.MustCompile(`[.!?;]+\s+`)
-	abbreviation = regexp.MustCompile(`(?i)\b(e\.g|i\.e|etc|bzw|z\.b|d\.h|ca|approx|incl|inkl|min|max|dr|mr|ms|st|no|nr|vs|ex|env|mind|ggf|inkl|sog|usw|evtl|vgl|env|resp|dept|vol|approx)\.$`)
+	abbreviation = regexp.MustCompile(`(?:^|[\s(])\p{Ll}\.$|(?i)\b(e\.g|i\.e|etc|bzw|z\. ?b|d\. ?h|u\. ?a|ca|approx|incl|inkl|min|max|dr|mr|ms|st|no|nr|vs|ex|env|mind|ggf|inkl|sog|usw|evtl|vgl|env|resp|dept|vol|approx)\.$`)
 	degreeDot    = regexp.MustCompile(`\b(?:B\.?S|M\.?S|B\.?A|M\.?A|(?:B|M)\.?Sc|(?:B|M)\.?Eng|Ph\.?\s?D)\.$`)
 	goesOn       = regexp.MustCompile(`^[^\p{Lu}]`)
 	dateDot      = regexp.MustCompile(`\b\d{1,2}\.$`)
