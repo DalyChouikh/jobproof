@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/charmbracelet/x/ansi"
 
@@ -65,6 +64,41 @@ func TestFindAndKeepAJob(t *testing.T) {
 	p.sees("All 1", "Acme")
 }
 
+func TestSortJobs(t *testing.T) {
+	const day, monthAgo = "1798300000", "1795500000"
+	p := boards(t, strings.Replace(intern("Acme", "Duration: 6 months."), day, monthAgo, 1), intern("Contoso", "Fluent German is a must."), intern("Fabrikam", "Duration: 12 months."))
+	inOrder := func(names ...string) {
+		t.Helper()
+		at := 0
+		for _, n := range names {
+			i := strings.Index(p.screen(), n)
+			if i < at {
+				t.Fatalf("%s isn't in its place:\n%s", n, p.screen())
+			}
+			at = i
+		}
+	}
+	p.do("n")
+	p.sees("Best match first, old jobs last", "b sort by", "▌ ✓")
+	inOrder("Acme", "Contoso", "Fabrikam")
+	p.do("b")
+	p.sees("How do you want to sort jobs?", "Best match first, old jobs last", "Newest first", "Highest score first", "esc back")
+	p.do("down", "enter")
+	p.sees("Newest first", "▌ ?")
+	inOrder("Contoso", "Acme", "Fabrikam")
+	if got := p.profile().Rules.Order; got != "newest" {
+		t.Errorf("remembers %q", got)
+	}
+	p.do("enter", "enter", "esc", "enter", "enter", "esc", "esc")
+	p.sees("All 2", "Newest first", "Contoso · Remote, worldwide · 2 days old")
+	inOrder("Contoso", "Acme")
+	p.do("b", "up", "enter")
+	p.misses("Newest first")
+	inOrder("Acme", "Contoso")
+	p.do("b", "esc")
+	inOrder("Acme", "Contoso")
+}
+
 func TestHideAJob(t *testing.T) {
 	p := boards(t, intern("Acme", ""), intern("Contoso", ""), intern("Fabrikam", ""))
 	p.do("n", "down", "x")
@@ -119,17 +153,6 @@ func TestFindNeedsAProfile(t *testing.T) {
 	p := sitDown(t, false)
 	p.do("esc", "n")
 	p.sees("I need these answers before I can look for jobs")
-}
-
-func TestAge(t *testing.T) {
-	for posted, want := range map[string]string{"2026-12-28": "today", "2026-12-27": "yesterday", "2026-12-20": "8 days old", "2026-12-01": "3 weeks old", "2026-09-01": "3 months old", "2023-01-01": "3 years old", "": "", "soon": ""} {
-		if got := age(posted, now()); got != want {
-			t.Errorf("%s: %q, want %q", posted, got, want)
-		}
-	}
-	if got := age("2026-12-29", now().Add(-time.Hour)); got != "today" {
-		t.Error(got)
-	}
 }
 
 func TestASlowSiteSaysWhy(t *testing.T) {

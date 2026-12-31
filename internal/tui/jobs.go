@@ -9,9 +9,12 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/DalyChouikh/jobproof/internal/check"
+	"github.com/DalyChouikh/jobproof/internal/order"
 	"github.com/DalyChouikh/jobproof/internal/setup"
 	"github.com/DalyChouikh/jobproof/internal/store"
 	"github.com/DalyChouikh/jobproof/internal/verdict"
+	"github.com/DalyChouikh/jobproof/internal/when"
 )
 
 const anyStatus = "any"
@@ -24,6 +27,7 @@ type jobs struct {
 	list      jobList
 	search    textinput.Model
 	searching bool
+	order     order.By
 	loaded    bool
 	ready     bool // the setup is finished
 }
@@ -31,6 +35,7 @@ type jobs struct {
 type jobsMsg struct {
 	filter store.Filter
 	jobs   []*store.Job
+	order  order.By
 	ready  bool
 }
 
@@ -57,7 +62,10 @@ func (j *jobs) start() tea.Cmd {
 		if err != nil {
 			return fail(err)()
 		}
-		return jobsMsg{filter, list, next == nil}
+		rules := s.Profile().Rules
+		by := check.OrderOf(rules)
+		check.SortJobs(list, by, rules.Since(env.Now()))
+		return jobsMsg{filter, list, by, next == nil}
 	}
 }
 
@@ -65,9 +73,12 @@ func (j *jobs) update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case jobsMsg:
 		if msg.filter == j.filter { // an older search can answer late
-			j.all, j.ready, j.loaded = msg.jobs, msg.ready, true
+			j.all, j.order, j.ready, j.loaded = msg.jobs, msg.order, msg.ready, true
 			j.show()
 		}
+	case orderMsg:
+		j.list.set(nil)
+		return j.start()
 	case statusPickedMsg:
 		j.filter.Status = msg.status
 		return j.start()
@@ -85,7 +96,7 @@ func (j *jobs) update(msg tea.Msg) tea.Cmd {
 func (j *jobs) show() {
 	lines := make([]jobLine, len(j.all))
 	for i, x := range j.all {
-		lines[i] = jobLine{strconv.FormatInt(x.ID, 10), x.Title, joined(x.Company, x.Location), x.Status, verdict.Level(x.Verdict), x.Score}
+		lines[i] = jobLine{strconv.FormatInt(x.ID, 10), x.Title, joined(x.Company, x.Location, when.Age(x.PostedOn, j.env.Now())), x.Status, verdict.Level(x.Verdict), x.Score}
 	}
 	j.list.set(lines)
 }
@@ -116,6 +127,10 @@ func (j *jobs) press(msg tea.KeyPressMsg) tea.Cmd {
 		return open(newStatusFilter(j.look, j.filter.Status))
 	case "p":
 		return j.profile()
+	case "b":
+		if j.chosen() != nil && j.ready {
+			return open(newOrdering(j.env, j.look, j.order))
+		}
 	case "/":
 		j.searching = true
 	case "esc":
@@ -205,9 +220,10 @@ func (j *jobs) keys() []key.Binding {
 	if len(j.all) == 0 && !j.filtered() {
 		return []key.Binding{find, check, sites, profile, quit}
 	}
-	reset := bind("esc", "show all", "esc")
+	reset, sorted := bind("esc", "show all", "esc"), orderKey()
 	reset.SetEnabled(j.filtered())
-	return []key.Binding{move, bind("enter", "open", "enter"), find, check, bind("s", "status", "s"), bind("tab", "verdict", "tab"), bind("f", "filter", "f"), bind("/", "search", "/"), reset, sites, profile, quit}
+	sorted.SetEnabled(j.ready)
+	return []key.Binding{move, bind("enter", "open", "enter"), find, check, bind("s", "status", "s"), bind("tab", "verdict", "tab"), bind("f", "filter", "f"), sorted, bind("/", "search", "/"), reset, sites, profile, quit}
 }
 
 func (j *jobs) view(width, height int) string {
@@ -222,13 +238,25 @@ func (j *jobs) view(width, height int) string {
 		j.search.SetWidth(max(1, width-margin-1))
 		head += j.search.View() + "\n"
 	}
-	if j.filter.Status != "" {
-		head += j.look.dim.Render("Status: "+j.filter.Status) + "\n"
+	if s := j.shows(); s != "" {
+		head += j.look.dim.Render(s) + "\n"
 	}
 	if len(j.list.shown) == 0 {
 		return head + "\n" + j.look.dim.Render("No job fits. Press esc to see them all.")
 	}
 	return head + "\n" + j.list.view(width, height-lipgloss.Height(head))
+}
+
+// shows says how the list differs from the usual one.
+func (j *jobs) shows() string {
+	var status, sorted string
+	if j.filter.Status != "" {
+		status = "Status: " + j.filter.Status
+	}
+	if j.order != order.Best {
+		sorted = j.order.Label()
+	}
+	return joined(status, sorted)
 }
 
 func (j *jobs) empty(width int) string {

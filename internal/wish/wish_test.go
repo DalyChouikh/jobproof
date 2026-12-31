@@ -102,9 +102,10 @@ func TestFits(t *testing.T) {
 func TestOutdated(t *testing.T) {
 	for _, tt := range []struct {
 		posted, seen string
+		status       posting.Status
 		want         bool
-	}{{"2026-09-30", "", true}, {"2026-09-30", "2026-12-28", false}, {"2026-10-01", "", false}, {"", "", false}} {
-		if got := backendIntern.Outdated(&posting.Posting{PostedOn: tt.posted, SeenOn: tt.seen}); got != tt.want {
+	}{{"2026-09-30", "", posting.Open, true}, {"2026-09-30", "2026-12-28", posting.Open, false}, {"2026-09-30", "2026-11-02", posting.Unknown, true}, {"2026-10-01", "", posting.Unknown, false}, {"", "", posting.Unknown, false}} {
+		if got := backendIntern.Outdated(&posting.Posting{PostedOn: tt.posted, SeenOn: tt.seen, Status: tt.status}); got != tt.want {
 			t.Errorf("posted %q, seen %q: %v", tt.posted, tt.seen, got)
 		}
 	}

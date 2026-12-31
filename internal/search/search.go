@@ -15,10 +15,11 @@ import (
 	"time"
 
 	"github.com/DalyChouikh/jobproof/internal/check"
+	"github.com/DalyChouikh/jobproof/internal/order"
 	"github.com/DalyChouikh/jobproof/internal/posting"
 	"github.com/DalyChouikh/jobproof/internal/source"
 	"github.com/DalyChouikh/jobproof/internal/store"
-	"github.com/DalyChouikh/jobproof/internal/verdict"
+	"github.com/DalyChouikh/jobproof/internal/when"
 	"github.com/DalyChouikh/jobproof/internal/wish"
 )
 
@@ -35,6 +36,7 @@ type Search struct {
 	checker *check.Checker
 	wish    wish.Wish
 	key     string // the wish as text: an answer to another wish is of no use
+	order   order.By
 }
 
 // New fails with profile.ErrNone when the user hasn't done the setup.
@@ -48,7 +50,7 @@ func New(dir string, reader *source.Reader, now func() time.Time) (*Search, erro
 	if err != nil {
 		return nil, err
 	}
-	return &Search{dir, reader, now, c, w, string(key)}, nil
+	return &Search{dir, reader, now, c, w, string(key), c.Order()}, nil
 }
 
 func (s *Search) Wish() wish.Wish { return s.wish }
@@ -73,7 +75,9 @@ func (r Report) Missing() string {
 }
 
 type Result struct {
-	Jobs    []check.Assessment // the best first
+	Jobs    []check.Assessment
+	Order   order.By
+	Since   string // jobs from before this day are old
 	Reports []Report
 	Known   int // jobs left out because they are in the tracker
 	Closed  int
@@ -107,7 +111,7 @@ func (s *Search) Run(ctx context.Context, tell func([]Report)) (*Result, error) 
 	if err != nil {
 		return nil, err
 	}
-	out := &Result{Reports: reports, At: s.now()}
+	out := &Result{Reports: reports, At: s.now(), Since: s.wish.Since}
 	var found []*posting.Posting
 	for _, a := range answers {
 		found = append(found, a.Jobs...)
@@ -133,8 +137,24 @@ func (s *Search) Run(ctx context.Context, tell func([]Report)) (*Result, error) 
 			out.Jobs = append(out.Jobs, a)
 		}
 	}
-	slices.SortStableFunc(out.Jobs, bestFirst)
+	out.Sort(s.order)
 	return out, nil
+}
+
+func (r *Result) Sort(by order.By) {
+	r.Order = by
+	order.Sort(r.Jobs, by, r.Since, func(a check.Assessment) order.Job {
+		return order.Job{Verdict: a.Verdict.Verdict, Score: a.Score.Total, PostedOn: a.Posting.PostedOn}
+	})
+}
+
+// Age also says that an old job is still open, because a search leaves out the others.
+func (r *Result) Age(p *posting.Posting, now time.Time) string {
+	age := when.Age(p.PostedOn, now)
+	if age != "" && p.PostedOn < r.Since {
+		age += ", still open"
+	}
+	return age
 }
 
 // assess uses every processor, because one ad can take a tenth of a second.
@@ -234,10 +254,4 @@ func withoutDoubles(all []*posting.Posting) []*posting.Posting {
 		}
 	}
 	return out
-}
-
-var rank = map[verdict.Level]int{verdict.Can: 0, verdict.Ask: 1, verdict.Cant: 2}
-
-func bestFirst(a, b check.Assessment) int {
-	return cmp.Or(cmp.Compare(rank[a.Verdict.Verdict], rank[b.Verdict.Verdict]), cmp.Compare(b.Score.Total, a.Score.Total), cmp.Compare(b.Posting.PostedOn, a.Posting.PostedOn))
 }

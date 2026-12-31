@@ -3,6 +3,7 @@ package when
 import (
 	"slices"
 	"testing"
+	"time"
 )
 
 func TestDatesInFields(t *testing.T) {
@@ -35,5 +36,17 @@ func TestInWords(t *testing.T) {
 	}
 	if got := Dates("Apply until 26 Dec 2026"); len(got) != 1 || got[0] != "2026-12-26" {
 		t.Errorf("what is shown can be read back: %v", got)
+	}
+}
+
+func TestAge(t *testing.T) {
+	now := time.Date(2026, 12, 28, 23, 30, 0, 0, time.UTC)
+	for posted, want := range map[string]string{"2026-12-28": "today", "2026-12-27": "yesterday", "2026-12-20": "8 days old", "2026-12-01": "3 weeks old", "2026-09-01": "3 months old", "2023-01-01": "3 years old", "": "", "soon": ""} {
+		if got := Age(posted, now); got != want {
+			t.Errorf("%s: %q, want %q", posted, got, want)
+		}
+	}
+	if got := Age("2026-12-29", now.Add(-time.Hour)); got != "today" {
+		t.Error(got)
 	}
 }
