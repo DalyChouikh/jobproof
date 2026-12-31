@@ -1,6 +1,7 @@
 package posting
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -15,6 +16,14 @@ func TestTidy(t *testing.T) {
 		if got := Tidy(in); got != want {
 			t.Errorf("%q: got %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestGermanAbbreviationsDoNotEndASentence(t *testing.T) {
+	got := Sentences("Studium (z. B. Informatik o. Ä.) und 20 Stunden pro Woche. Erfahrung u. a. Java. We work in C. You like it.")
+	want := []string{"Studium (z. B. Informatik o. Ä.) und 20 Stunden pro Woche.", "Erfahrung u. a. Java.", "We work in C.", "You like it."}
+	if !slices.Equal(got, want) {
+		t.Errorf("%q", got)
 	}
 }
 
