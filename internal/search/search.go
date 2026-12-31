@@ -57,6 +57,7 @@ func (s *Search) Wish() wish.Wish { return s.wish }
 type Report struct {
 	Name    string
 	Home    string
+	Slow    string // why it takes long
 	Done    bool
 	Jobs    int
 	Unread  int
@@ -161,7 +162,7 @@ func (s *Search) ask(ctx context.Context, boards []source.Board, tell func([]Rep
 	answers, reports := make([]answer, len(boards)), make([]Report, len(boards))
 	done := make(chan int)
 	for i, b := range boards {
-		reports[i] = Report{Name: b.Name, Home: b.Home}
+		reports[i] = Report{Name: b.Name, Home: b.Home, Slow: b.Slow}
 		go func() {
 			defer func() { done <- i }()
 			if a, ok := s.fresh(saved, b); ok {

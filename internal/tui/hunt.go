@@ -238,7 +238,7 @@ func (h *hunt) sites(width int) string {
 		sign, text := h.look.good.Render("✓"), fmt.Sprintf("%d that fit", r.Jobs)
 		switch {
 		case !r.Done:
-			sign, text = h.look.chosen.Render(h.wait.View()), ""
+			sign, text = h.look.chosen.Render(h.wait.View()), r.Slow
 		case r.Missing() != "":
 			sign = h.look.unsure.Render("!")
 			text += ". " + sentence(r.Missing())

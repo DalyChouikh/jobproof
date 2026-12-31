@@ -8,7 +8,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/DalyChouikh/jobproof/internal/search"
+	"github.com/DalyChouikh/jobproof/internal/source"
 	"github.com/DalyChouikh/jobproof/internal/source/sourcetest"
+	"github.com/DalyChouikh/jobproof/internal/wish"
 )
 
 func intern(company, more string) string {
@@ -30,6 +35,13 @@ func boards(t *testing.T, jobs ...string) *person {
 	sites["jobicy.com"] = sourcetest.Page(`{"jobs":[]}`)
 	sites["germanydevjobs.com"] = sourcetest.Page(`<urlset></urlset>`)
 	sites["www.arbeitnow.com"] = sourcetest.Page(`{"data":[]}`)
+	places, err := search.LoadSources(p.env.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := places.Switch("EURES", false); err != nil { // it waits ten seconds between two questions
+		t.Fatal(err)
+	}
 	return p
 }
 
@@ -117,5 +129,20 @@ func TestAge(t *testing.T) {
 	}
 	if got := age("2026-12-29", now().Add(-time.Hour)); got != "today" {
 		t.Error(got)
+	}
+}
+
+func TestASlowSiteSaysWhy(t *testing.T) {
+	h := &hunt{look: newLook(true)}
+	slow := 0
+	for _, b := range source.New("test").Boards(wish.Wish{}, nil, nil) {
+		h.reports = []search.Report{{Name: b.Name, Slow: b.Slow}}
+		if got := ansi.Strip(h.sites(80 - 2*margin)); !strings.Contains(got, b.Slow) {
+			t.Errorf("cut off: %q", got)
+		}
+		slow += min(len(b.Slow), 1)
+	}
+	if slow == 0 {
+		t.Error("no site is slow")
 	}
 }

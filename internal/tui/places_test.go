@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -127,7 +128,7 @@ func TestPlaces(t *testing.T) {
 	p.sees("Removed jobs.example.com")
 	p.misses("[✓] jobs.example.com")
 	p.do("x", "down")
-	if s := p.sources(); len(s.Sites)+len(s.Off) != 0 {
+	if s := p.sources(); len(s.Sites) != 0 || !slices.Equal(s.Off, []string{"EURES"}) {
 		t.Errorf("%+v", s)
 	}
 }

@@ -38,6 +38,7 @@ type Reader struct {
 	Browser   Browser // nil on a computer without a usable one
 	seen      *sync.Map
 	pause     time.Duration // before each job page of a site that didn't invite programs
+	longPause time.Duration // before each question to a site that asks for slow visitors
 }
 
 // remembering is for looking around on a site without asking twice for the same page.
@@ -53,6 +54,7 @@ func New(version string) *Reader {
 		Now:       time.Now,
 		UserAgent: "jobproof/" + version + " (+https://github.com/DalyChouikh/jobproof)",
 		pause:     300 * time.Millisecond,
+		longPause: euresPause,
 	}
 }
 
@@ -134,9 +136,16 @@ func slow(err error) bool {
 }
 
 func (r *Reader) getOnce(ctx context.Context, link, accept string) (page, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, nil)
+	return r.once(ctx, http.MethodGet, link, accept, nil)
+}
+
+func (r *Reader) once(ctx context.Context, method, link, accept string, body io.Reader) (page, error) {
+	req, err := http.NewRequestWithContext(ctx, method, link, body)
 	if err != nil {
 		return page{}, err
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
 	}
 	req.Header.Set("User-Agent", r.UserAgent)
 	req.Header.Set("Accept", accept)

@@ -37,7 +37,7 @@ func lists(sites map[string]map[string]answer) (*Reader, *[]string) {
 		})
 	}
 	r := New("test")
-	r.Now, r.Client.Transport, r.pause = func() time.Time { return now }, all, 0
+	r.Now, r.Client.Transport, r.pause, r.longPause = func() time.Time { return now }, all, 0, 0
 	return r, &asked
 }
 
@@ -234,9 +234,9 @@ func TestBoardsForAWish(t *testing.T) {
 		places []string
 		want   string
 	}{
-		{[]string{"FR"}, "France Dev Jobs, Arbeitnow, Himalayas, Jobicy"},
+		{[]string{"FR"}, "France Dev Jobs, Arbeitnow, EURES, Himalayas, Jobicy"},
 		{[]string{"JP"}, "Himalayas, Jobicy"},
-		{[]string{"anywhere"}, "Germany Dev Jobs, France Dev Jobs, Spain Dev Jobs, Poland Dev Jobs, Arbeitnow, Himalayas, Jobicy"},
+		{[]string{"anywhere"}, "Germany Dev Jobs, France Dev Jobs, Spain Dev Jobs, Poland Dev Jobs, Arbeitnow, EURES, Himalayas, Jobicy"},
 	} {
 		var names []string
 		for _, b := range New("test").Boards(wish.Wish{Looking: profile.Internship, Places: tt.places, Home: []string{"TN"}}, nil, nil) {
