@@ -83,9 +83,9 @@ jobproof asks these places for jobs that fit your setup, and checks every one of
 
 All of them let programs read their jobs. EURES wants ten seconds between two questions, so a search takes most of a minute, and brings the newest jobs there. The best come first, one job on several sites is shown once, and jobs you already have are left out. Add the ones you like to your list, or hide them for good. If a site doesn't answer, jobproof says so instead of showing you less without a word.
 
-**Add your own places.** Paste a job from a site it doesn't search yet, and after the verdict jobproof asks if it should look there too. Or press `w` to see every job site, switch some off, and add one with `a`, by the link of its list of jobs. A search you made on that site works too, with its filters. On a very big board that's the best way, because jobproof reads at most 60 ads per site in one search.
+**Add your own places.** Paste a job from a site it doesn't search yet, and after the verdict jobproof asks if it should look there too. Or press `w` to see every job site, switch some off, and add one with `a`, by the link of its list of jobs. A search you made on that site works too, with its filters. On a very big board that's the best way, because jobproof reads at most 60 ads per site in one search. Some boards list their jobs by number only. There, give it the link of a page that shows the jobs you look for.
 
-Before it saves a site, it tries it: it reads what the site allows programs to do, finds how it lists its jobs, opens a few of them, and shows you what it found. Then you say if it's a job board or the website of one company. If the site says no to programs, or shows nothing without a browser, jobproof tells you and leaves it alone.
+Before it saves a site, it tries it: it reads what the site allows programs to do, finds how it lists its jobs, opens a few of them, and shows you what it found. Then you say if it's a job board or the website of one company. If the site says no to programs, or shows nothing without a browser, jobproof tells you and leaves it alone. It can't read the terms of use for you, and some sites forbid programs only there, so look at them before you add a site.
 
 A job that you "can't apply" to stays in its own tab with the reason, so that you can see if the reason is wrong. Each site is asked once an hour at most.
 

@@ -26,10 +26,10 @@ func TestSources(t *testing.T) {
 		t.Errorf("suggested twice: %v", again["new_source"])
 	}
 	tried := r.data("", "sources", "add", link)
-	if tried["saved"] != false || tried["looks_like"] != "board" || tried["jobs"] != 2.0 || len(tried["read"].([]any)) != 2 {
+	if tried["saved"] != false || tried["looks_like"] != "board" || tried["jobs"] != 2.0 || tried["caution"] == "" || len(tried["read"].([]any)) != 2 {
 		t.Errorf("%v", tried)
 	}
-	if out := r.do("", 0, "sources", "add", link); !strings.Contains(out, "2 jobs") || !strings.Contains(out, "Backend Intern · Contoso · Berlin") || !strings.Contains(out, "--as board") {
+	if out := r.do("", 0, "sources", "add", link); !strings.Contains(out, "2 jobs") || !strings.Contains(out, "Backend Intern · Contoso · Berlin") || !strings.Contains(out, "terms of use") || !strings.Contains(out, "--as board") {
 		t.Error(out)
 	}
 	if out := r.do("", 0, "sources"); strings.Contains(out, "jobs.example.com") || !strings.Contains(out, "[✓] Himalayas") {
