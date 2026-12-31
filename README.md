@@ -78,9 +78,10 @@ jobproof asks these places for jobs that fit your setup, and checks every one of
 | Companies in your list | Every open job of the companies whose Greenhouse, Ashby, Lever, Personio, BambooHR or Workable jobs you checked before, straight from them |
 | [Germany](https://germanydevjobs.com), [France](https://francedevjobs.com), [Spain](https://spain-devjobs.com) and [Poland Dev Jobs](https://poland-devjobs.com) | Tech jobs in these countries and Austria, seen on the employer's own site |
 | [Arbeitnow](https://www.arbeitnow.com) | Jobs of the last days, mostly in Germany |
+| [EURES](https://eures.europa.eu) | IT jobs of the public employment services in 31 European countries, such as the AMS in Austria, the Bundesagentur für Arbeit in Germany and France Travail. The source is the European Labour Authority |
 | [Himalayas](https://himalayas.app) and [Jobicy](https://jobicy.com) | Remote jobs |
 
-All of them let programs read their jobs. The best come first, one job on several sites is shown once, and jobs you already have are left out. Add the ones you like to your list, or hide them for good. If a site doesn't answer, jobproof says so instead of showing you less without a word.
+All of them let programs read their jobs. EURES wants ten seconds between two questions, so a search takes most of a minute, and brings the newest jobs there. The best come first, one job on several sites is shown once, and jobs you already have are left out. Add the ones you like to your list, or hide them for good. If a site doesn't answer, jobproof says so instead of showing you less without a word.
 
 **Add your own places.** Paste a job from a site it doesn't search yet, and after the verdict jobproof asks if it should look there too. Or press `w` to see every job site, switch some off, and add one with `a`, by the link of its list of jobs. A search you made on that site works too, with its filters. On a very big board that's the best way, because jobproof reads at most 60 ads per site in one search.
 
@@ -200,7 +201,7 @@ When an ad asks for "AWS, GCP or Azure", one of them is enough. Lacking a skill 
 | --- | --- |
 | Greenhouse, Ashby, Lever, Personio, BambooHR, Workable | The company's own job feed, also when a Greenhouse or Ashby job is shown on the company's own site |
 | Germany, France, Spain and Poland Dev Jobs | Their text version |
-| Himalayas, Jobicy | Their public list for programs |
+| Himalayas, Jobicy, EURES | Their public list for programs |
 | Other career pages, such as SmartRecruiters, Teamtailor or Recruitee | The page itself |
 | Pages that stay empty without a browser | Opened out of sight in the Chrome, Edge, Brave, Chromium or Vivaldi you already have |
 | LinkedIn | Never opened. Paste the text instead |

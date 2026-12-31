@@ -25,6 +25,7 @@ type Board struct {
 	Name string
 	Home string // most of them ask for a link in return
 	Asks string // what it asks for beside the wish
+	Slow string // why its answer takes long
 	Find func(context.Context) Haul
 }
 
@@ -46,6 +47,7 @@ var Known = []struct{ Name, Home, About string }{
 	{"Spain Dev Jobs", "https://spain-devjobs.com", "tech jobs in Spain"},
 	{"Poland Dev Jobs", "https://poland-devjobs.com", "tech jobs in Poland"},
 	{"Arbeitnow", "https://www.arbeitnow.com", "jobs of the last days, mostly in Germany"},
+	{"EURES", "https://eures.europa.eu", "IT jobs of Europe's public job agencies"},
 	{"Himalayas", "https://" + himalayasHost, "remote jobs"},
 	{"Jobicy", "https://jobicy.com", "remote jobs"},
 }
@@ -58,6 +60,9 @@ func KnownAs(link string) string {
 	}
 	if careersOf(link) != (careers{}) {
 		return KnownCompanies
+	}
+	if bare(u.Host) == euresHost && strings.HasPrefix(u.Path, "/eures") {
+		return "EURES"
 	}
 	for _, b := range Known {
 		if b.Home != "" && bare(strings.TrimPrefix(b.Home, "https://")) == bare(u.Host) {
@@ -87,6 +92,9 @@ func (r *Reader) Boards(w wish.Wish, links []string, sites []Site) []Board {
 	}
 	if slices.ContainsFunc(arbeitnowCountries, func(c string) bool { return w.Place([]string{c}, true) }) {
 		out = append(out, Board{Name: "Arbeitnow", Home: "https://www.arbeitnow.com", Find: func(ctx context.Context) Haul { return r.searchArbeitnow(ctx, w) }})
+	}
+	if slices.ContainsFunc(euresCountries, func(c string) bool { return w.Place([]string{c}, false) }) {
+		out = append(out, Board{Name: "EURES", Home: "https://eures.europa.eu", Slow: "asks for slow visitors, so give it a minute", Find: func(ctx context.Context) Haul { return r.searchEures(ctx, w) }})
 	}
 	return append(out,
 		Board{Name: "Himalayas", Home: "https://" + himalayasHost, Find: func(ctx context.Context) Haul { return r.searchHimalayas(ctx, w) }},
@@ -137,7 +145,11 @@ func (r *Reader) load(ctx context.Context, link, accept string, into func([]byte
 	if err := pg.refused(); err != nil {
 		return err
 	}
-	if into(pg.body) != nil {
+	return unreadable(into(pg.body))
+}
+
+func unreadable(err error) error {
+	if err != nil {
 		return refusal("its answer couldn't be read")
 	}
 	return nil

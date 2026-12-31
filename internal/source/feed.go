@@ -42,6 +42,8 @@ func feed(u *url.URL) reading {
 		if path := himalayasPath(parts); path != "" {
 			return func(r *Reader, ctx context.Context, p *posting.Posting) error { return r.himalayas(ctx, p, path) }
 		}
+	case euresID(u) != "":
+		return func(r *Reader, ctx context.Context, p *posting.Posting) error { return r.eures(ctx, p, euresID(u)) }
 	case host == "jobicy.com":
 		if id := jobicyJobID(parts); id != "" {
 			return func(r *Reader, ctx context.Context, p *posting.Posting) error { return r.jobicy(ctx, p, id) }

@@ -56,6 +56,9 @@ func Clean(pasted string) (string, error) {
 	if u.Host == himalayasHost && himalayasPath(strings.Split(strings.Trim(u.Path, "/"), "/")) != "" {
 		q.Set("utm_source", "api") // its terms want this on the links that its API gives
 	}
+	if euresID(u) != "" {
+		q = url.Values{"lang": {"en"}}
+	}
 	u.RawQuery = q.Encode()
 	u.Path = strings.TrimSuffix(u.Path, "/")
 	u.Path = applyForm.ReplaceAllString(u.Path, "$1")
