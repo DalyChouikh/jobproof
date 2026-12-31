@@ -81,7 +81,9 @@ jobproof asks these places for jobs that fit your setup, and checks every one of
 | [EURES](https://eures.europa.eu) | IT jobs of the public employment services in 31 European countries, such as the AMS in Austria, the Bundesagentur für Arbeit in Germany and France Travail. The source is the European Labour Authority |
 | [Himalayas](https://himalayas.app) and [Jobicy](https://jobicy.com) | Remote jobs |
 
-All of them let programs read their jobs. EURES wants ten seconds between two questions, so a search takes most of a minute, and brings the newest jobs there. The best come first, one job on several sites is shown once, and jobs you already have are left out. Add the ones you like to your list, or hide them for good. If a site doesn't answer, jobproof says so instead of showing you less without a word.
+All of them let programs read their jobs. EURES wants ten seconds between two questions, so a search takes most of a minute, and brings the newest jobs there. One job on several sites is shown once, and jobs you already have are left out. Add the ones you like to your list, or hide them for good. If a site doesn't answer, jobproof says so instead of showing you less without a word.
+
+**Old jobs.** A job older than 90 days is shown only when the employer's own site still had it in the last days, and it comes after the newer ones. Some companies leave an ad up for years, so an open ad doesn't always mean that they still hire. Press `b` to sort by the best match, the date or the score, here and in your own list. jobproof remembers it. The 90 days are `hide_after_days` in `rules.yaml`.
 
 **Add your own places.** Paste a job from a site it doesn't search yet, and after the verdict jobproof asks if it should look there too. Or press `w` to see every job site, switch some off, and add one with `a`, by the link of its list of jobs. A search you made on that site works too, with its filters. On a very big board that's the best way, because jobproof reads at most 60 ads per site in one search. Some boards list their jobs by number only. There, give it the link of a page that shows the jobs you look for.
 

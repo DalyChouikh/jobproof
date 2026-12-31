@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/DalyChouikh/jobproof/internal/check"
+	"github.com/DalyChouikh/jobproof/internal/order"
 	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/store"
 	"github.com/DalyChouikh/jobproof/internal/verdict"
@@ -25,7 +26,7 @@ func (a *App) tracker() (*store.Store, error) {
 func (a *App) list(args []string) error {
 	fs := flag.NewFlagSet("list", flag.ContinueOnError)
 	status, level, search := fs.String("status", "", ""), fs.String("verdict", "", ""), fs.String("search", "", "")
-	lowest := fs.Int("min", 0, "")
+	lowest, sorted := fs.Int("min", 0, ""), fs.String("order", "", "")
 	rest, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -41,6 +42,16 @@ func (a *App) list(args []string) error {
 		return err
 	}
 	f.Verdict = string(wanted)
+	rules, err := a.rules()
+	if err != nil {
+		return err
+	}
+	by := check.OrderOf(rules)
+	if *sorted != "" {
+		if by, err = order.Of(*sorted); err != nil {
+			return usageError{err}
+		}
+	}
 	st, err := a.tracker()
 	if err != nil {
 		return err
@@ -50,6 +61,7 @@ func (a *App) list(args []string) error {
 	if err != nil {
 		return err
 	}
+	check.SortJobs(jobs, by, rules.Since(a.Now()))
 	if a.json {
 		return a.write(listData(jobs))
 	}
@@ -64,12 +76,24 @@ func (a *App) list(args []string) error {
 	return nil
 }
 
+func (a *App) rules() (profile.Rules, error) {
+	dir, err := profile.Dir()
+	if err != nil {
+		return profile.Rules{}, err
+	}
+	p, err := profile.Load(dir)
+	if err != nil && !errors.Is(err, profile.ErrNone) {
+		return profile.Rules{}, err
+	}
+	return p.Rules, nil
+}
+
 func listData(jobs []*store.Job) []map[string]any {
 	out := make([]map[string]any, 0, len(jobs))
 	for _, j := range jobs {
 		out = append(out, map[string]any{
 			"job": j.ID, "score": j.Score, "verdict": j.Verdict, "status": j.Status,
-			"title": j.Title, "company": j.Company, "location": j.Location, "deadline": j.Deadline, "url": j.URL,
+			"title": j.Title, "company": j.Company, "location": j.Location, "posted_on": j.PostedOn, "deadline": j.Deadline, "url": j.URL,
 		})
 	}
 	return out

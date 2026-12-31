@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -10,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/DalyChouikh/jobproof/internal/check"
+	"github.com/DalyChouikh/jobproof/internal/order"
 	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/search"
 	"github.com/DalyChouikh/jobproof/internal/verdict"
@@ -19,7 +21,7 @@ const shownAtFirst = 30
 
 func (a *App) find(args []string) error {
 	fs := flag.NewFlagSet("find", flag.ContinueOnError)
-	level, most := fs.String("verdict", "", ""), fs.Int("max", shownAtFirst, "")
+	level, most, sorted := fs.String("verdict", "", ""), fs.Int("max", shownAtFirst, ""), fs.String("order", "", "")
 	if rest, err := parse(fs, args); err != nil {
 		return err
 	} else if len(rest) > 0 {
@@ -28,6 +30,10 @@ func (a *App) find(args []string) error {
 	wanted, err := levelOf(*level)
 	if err != nil {
 		return err
+	}
+	by, err := order.Of(cmp.Or(*sorted, string(order.Best)))
+	if err != nil {
+		return usageError{err}
 	}
 	dir, err := profile.Dir()
 	if err != nil {
@@ -47,6 +53,9 @@ func (a *App) find(args []string) error {
 	found, err := s.Run(ctx, func([]search.Report) {})
 	if err != nil {
 		return err
+	}
+	if *sorted != "" {
+		found.Sort(by)
 	}
 	var jobs []check.Assessment
 	for _, x := range found.Jobs {
@@ -104,13 +113,17 @@ func foundData(r *search.Result, jobs []check.Assessment, left int) map[string]a
 		}
 		sites = append(sites, site)
 	}
-	return map[string]any{"jobs": list, "more": left, "count": count, "already_in_list": r.Known, "sites": sites, "found_at": r.At}
+	return map[string]any{"jobs": list, "more": left, "count": count, "order": r.Order, "already_in_list": r.Known, "sites": sites, "found_at": r.At}
 }
 
 func (a *App) printFound(r *search.Result, jobs []check.Assessment, left int) {
 	for _, x := range jobs {
 		p, level := x.Posting, x.Verdict.Verdict
-		fmt.Fprintf(a.Out, "%3d  %s  %s · %s\n     %s\n", x.Score.Total, a.paint(colors[level], fmt.Sprintf("%-11s", level.Label())), shorten(p.Title, 52), shorten(p.Company, 26), a.paint(dim, p.URL))
+		about := shorten(p.Title, 52) + " · " + shorten(p.Company, 26)
+		if age := r.Age(p, a.Now()); age != "" {
+			about += " · " + age
+		}
+		fmt.Fprintf(a.Out, "%3d  %s  %s\n     %s\n", x.Score.Total, a.paint(colors[level], fmt.Sprintf("%-11s", level.Label())), about, a.paint(dim, p.URL))
 	}
 	if len(jobs) == 0 {
 		fmt.Fprintln(a.Out, "Nothing new fits you right now.")

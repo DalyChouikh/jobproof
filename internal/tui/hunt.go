@@ -120,6 +120,12 @@ func (h *hunt) update(msg tea.Msg) tea.Cmd {
 			h.stop()
 		}
 		h.result = nil
+	case orderMsg:
+		if h.result != nil {
+			h.result.Sort(msg.by)
+			h.list.set(nil)
+			h.show()
+		}
 	case keptMsg:
 		h.forget(msg.link)
 	case hiddenMsg:
@@ -164,6 +170,8 @@ func (h *hunt) press(name string) tea.Cmd {
 		return nil
 	}
 	switch name {
+	case "b":
+		return open(newOrdering(h.env, h.look, h.result.Order))
 	case "enter":
 		return open(newLead(h.env, h.look, x))
 	case "o":
@@ -192,7 +200,7 @@ func (h *hunt) show() {
 	lines := make([]jobLine, len(h.result.Jobs))
 	for i, a := range h.result.Jobs {
 		p := a.Posting
-		lines[i] = jobLine{p.URL, p.Title, joined(p.Company, p.Location, age(p.PostedOn, h.env.Now())), p.Source, a.Verdict.Verdict, a.Score.Total}
+		lines[i] = jobLine{p.URL, p.Title, joined(p.Company, p.Location, h.result.Age(p, h.env.Now())), p.Source, a.Verdict.Verdict, a.Score.Total}
 	}
 	h.list.set(lines)
 }
@@ -208,7 +216,7 @@ func (h *hunt) keys() []key.Binding {
 	}
 	page := bind("o", "open its page", "o")
 	page.SetEnabled(h.env.Show != nil)
-	return []key.Binding{bind("↑↓", "move", "up", "down"), bind("enter", "read", "enter"), bind("x", "not for me", "x"), page, bind("tab", "verdict", "tab"), again, sites, back}
+	return []key.Binding{bind("↑↓", "move", "up", "down"), bind("enter", "read", "enter"), bind("x", "not for me", "x"), page, bind("tab", "verdict", "tab"), orderKey(), again, sites, back}
 }
 
 func (h *hunt) view(width, height int) string {
@@ -258,6 +266,9 @@ func (h *hunt) counts() string {
 	}
 	if since := h.env.Now().Sub(h.result.At); since >= time.Minute {
 		parts = append(parts, fmt.Sprintf("found %d min ago", int(since.Minutes())))
+	}
+	if len(h.result.Jobs) > 0 {
+		parts = append(parts, h.result.Order.Label())
 	}
 	return joined(parts...)
 }
@@ -353,26 +364,4 @@ func hide(env Env, a check.Assessment) tea.Cmd {
 		}
 		return hiddenMsg{a.Posting.URL}
 	}
-}
-
-// age says roughly how old a job is. The day it was posted is all that sites tell.
-func age(posted string, now time.Time) string {
-	day, err := time.Parse(time.DateOnly, posted)
-	if err != nil {
-		return ""
-	}
-	days := int(now.Sub(day).Hours() / 24)
-	switch {
-	case days <= 0:
-		return "today"
-	case days == 1:
-		return "yesterday"
-	case days < 14:
-		return fmt.Sprintf("%d days old", days)
-	case days < 60:
-		return fmt.Sprintf("%d weeks old", days/7)
-	case days < 730:
-		return fmt.Sprintf("%d months old", days/30)
-	}
-	return fmt.Sprintf("%d years old", days/365)
 }

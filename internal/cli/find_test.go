@@ -26,7 +26,7 @@ func TestFind(t *testing.T) {
 		_, _ = w.Write([]byte(`{"jobs":[` + intern("acme", "") + "," + intern("contoso", "Fluent German is a must.") + "," + intern("fabrikam", "Duration: 12 months.") + `]}`))
 	})
 	out := r.do("", 0, "find", "--max", "2")
-	for _, want := range []string{"Looking for: Internships", "Can apply", "acme", "https://himalayas.app/companies/acme/jobs/backend-intern?utm_source=api", "Ask first", "1 more: jobproof find --max 3", "Jobicy: I can't find this site"} {
+	for _, want := range []string{"Looking for: Internships", "Can apply", "Backend Intern · acme · ", "https://himalayas.app/companies/acme/jobs/backend-intern?utm_source=api", "Ask first", "1 more: jobproof find --max 3", "Jobicy: I can't find this site"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("%q is missing:\n%s", want, out)
 		}
@@ -41,6 +41,11 @@ func TestFind(t *testing.T) {
 	if job["verdict"] != "ask_first" || job["source"] != "Himalayas" || point["quote"] != "Fluent German is a must." {
 		t.Errorf("%v", job)
 	}
+	if newest := r.data("", "find", "--order", "newest"); newest["order"] != "newest" || m["order"] != "best" {
+		t.Errorf("sorted by %v and %v", newest["order"], m["order"])
+	}
+	r.do("", 2, "find", "--order", "loudest")
+	r.do("", 2, "list", "--order", "loudest")
 	r.do("", 2, "find", "--verdict", "maybe")
 	r.do("", 2, "find", "backend")
 }

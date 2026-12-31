@@ -32,7 +32,7 @@ type Wish struct {
 }
 
 func Of(u *profile.Profile, now time.Time) Wish {
-	w := Wish{Looking: u.Looking, Areas: u.Areas, Places: u.Places, Never: u.Rules.Never, Since: now.AddDate(0, 0, -u.Rules.HideAfterDays).Format(time.DateOnly)}
+	w := Wish{Looking: u.Looking, Areas: u.Areas, Places: u.Places, Never: u.Rules.Never, Since: u.Rules.Since(now)}
 	for _, c := range append([]string{u.Country}, u.WorkIn...) {
 		if c != "" && !slices.Contains(w.Home, c) {
 			w.Home = append(w.Home, c)
@@ -73,7 +73,8 @@ func (w Wish) refuses(p *posting.Posting) bool {
 
 // Outdated is true for an old job that no employer confirms to be open.
 func (w Wish) Outdated(p *posting.Posting) bool {
-	return p.PostedOn != "" && p.PostedOn < w.Since && p.SeenOn == ""
+	confirmed := p.Status == posting.Open && p.SeenOn != ""
+	return p.PostedOn != "" && p.PostedOn < w.Since && !confirmed
 }
 
 // Title takes the site's own label for the kind of job too, because titles such as

@@ -16,6 +16,7 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/document"
 	"github.com/DalyChouikh/jobproof/internal/facts"
+	"github.com/DalyChouikh/jobproof/internal/order"
 	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/resume"
 	"github.com/DalyChouikh/jobproof/internal/score"
@@ -464,6 +465,10 @@ func (d *Desk) SaveContact(contact profile.Contact) error {
 
 func (d *Desk) SaveAI(ai profile.AI) error {
 	return d.change(func(p *profile.Profile) { p.AI = ai })
+}
+
+func (d *Desk) SaveOrder(by order.By) error {
+	return d.change(func(p *profile.Profile) { p.Rules.Order = string(by) })
 }
 
 func (d *Desk) change(how func(*profile.Profile)) error {

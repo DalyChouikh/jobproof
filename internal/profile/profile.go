@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/DalyChouikh/jobproof/internal/career"
 	"github.com/DalyChouikh/jobproof/internal/pay"
@@ -167,6 +168,12 @@ type Rules struct {
 	MonthsMargin  int      `yaml:"months_margin" json:"months_margin"`
 	NeverUnpaid   bool     `yaml:"never_unpaid" json:"never_unpaid"`
 	Never         []string `yaml:"never" json:"never"`
+	Order         string   `yaml:"order" json:"order"`
+}
+
+// Since is the day from which a job isn't old.
+func (r Rules) Since(now time.Time) string {
+	return now.AddDate(0, 0, -r.HideAfterDays).Format(time.DateOnly)
 }
 
 type Points struct {
@@ -178,7 +185,7 @@ type Points struct {
 }
 
 func DefaultRules() Rules {
-	return Rules{Points: Points{40, 20, 15, 15, 10}, HideAfterDays: 90, MonthsMargin: 1}
+	return Rules{Points: Points{40, 20, 15, 15, 10}, HideAfterDays: 90, MonthsMargin: 1, Order: "best"}
 }
 
 // Dir returns the user's folder: $JOBPROOF_HOME, or the system's config folder.
@@ -245,6 +252,7 @@ const rulesHead = `# Your rules. Change them here or ask your agent to.
 # hide_after_days: older postings are hidden unless the employer still shows them.
 # months_margin: how far outside your months or length still counts as "ask first".
 # never: companies or words you don't want to see.
+# order: how lists are sorted: best, newest or score. "best" puts jobs older than hide_after_days last.
 `
 
 const careerHead = `# Your jobs, projects, studies and certificates. You can edit them here.

@@ -36,10 +36,11 @@ For agents:
   --answer <id> --values '<json>' | -    an answer as data
   --answer <id> --text '<words>'         an answer in plain words
   --confirm <id>[,<id>]       the user said yes`,
-	"find": `jobproof find [--verdict can_apply|ask_first|cant_apply] [--max 30]
+	"find": `jobproof find [--verdict can_apply|ask_first|cant_apply] [--order best|newest|score] [--max 30]
 
-It asks several job sites and checks every job that fits your profile. The best come
-first, and jobs in your list are left out. Each site is asked once an hour at most.`,
+It asks several job sites and checks every job that fits your profile. Jobs in your list
+are left out, and so are old ones, unless the employer's site still shows them. Those come
+last, but not with --order newest or score. Each site is asked once an hour at most.`,
 	"sources": `jobproof sources                 the places a search looks in
 jobproof sources add <link>      try a site: the link of its list of jobs, of a search
                                  you made there, or of one job
@@ -61,7 +62,8 @@ jobproof check --text ad.txt --title "Backend Intern" --company Acme --location 
 	"judge": `jobproof judge <job> --reading <file> | -     check an AI's reading of a job and decide
 
   --by "…"             which AI read it, with its model, so that the user can see it later`,
-	"list": `jobproof list [--status applied] [--verdict can_apply|ask_first|cant_apply] [--min 70] [--search berlin]`,
+	"list": `jobproof list [--status applied] [--verdict can_apply|ask_first|cant_apply] [--min 70] [--search berlin]
+              [--order best|newest|score]`,
 	"show": `jobproof show <job>`,
 	"resume": `jobproof resume <job>           which of your resumes to send, and if a new one would help
 jobproof resume <job> --make    make one for this job. It keeps the order, the headings and

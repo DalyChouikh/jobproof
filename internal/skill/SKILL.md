@@ -44,9 +44,9 @@ When the user changed a resume file, or when an answer has `read_again`, run `jo
 
 ## Find jobs
 
-1. `jobproof find --json`. It asks several job sites and can take a minute. `jobs` has the best first, 30 at most; `more` counts the rest (`--max 60`), and `--verdict can_apply` keeps one verdict. Jobs in the user's list are left out.
+1. `jobproof find --json`. It asks several job sites and can take a minute. `jobs` has the best first and jobs older than 90 days last, 30 at most; `--order newest` or `--order score` sorts them another way, only this time; `more` counts the rest (`--max 60`), and `--verdict can_apply` keeps one verdict. Jobs in the user's list are left out.
 2. Show title, company, place, verdict and link of each, and name its `source`. `open_points` says what stops the user or isn't clear, with the quote. Pass on `warnings`.
-3. If a site in `sites` has a `problem`, say that the search isn't complete.
+3. If a site in `sites` has a `problem`, say that the search isn't complete. If the user is shown an old job, give its age from `posted_on`: the employer's site still has it, but that doesn't prove that they still hire.
 4. This is a quick check without reading the whole ad. When the user likes a job, go on with "Check a job" and its `url`, which also puts it in their list. When they don't want it, do the same and then `jobproof set <job> skipped --json`, so that it doesn't come back.
 
 **Another site to look in.** When the user names a site, or when `check` returns `new_source`, tell the user the verdict first, then ask once if jobproof should look for jobs on that site too. After a yes:
@@ -107,7 +107,7 @@ An answer that says a text exists already means that the user may have worked on
 
 ## Keep track
 
-- `jobproof list --json` (`--status applied`, `--verdict can_apply`, `--search berlin`), `jobproof show 12 --json`
+- `jobproof list --json` (`--status applied`, `--verdict can_apply`, `--search berlin`, `--order newest`), `jobproof show 12 --json`
 - When the user says something happened ("I applied to Acme yesterday"), find the job, then run `jobproof set 12 applied --note "…" --dry-run --json`. Show the `understood` sentence, wait for a yes, and run it again without `--dry-run`.
 
 Dates come as `2026-12-28`. Write them for the user as "28 Dec 2026".

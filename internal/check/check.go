@@ -13,6 +13,7 @@ import (
 
 	"github.com/DalyChouikh/jobproof/internal/document"
 	"github.com/DalyChouikh/jobproof/internal/facts"
+	"github.com/DalyChouikh/jobproof/internal/order"
 	"github.com/DalyChouikh/jobproof/internal/place"
 	"github.com/DalyChouikh/jobproof/internal/posting"
 	"github.com/DalyChouikh/jobproof/internal/profile"
@@ -199,6 +200,20 @@ func (a Assessment) Preview() *Record {
 func (c *Checker) Wish() wish.Wish { return wish.Of(c.profile, c.now()) }
 
 func (c *Checker) PreferredAI() profile.AI { return c.profile.AI }
+
+func (c *Checker) Order() order.By { return OrderOf(c.profile.Rules) }
+
+// OrderOf takes a name that nobody knows, typed into the file, for the usual order.
+func OrderOf(rules profile.Rules) order.By {
+	by, _ := order.Of(rules.Order)
+	return by
+}
+
+func SortJobs(jobs []*store.Job, by order.By, since string) {
+	order.Sort(jobs, by, since, func(j *store.Job) order.Job {
+		return order.Job{Verdict: verdict.Level(j.Verdict), Score: j.Score, PostedOn: j.PostedOn}
+	})
+}
 
 // Read has an agent read a tracked job, then decides again.
 func (c *Checker) Read(ctx context.Context, id int64, by *AI) (*Outcome, error) {

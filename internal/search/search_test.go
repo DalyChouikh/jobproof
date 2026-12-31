@@ -11,8 +11,10 @@ import (
 	"time"
 
 	"github.com/DalyChouikh/jobproof/internal/check"
+	"github.com/DalyChouikh/jobproof/internal/order"
 	"github.com/DalyChouikh/jobproof/internal/posting"
 	"github.com/DalyChouikh/jobproof/internal/profile"
+	"github.com/DalyChouikh/jobproof/internal/score"
 	"github.com/DalyChouikh/jobproof/internal/source"
 	"github.com/DalyChouikh/jobproof/internal/source/sourcetest"
 	"github.com/DalyChouikh/jobproof/internal/verdict"
@@ -103,6 +105,25 @@ func TestTheBestComeFirst(t *testing.T) {
 	}
 	if len(r.Reports) != 2 || !r.Reports[0].Done || r.Reports[0].Jobs != 3 {
 		t.Errorf("%+v", r.Reports)
+	}
+}
+
+func TestOldJobsComeLast(t *testing.T) {
+	job := func(company, posted string, points int) check.Assessment {
+		return check.Assessment{Posting: &posting.Posting{Company: company, PostedOn: posted}, Verdict: verdict.Result{Verdict: verdict.Can}, Score: score.Score{Total: points}}
+	}
+	r := &Result{Since: "2026-09-29", Jobs: []check.Assessment{job("Acme", "2026-02-01", 95), job("Contoso", "2026-12-20", 60), job("Fabrikam", "2026-11-20", 70)}}
+	for by, want := range map[order.By]string{order.Best: "Fabrikam Contoso Acme", order.Newest: "Contoso Fabrikam Acme", order.Score: "Acme Fabrikam Contoso"} {
+		r.Sort(by)
+		if got := strings.ReplaceAll(strings.ReplaceAll(names(r.Jobs), " can_apply", ""), ",", ""); got != want || r.Order != by {
+			t.Errorf("%s: %s, want %s", by, got, want)
+		}
+	}
+	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
+	for posted, want := range map[string]string{"2026-02-01": "11 months old, still open", "2026-12-20": "8 days old", "": ""} {
+		if got := r.Age(&posting.Posting{PostedOn: posted}, now); got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
 	}
 }
 
