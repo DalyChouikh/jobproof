@@ -50,7 +50,9 @@ func TestUnderstandsPlainWords(t *testing.T) {
 		{"links", "github.com/sami-exemple, https://sami.example.org", "You show https://github.com/sami-exemple and https://sami.example.org."},
 		{"links", "none", "No links to show."},
 		{"never", "nothing", "Nothing is hidden."},
-		{"never", "unpaid jobs, Acme", `I'll warn you about unpaid jobs and jobs that mention "Acme".`},
+		{"never", "unpaid jobs, Acme", `I'll warn you about unpaid jobs. When I search, I leave out jobs that name "Acme".`},
+		{"never", "no security jobs, Acme", `When I search, I leave out Security jobs and jobs that name "Acme".`},
+		{"never", "anything security-related and unpaid jobs", `I'll warn you about unpaid jobs. When I search, I leave out Security jobs.`},
 	} {
 		t.Run(tt.id+"/"+tt.typed, func(t *testing.T) {
 			s := open(t)

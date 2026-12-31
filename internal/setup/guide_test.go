@@ -47,6 +47,7 @@ func TestGuideSaysWhatTheChatSays(t *testing.T) {
 		{"files", "none", [][]string{{"none"}}},
 		{"files", "../document/testdata/latex.pdf", [][]string{{"give"}, {"../document/testdata/latex.pdf"}}},
 		{"never", "unpaid jobs, Acme", [][]string{{"unpaid", "Acme"}}},
+		{"never", "security, Acme", [][]string{{"area:security", "Acme"}}},
 		{"never", "nothing", [][]string{{}}},
 	} {
 		s := open(t)

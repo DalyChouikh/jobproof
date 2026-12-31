@@ -85,6 +85,8 @@ All of them let programs read their jobs. EURES wants ten seconds between two qu
 
 **Old jobs.** A job older than 90 days is shown only when the employer's own site still had it in the last days, and it comes after the newer ones. Some companies leave an ad up for years, so an open ad doesn't always mean that they still hire. Press `b` to sort by the best match, the date or the score, here and in your own list. jobproof remembers it. The 90 days are `hide_after_days` in `rules.yaml`.
 
+**Work you don't want.** Press `p`, open "Never" and pick a kind of work, such as security. A search then leaves out every job whose title names it. A title that lists three kinds or more stays, because it says what the company does. You can also type a company or a word there.
+
 **Add your own places.** Paste a job from a site it doesn't search yet, and after the verdict jobproof asks if it should look there too. Or press `w` to see every job site, switch some off, and add one with `a`, by the link of its list of jobs. A search you made on that site works too, with its filters. On a very big board that's the best way, because jobproof reads at most 60 ads per site in one search. Some boards list their jobs by number only. There, give it the link of a page that shows the jobs you look for.
 
 Before it saves a site, it tries it: it reads what the site allows programs to do, finds how it lists its jobs, opens a few of them, and shows you what it found. Then you say if it's a job board or the website of one company. If the site says no to programs, or shows nothing without a browser, jobproof tells you and leaves it alone. It can't read the terms of use for you, and some sites forbid programs only there, so look at them before you add a site.

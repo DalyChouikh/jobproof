@@ -503,6 +503,11 @@ func (r *Result) warn(p *posting.Posting, f facts.Facts, ai *reading.Reading, u 
 			r.Warnings = append(r.Warnings, fmt.Sprintf("It mentions %q, which you don't want", w))
 		}
 	}
+	for _, area := range u.Rules.NeverAreas {
+		if terms.About(p.OwnTitle(), area) {
+			r.Warnings = append(r.Warnings, fmt.Sprintf("Its title names %s, which you don't want", terms.AreaLabel(area)))
+		}
+	}
 	for _, o := range f.OrdersToAI {
 		r.Warnings = append(r.Warnings, fmt.Sprintf("The posting tries to give orders to an AI; I ignored them: %q", o))
 	}

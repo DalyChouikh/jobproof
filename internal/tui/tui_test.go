@@ -261,7 +261,7 @@ func TestFirstVisitIsTheSetup(t *testing.T) {
 	p.do("github.com/sami-exemple", "enter", "enter", "enter")
 	p.sees("Is there anything you never want?")
 	p.do("space", "Acme", "enter", "enter")
-	p.sees(`I'll warn you about unpaid jobs and jobs that mention "Acme".`)
+	p.sees("I'll warn you about unpaid jobs. When I search, I leave out jobs that name")
 	p.do("enter")
 	p.sees("All set.", "No jobs yet")
 

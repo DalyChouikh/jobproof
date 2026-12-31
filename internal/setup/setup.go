@@ -131,8 +131,10 @@ func Questions() []*Question {
 		},
 		{
 			ID: "areas", Ask: "Which kinds of work do you want? You can pick several.", Kind: Multi, Options: areas,
-			fromWords:  terms.FindAreas,
-			saveChoice: func(p *profile.Profile, a *choice) { p.Areas = a.Choices },
+			fromWords: terms.FindAreas,
+			saveChoice: func(p *profile.Profile, a *choice) {
+				p.Areas, p.Rules.NeverAreas = a.Choices, without(p.Rules.NeverAreas, a.Choices)
+			},
 		},
 		{
 			ID: "places", Ask: "Where do you want to work?", Kind: Text,
@@ -180,10 +182,10 @@ func Questions() []*Question {
 			newAnswer: func(_ *Question, p *profile.Profile) answer { return &resumes{have: p.Resumes} },
 		},
 		{
-			ID: "never", Ask: "Is there anything you never want? For example unpaid jobs, or a company.", Kind: Text,
-			Example:   "unpaid jobs, or: nothing",
-			Fields:    map[string]string{"unpaid": "true when unpaid jobs are unwanted", "words": "list of companies or words to warn about"},
-			newAnswer: func(*Question, *profile.Profile) answer { return &never{} },
+			ID: "never", Ask: "Is there anything you never want? For example unpaid jobs, a kind of work, or a company.", Kind: Text,
+			Example:   "unpaid jobs, security, or: nothing",
+			Fields:    map[string]string{"unpaid": "true when unpaid jobs are unwanted", "areas": "list of kinds of work to leave out; one of " + areaIDs() + ", without general", "words": "list of companies or words to warn about"},
+			newAnswer: func(_ *Question, p *profile.Profile) answer { return &never{wanted: p.Areas} },
 		},
 	}
 }
@@ -477,6 +479,6 @@ func (s *Session) Summary() [][2]string {
 	add("career", len(p.Career) > 0, &history{Entries: p.Career})
 	add("links", len(p.Links) > 0, &links{p.Links})
 	add("resumes", len(p.Resumes) > 1, &resumes{Resumes: p.Resumes})
-	add("never", p.Rules.NeverUnpaid || len(p.Rules.Never) > 0, &never{p.Rules.NeverUnpaid, p.Rules.Never})
+	add("never", p.Rules.NeverUnpaid || len(p.Rules.Never)+len(p.Rules.NeverAreas) > 0, &never{Unpaid: p.Rules.NeverUnpaid, Words: p.Rules.Never, Areas: p.Rules.NeverAreas})
 	return out
 }

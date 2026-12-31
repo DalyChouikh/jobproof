@@ -21,6 +21,7 @@ const (
 	noDegree           = "none"
 	generalArea        = "general"
 	unpaidJobs         = "unpaid"
+	areaPrefix         = "area:"
 )
 
 // Field is one thing to pick or to type. A question has one or more of them.
@@ -415,23 +416,38 @@ func skillsPlan(p *profile.Profile) plan {
 }
 
 func neverPlan(p *profile.Profile) plan {
-	saved := slices.Clone(p.Rules.Never)
-	if p.Rules.NeverUnpaid {
-		saved = slices.Insert(saved, 0, unpaidJobs)
+	options := []Option{{unpaidJobs, "Unpaid jobs"}}
+	for _, a := range terms.Areas {
+		if a.ID != generalArea {
+			options = append(options, Option{areaPrefix + a.ID, a.Label + " jobs"})
+		}
 	}
+	var saved []string
+	if p.Rules.NeverUnpaid {
+		saved = append(saved, unpaidJobs)
+	}
+	for _, a := range p.Rules.NeverAreas {
+		saved = append(saved, areaPrefix+a)
+	}
+	saved = append(saved, p.Rules.Never...)
 	return plan{
 		field: only(&Field{
 			Ask: "Is there anything you never want?", Hint: "Type a company or a word to add it. Pick nothing if everything is fine.",
-			Options: []Option{{unpaidJobs, "Unpaid jobs"}}, Many: true, Optional: true, Add: true, Picked: saved,
+			Options: options, Many: true, Optional: true, Add: true, Picked: saved,
+			alias: func(typed string) string { return areaPrefix + terms.AreaNamed(typed) },
 		}),
 		answer: func(got [][]string) answer {
-			a := &never{}
+			a := &never{wanted: p.Areas}
 			for _, v := range got[0] {
-				if v == unpaidJobs {
+				area, isArea := strings.CutPrefix(v, areaPrefix)
+				switch {
+				case v == unpaidJobs:
 					a.Unpaid = true
-					continue
+				case isArea:
+					a.Areas = append(a.Areas, area)
+				default:
+					a.Words = append(a.Words, v)
 				}
-				a.Words = append(a.Words, v)
 			}
 			return a
 		},

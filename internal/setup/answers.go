@@ -527,6 +527,8 @@ func (a *skills) save(p *profile.Profile) { p.Skills = a.Skills }
 type never struct {
 	Unpaid bool     `json:"unpaid"`
 	Words  []string `json:"words"`
+	Areas  []string `json:"areas"`
+	wanted []string
 }
 
 func (a *never) read(text string, _ time.Time) error {
@@ -536,6 +538,10 @@ func (a *never) read(text string, _ time.Time) error {
 	for _, w := range terms.SplitList(text) {
 		if regexp.MustCompile(`(?i)\b(unpaid|not paid|without pay|non rémunéré\w*|unbezahlt\w*)\b`).MatchString(w) {
 			a.Unpaid = true
+			continue
+		}
+		if area := terms.AreaNamed(w); area != "" {
+			a.Areas = append(a.Areas, area)
 			continue
 		}
 		w = regexp.MustCompile(`(?i)^(jobs? (?:at|from|in|with)|companies like|the company|anything (?:at|from|in|with|about))\s+`).ReplaceAllString(w, "")
@@ -552,21 +558,47 @@ func (a *never) check() error {
 		}
 	}
 	a.Words = out
+	var areas []string
+	for _, x := range a.Areas {
+		id := terms.AreaNamed(x)
+		switch {
+		case id == "":
+			return fmt.Errorf("I don't know %q as a kind of work. As a company or a word, it belongs to words", x)
+		case !slices.Contains(areas, id):
+			areas = append(areas, id)
+		}
+	}
+	if a.Areas = areas; len(a.wanted) > 0 && len(without(a.wanted, areas)) == 0 {
+		return errors.New("that's all you look for. Change the kinds of work you want first")
+	}
 	return nil
 }
 
-func (a *never) sentence() string {
-	var l []string
-	if a.Unpaid {
-		l = append(l, "unpaid jobs")
-	}
-	for _, w := range a.Words {
-		l = append(l, "jobs that mention "+strconv.Quote(w))
-	}
-	if len(l) == 0 {
-		return "Nothing is hidden."
-	}
-	return "I'll warn you about " + place.Join(l, "and") + "."
+func without(list, out []string) []string {
+	return slices.DeleteFunc(slices.Clone(list), func(x string) bool { return slices.Contains(out, x) })
 }
 
-func (a *never) save(p *profile.Profile) { p.Rules.NeverUnpaid, p.Rules.Never = a.Unpaid, a.Words }
+func (a *never) sentence() string {
+	var said, hidden []string
+	if a.Unpaid {
+		said = append(said, "I'll warn you about unpaid jobs.")
+	}
+	for _, x := range a.Areas {
+		hidden = append(hidden, terms.AreaLabel(x)+" jobs")
+	}
+	for _, w := range a.Words {
+		hidden = append(hidden, "jobs that name "+strconv.Quote(w))
+	}
+	if len(hidden) > 0 {
+		said = append(said, "When I search, I leave out "+place.Join(hidden, "and")+".")
+	}
+	if len(said) == 0 {
+		return "Nothing is hidden."
+	}
+	return strings.Join(said, " ")
+}
+
+func (a *never) save(p *profile.Profile) {
+	p.Rules.NeverUnpaid, p.Rules.Never, p.Rules.NeverAreas = a.Unpaid, a.Words, a.Areas
+	p.Areas = without(p.Areas, a.Areas)
+}
