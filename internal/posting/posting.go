@@ -59,6 +59,14 @@ type Posting struct {
 	StatusProof string      `json:"status_proof"`
 }
 
+// OwnTitle leaves the company's name out: "Contoso Security" can look for a backend intern.
+func (p *Posting) OwnTitle() string {
+	if p.Company == "" {
+		return p.Title
+	}
+	return strings.ReplaceAll(p.Title, p.Company, " ")
+}
+
 // WrittenOn is the day from which a month without a year is meant.
 func (p *Posting) WrittenOn(now time.Time) time.Time {
 	if d, err := time.Parse(time.DateOnly, p.PostedOn); err == nil && d.Before(now) {

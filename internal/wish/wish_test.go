@@ -47,10 +47,22 @@ func TestOrder(t *testing.T) {
 		"northwind-graduate-engineering-internship-a1b2": Later,
 		"northwind-backend-engineer-x1y2z3":              Skip,
 		"northwind-marketing-intern-x1y2z3":              Skip,
+		"northwind-security-backend-intern-x1y2z3":       First,
 	} {
 		if got := backendIntern.Order(address); got != want {
 			t.Errorf("%s: %d, want %d", address, got, want)
 		}
+	}
+}
+
+func TestAnAddressCanHoldTheNameOfACompany(t *testing.T) {
+	w := backendIntern
+	w.NeverAreas = []string{"security"}
+	if got := w.Order("contoso-security-backend-intern-x1y2z3"); got != Later {
+		t.Errorf("%d, want %d", got, Later)
+	}
+	if !w.Fits(&posting.Posting{Title: "Backend Intern - Contoso Security", Company: "Contoso Security", Countries: []string{"DE"}}) {
+		t.Error("the company's name counts as the work")
 	}
 }
 
@@ -84,10 +96,11 @@ func TestPlace(t *testing.T) {
 
 func TestFits(t *testing.T) {
 	w := backendIntern
-	w.Never = []string{"Contoso", "PHP"}
+	w.Never, w.NeverAreas = []string{"Contoso", "PHP"}, []string{"security"}
 	for name, p := range map[string]posting.Posting{
 		"a company never wanted": {Title: "Backend Intern", Company: "Contoso GmbH", Countries: []string{"DE"}},
 		"a word never wanted":    {Title: "PHP Backend Intern", Company: "Acme", Countries: []string{"DE"}},
+		"work never wanted":      {Title: "Backend Security Intern", Company: "Acme", Countries: []string{"DE"}},
 		"another country":        {Title: "Backend Intern", Company: "Acme", Countries: []string{"FR"}},
 	} {
 		if w.Fits(&p) {

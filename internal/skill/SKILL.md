@@ -36,7 +36,7 @@ For `career`, give each entry the name of the `file` it comes from, and copy its
 
 For values that are long or hard to quote in the shell, use `--values -` and pass the JSON on standard input.
 
-To change an answer later, send a new one for the same question. It works the same way, with the same yes.
+To change an answer later, send a new one for the same question. It works the same way, with the same yes. The new one takes the place of the old one, so send all of it: `jobproof setup --show --json` has what stands now. "No security jobs" is `{"areas":["security"]}` for `never`, together with the `unpaid`, `words` and `areas` they had.
 
 When the user changed a resume file, or when an answer has `read_again`, run `jobproof setup --read-again --json`. It reads the same files again and changes nothing by itself: show `waiting` and go on as for `file` above.
 

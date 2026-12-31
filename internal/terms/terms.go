@@ -158,12 +158,14 @@ func contains(list []string, x string) bool {
 	return false
 }
 
+const general = "general"
+
 type Area struct{ ID, Label string }
 
 // Areas are offered in this order, so general stays last.
 var Areas = []Area{
 	{"backend", "Backend"}, {"frontend", "Frontend"}, {"fullstack", "Full-stack"}, {"ai", "AI and machine learning"},
-	{"data", "Data"}, {"cloud", "Cloud and DevOps"}, {"mobile", "Mobile"}, {"security", "Security"}, {"general", "Any software engineering"},
+	{"data", "Data"}, {"cloud", "Cloud and DevOps"}, {"mobile", "Mobile"}, {"security", "Security"}, {general, "Any software engineering"},
 }
 
 func AreaLabel(id string) string {
@@ -186,10 +188,43 @@ var areaRE = []struct {
 	{"mobile", pattern.MustCompile(`(?i)\b(mobile|ios|android|flutter|react native)\b`)},
 	{"cloud", pattern.MustCompile(`(?i)\b(cloud|devops|sre|site reliability|platform|infrastructure|kubernetes)\b`)},
 	{"data", pattern.MustCompile(`(?i)\b(data|analytics|bi|données|daten)\b`)},
-	{"security", pattern.MustCompile(`(?i)\b(security|cyber\s?security|cybersecurity|sécurité|sicherheit|appsec)\b`)},
+	{"security", pattern.MustCompile(`(?i)(\b(?:security|cyber\pL*|ciber\pL*|appsec|infosec|devsecops|pentest\pL*|penetration[\s-]?test\pL*|soc analyst\pL*|(?:it|ot|informations|daten|netzwerk)?[\s-]?sicherheit\pL*|informatiebeveiliging|sicurezza informatica|seguridad (?:informática|de la información))|sécurité)`)},
+}
+
+var notSecurity = pattern.MustCompile(`(?i)(security clearance|social security|sécurité sociale|sécurité fonctionnelle|funktionale[nr]? sicherheit|cyber[\s-]?(?:physi|physical)\pL*)`)
+
+// AreaNamed takes words that only name an area, such as "security jobs".
+func AreaNamed(words string) string {
+	words = strings.TrimSpace(aboutJobs.ReplaceAllString(words, ""))
+	for _, a := range Areas {
+		if a.ID != general && (strings.EqualFold(words, a.ID) || strings.EqualFold(words, a.Label)) {
+			return a.ID
+		}
+	}
+	for _, a := range areaRE {
+		if words != "" && strings.TrimSpace(a.re.ReplaceAllString(words, "")) == "" {
+			return a.id
+		}
+	}
+	return ""
+}
+
+var aboutJobs = pattern.MustCompile(`(?i)(^\s*(?:(?:i )?(?:don['’]t|do not) (?:want|like|show(?: me)?)\s+)?(?:(?:no|not|never|any|all|anything(?: (?:about|with|in))?)\s+)?|[\s-]+related\b|\s+(?:jobs?|work|roles?|positions?|internships?)\s*$)`)
+
+// About tells whether an area is a main part of a title. Three areas or more are a list
+// of what a company does, unless the role itself names this one.
+func About(title, area string) bool {
+	const mostTogether = 2
+	for _, part := range []string{Role(title), title} {
+		if in := AreasIn(part); len(in) <= mostTogether && slices.Contains(in, area) {
+			return true
+		}
+	}
+	return false
 }
 
 func AreasIn(title string) []string {
+	title = notSecurity.ReplaceAllString(title, " ")
 	var out []string
 	for _, a := range areaRE {
 		if a.re.MatchString(title) {
@@ -248,8 +283,8 @@ func Technical(title string) bool {
 
 func FindAreas(s string) []string {
 	out := AreasIn(s)
-	if pattern.MustCompile(`(?i)\b(any|general|software engineering|software engineer|everything|all)\b`).MatchString(s) && !contains(out, "general") {
-		out = append(out, "general")
+	if pattern.MustCompile(`(?i)\b(any|general|software engineering|software engineer|everything|all)\b`).MatchString(s) && !contains(out, general) {
+		out = append(out, general)
 	}
 	return out
 }

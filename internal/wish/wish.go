@@ -23,16 +23,17 @@ const (
 
 // Wish is the part of a profile that a search needs.
 type Wish struct {
-	Looking string   `json:"looking"`
-	Areas   []string `json:"areas"`
-	Places  []string `json:"places"`
-	Home    []string `json:"home"` // where the user lives, or may work without a permit
-	Never   []string `json:"never,omitempty"`
-	Since   string   `json:"since"` // the oldest day of a job that nobody confirms to be open
+	Looking    string   `json:"looking"`
+	Areas      []string `json:"areas"`
+	Places     []string `json:"places"`
+	Home       []string `json:"home"` // where the user lives, or may work without a permit
+	Never      []string `json:"never,omitempty"`
+	NeverAreas []string `json:"never_areas,omitempty"` // areas that the user never wants
+	Since      string   `json:"since"`                 // the oldest day of a job that nobody confirms to be open
 }
 
 func Of(u *profile.Profile, now time.Time) Wish {
-	w := Wish{Looking: u.Looking, Areas: u.Areas, Places: u.Places, Never: u.Rules.Never, Since: u.Rules.Since(now)}
+	w := Wish{Looking: u.Looking, Areas: u.Areas, Places: u.Places, Never: u.Rules.Never, NeverAreas: u.Rules.NeverAreas, Since: u.Rules.Since(now)}
 	for _, c := range append([]string{u.Country}, u.WorkIn...) {
 		if c != "" && !slices.Contains(w.Home, c) {
 			w.Home = append(w.Home, c)
@@ -59,6 +60,9 @@ func (w Wish) String() string {
 		}
 		parts = append(parts, strings.Join(places, ", "))
 	}
+	for _, a := range w.NeverAreas {
+		parts = append(parts, "no "+terms.AreaLabel(a))
+	}
 	return strings.Join(parts, " · ")
 }
 
@@ -68,7 +72,8 @@ func (w Wish) Fits(p *posting.Posting) bool {
 }
 
 func (w Wish) refuses(p *posting.Posting) bool {
-	return slices.ContainsFunc(w.Never, func(word string) bool { return quote.Names(p.Company+"\n"+p.Title, word) })
+	return slices.ContainsFunc(w.Never, func(word string) bool { return quote.Names(p.Company+"\n"+p.Title, word) }) ||
+		slices.ContainsFunc(w.NeverAreas, func(area string) bool { return terms.About(p.OwnTitle(), area) })
 }
 
 // Outdated is true for an old job that no employer confirms to be open.
@@ -132,6 +137,8 @@ func (w Wish) Order(address string) Order {
 	switch {
 	case !w.kind(words, "") || !terms.Technical(words):
 		return Skip
+	case slices.ContainsFunc(w.NeverAreas, func(area string) bool { return terms.About(words, area) }):
+		return Later
 	case terms.Software(words) && (w.any() || w.wants(terms.AreasIn(words))):
 		return First
 	}

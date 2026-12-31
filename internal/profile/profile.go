@@ -168,6 +168,7 @@ type Rules struct {
 	MonthsMargin  int      `yaml:"months_margin" json:"months_margin"`
 	NeverUnpaid   bool     `yaml:"never_unpaid" json:"never_unpaid"`
 	Never         []string `yaml:"never" json:"never"`
+	NeverAreas    []string `yaml:"never_areas,omitempty" json:"never_areas,omitempty"`
 	Order         string   `yaml:"order" json:"order"`
 }
 
@@ -252,6 +253,7 @@ const rulesHead = `# Your rules. Change them here or ask your agent to.
 # hide_after_days: older postings are hidden unless the employer still shows them.
 # months_margin: how far outside your months or length still counts as "ask first".
 # never: companies or words you don't want to see.
+# never_areas: kinds of work you don't want to see, such as security.
 # order: how lists are sorted: best, newest or score. "best" puts jobs older than hide_after_days last.
 `
 

@@ -111,6 +111,18 @@ func TestGraduation(t *testing.T) {
 	}
 }
 
+func TestWorkThatIsNeverWanted(t *testing.T) {
+	u := student()
+	u.Rules.NeverAreas = []string{"security"}
+	const text = "You follow security best practices."
+	if got := judge(u, posting.Posting{Title: "Backend Intern", Company: "Contoso Security", Text: text}).Warnings; len(got) != 0 {
+		t.Errorf("%v", got)
+	}
+	if got := judge(u, posting.Posting{Title: "Cloud Security Intern", Text: text}).Warnings; len(got) != 1 || got[0] != "Its title names Security, which you don't want" {
+		t.Errorf("%v", got)
+	}
+}
+
 func TestNeverMatchesWholeWords(t *testing.T) {
 	u := student()
 	u.Rules.Never = []string{"Meta", "C++"}
