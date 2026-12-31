@@ -45,6 +45,16 @@ const (
 	OneCompany Kind = "company"
 )
 
+// As is the site as the user says it is. A board doesn't get the name of the one company
+// whose jobs were read there.
+func (s Site) As(k Kind) Site {
+	if u := cleanURL(s.Link); u != nil && k == JobBoard && s.Kind == OneCompany {
+		s.Name = bare(u.Host)
+	}
+	s.Kind = k
+	return s
+}
+
 // Trial is what jobproof saw when it tried to search a site.
 type Trial struct {
 	Site Site
@@ -52,24 +62,37 @@ type Trial struct {
 	Read []*posting.Posting // the ones that were opened to be sure
 }
 
+// Caution is what the user has to look up, because only a person can read the terms of a site.
+func (t *Trial) Caution() string {
+	if t.Site.Way == BySystem {
+		return ""
+	}
+	return "Its robots.txt doesn't keep programs out, but its terms of use can. Look there before you add it."
+}
+
 func (t *Trial) String() string {
+	where := t.Site.Name
+	if u := cleanURL(t.Site.Link); u != nil && t.Site.Way != BySystem {
+		where = bare(u.Host)
+	}
 	switch t.Jobs {
 	case 0:
-		return "It works, but " + t.Site.Name + " has no open job right now."
+		return "It works, but " + where + " has no open job right now."
 	case 1:
-		return "It works. 1 job is on " + t.Site.Name + " now:"
+		return "It works. 1 job is on " + where + " now:"
 	}
-	return fmt.Sprintf("It works. %d jobs are on %s now. I opened these to be sure:", t.Jobs, t.Site.Name)
+	return fmt.Sprintf("It works. %d jobs are on %s now. I opened these to be sure:", t.Jobs, where)
 }
 
 var (
-	ErrShowAJob   = errors.New("I can't tell its jobs from its other pages. If that wasn't the link of one job, try with one")
-	ErrKeepsAway  = errors.New("the site asks programs not to read its jobs, in its robots.txt, so I leave it alone")
-	errNoAnswer   = errors.New("the site doesn't say right now what programs may read there. Try again later")
-	errTurnsAway  = errors.New("its job pages turn programs away, so I leave it alone")
-	errTooSlow    = errors.New("the site is too slow, so I stopped after two minutes")
-	errNoList     = errors.New("I found no list of its jobs that a program can read")
-	errEmptyPages = errors.New("its pages show nothing without a browser, and a search would have to open too many of them that way")
+	ErrShowAJob    = errors.New("I can't tell its jobs from its other pages. If that wasn't the link of one job, try with one")
+	ErrKeepsAway   = errors.New("the site asks programs not to read its jobs, in its robots.txt, so I leave it alone")
+	errNoAnswer    = errors.New("the site doesn't say right now what programs may read there. Try again later")
+	errTurnsAway   = errors.New("its job pages turn programs away, so I leave it alone")
+	errTooSlow     = errors.New("the site is too slow, so I stopped after two minutes")
+	errNoList      = errors.New("I found no list of its jobs that a program can read")
+	errOnlyNumbers = errors.New("it lists its jobs by number, without their titles, so I can't tell which are for you. Open a page there that shows the jobs you look for, and give me that link")
+	errEmptyPages  = errors.New("its pages show nothing without a browser, and a search would have to open too many of them that way")
 )
 
 // Try finds out how to search a site, from the link of one of its jobs or of its list
@@ -156,7 +179,7 @@ func (s *scout) try(ctx context.Context) (*Trial, error) {
 	if c := careersOf(last); err == nil && c != (careers{}) {
 		return s.tryCareers(ctx, c)
 	}
-	isJob := err == nil && job.Title != "" && (job.Status == posting.Open || job.Status == posting.Closed)
+	isJob := err == nil && job.Title != "" && !careersTitle.MatchString(job.Title) && (job.Status == posting.Open || job.Status == posting.Closed)
 	pages := []string{s.at.String()}
 	if isJob {
 		pages = above(s.at)
@@ -179,8 +202,11 @@ func (s *scout) try(ctx context.Context) (*Trial, error) {
 	}
 	patterns := []pattern{patternOf(s.at, all)}
 	if !isJob {
-		if patterns = guesses(under(s.at, all)); patterns == nil {
-			patterns = guesses(all)
+		patterns = guesses(under(s.at, all))
+		for _, p := range guesses(all) {
+			if !slices.Contains(patterns, p) {
+				patterns = append(patterns, p)
+			}
 		}
 		if patterns == nil {
 			return nil, s.nothing(all)
@@ -192,9 +218,11 @@ func (s *scout) try(ctx context.Context) (*Trial, error) {
 		if err == nil || ctx.Err() != nil || errors.Is(err, errTurnsAway) {
 			return t, err
 		}
-		outcome = err
+		if !errors.Is(outcome, errOnlyNumbers) {
+			outcome = err
+		}
 	}
-	if !isJob && !errors.Is(outcome, errEmptyPages) && !errors.Is(outcome, ErrKeepsAway) {
+	if !isJob && !errors.Is(outcome, errEmptyPages) && !errors.Is(outcome, ErrKeepsAway) && !errors.Is(outcome, errOnlyNumbers) {
 		outcome = s.nothing(all)
 	}
 	return nil, outcome
@@ -304,7 +332,7 @@ func (s *scout) keep(ctx context.Context, l listing) {
 // confirm takes the list with the most jobs, or the user's own page when that is a
 // search on the site, and opens a few of the jobs.
 func (s *scout) confirm(ctx context.Context, p pattern, isJob bool) (*Trial, error) {
-	var best listing
+	var best, titled listing
 	forbidden := false
 	for _, l := range s.lists {
 		forbidden = forbidden || slices.ContainsFunc(l.entries, func(e entry) bool { return p.fits(e.link) && !s.rules.allows(e.link) })
@@ -315,6 +343,15 @@ func (s *scout) confirm(ctx context.Context, p pattern, isJob bool) (*Trial, err
 				break
 			}
 		}
+		if !isJob && l.way == ByPage && titled.entries == nil && p.saysWork(l.entries) {
+			titled = l
+		}
+	}
+	if len(best.entries) > mostOfASite && best.entries[0].day == "" && !p.saysWork(best.entries) {
+		if titled.entries == nil {
+			return nil, errOnlyNumbers
+		}
+		best = titled
 	}
 	if len(best.entries) == 0 {
 		if forbidden {
@@ -515,7 +552,7 @@ func (r *Reader) searchSite(ctx context.Context, w wish.Wish, s Site, known []st
 func worthReading(all []entry, w wish.Wish, p pattern) []entry {
 	var first, later []entry
 	for _, e := range all {
-		words := e.words + " " + p.words(e.link)
+		words := p.wordsOf(e)
 		switch order := w.Order(words); {
 		case order == wish.First:
 			first = append(first, e)
@@ -527,6 +564,19 @@ func worthReading(all []entry, w wish.Wish, p pattern) []entry {
 }
 
 // jobOf returns a job without a text when the page isn't one.
+func (p pattern) wordsOf(e entry) string { return e.words + " " + p.words(e.link) }
+
+// saysWork tells whether a list shows what most of its jobs are about.
+func (p pattern) saysWork(all []entry) bool {
+	named := 0
+	for _, e := range all {
+		if realWords.MatchString(p.wordsOf(e)) {
+			named++
+		}
+	}
+	return 2*named > len(all)
+}
+
 func (r *Reader) jobOf(ctx context.Context, s Site, e entry) (*posting.Posting, error) {
 	p, how, err := r.jobPage(ctx, e.link)
 	if err != nil {

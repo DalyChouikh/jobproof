@@ -181,8 +181,7 @@ func (a *adding) take(value string) tea.Cmd {
 		a.askLink("")
 		return nil
 	case a.trial != nil:
-		site := a.trial.Site
-		site.Kind = source.Kind(value)
+		site := a.trial.Site.As(source.Kind(value))
 		return change(a.env, func(s *search.Sources) (string, error) {
 			name, err := s.Add(site)
 			return "Added. I look for jobs on " + name + " from now on.", err
@@ -234,6 +233,9 @@ func (a *adding) found(width int) string {
 	lines := []string{a.look.item(a.look.good.Render("✓"), t.String(), width)}
 	for _, p := range t.Read {
 		lines = append(lines, "  "+a.look.dim.Render(short("· "+joined(p.Title, p.Company, p.Location), width-margin)))
+	}
+	if c := t.Caution(); c != "" {
+		lines = append(lines, "", a.look.hint(c, width))
 	}
 	return strings.Join(lines, "\n")
 }

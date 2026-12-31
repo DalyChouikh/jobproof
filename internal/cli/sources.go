@@ -95,9 +95,7 @@ func (a *App) addSource(s *search.Sources, link string, kind source.Kind) error 
 	}
 	name := t.Site.Name
 	if kind != "" {
-		site := t.Site
-		site.Kind = kind
-		if name, err = s.Add(site); err != nil {
+		if name, err = s.Add(t.Site.As(kind)); err != nil {
 			return err
 		}
 	}
@@ -106,7 +104,7 @@ func (a *App) addSource(s *search.Sources, link string, kind source.Kind) error 
 		for _, p := range t.Read {
 			read = append(read, map[string]any{"title": p.Title, "company": p.Company, "location": p.Location, "url": p.URL})
 		}
-		return a.write(map[string]any{"name": name, "url": t.Site.Link, "looks_like": t.Site.Kind, "jobs": t.Jobs, "read": read, "saved": kind != ""})
+		return a.write(map[string]any{"name": name, "url": t.Site.Link, "looks_like": t.Site.Kind, "jobs": t.Jobs, "read": read, "caution": t.Caution(), "saved": kind != ""})
 	}
 	fmt.Fprintln(a.Out, t)
 	for _, p := range t.Read {
@@ -115,6 +113,9 @@ func (a *App) addSource(s *search.Sources, link string, kind source.Kind) error 
 	if kind != "" {
 		fmt.Fprintf(a.Out, "Added. I look for jobs on %s from now on.\n", name)
 		return nil
+	}
+	if c := t.Caution(); c != "" {
+		fmt.Fprintln(a.Out, c)
 	}
 	fmt.Fprintf(a.Out, "It isn't added yet. A job board, or the website of one company?\n  jobproof sources add %s --as board\n  jobproof sources add %[1]s --as company\n", link)
 	return nil

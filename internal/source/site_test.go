@@ -124,6 +124,52 @@ func TestTryKeepsTheUsersOwnSearch(t *testing.T) {
 	}
 }
 
+// numberedBoard is a big board that names no job in its addresses.
+func numberedBoard(day string) map[string]answer {
+	var all strings.Builder
+	for i := range mostOfASite + 10 {
+		fmt.Fprintf(&all, "<url><loc>%s/job/%08x</loc>%s</url>", jobs, 500+i, day)
+	}
+	return map[string]answer{
+		"/sitemap.xml":   says("<urlset><url><loc>" + jobs + "/jobs/java</loc></url><url><loc>" + jobs + "/jobs/vienna-7</loc></url>" + all.String() + "</urlset>"),
+		"/":              says(`<a href="/jobs">Jobs</a>`),
+		"/jobs":          says(`<a href="/jobs/java">Java</a><a href="/jobs/vienna-7">Vienna</a><a href="/job/000001f4">Backend Internship at Acme</a><a href="/job/000001f5">Data Engineer at Contoso</a>`),
+		"/jobs/java":     says(`<h1>Java Jobs in Vienna</h1><p>We offer the best. Requirements: Java. ` + long + `</p><button>Apply</button><a href="/jobs/vienna-7">Vienna</a><a href="/job/000001f4">Backend Internship at Acme</a><a href="/job/000001f6">Java Developer at Fabrikam</a>`),
+		"/job/000001f4":  adOf("Backend Internship", "Acme"),
+		"/job/000001f5":  adOf("Data Engineer", "Contoso"),
+		"/job/000001f6":  adOf("Java Developer", "Fabrikam"),
+		"/jobs/vienna-7": says("<p>Jobs in Vienna</p>"),
+		"/job/00000200":  adOf("Cook", "Tailspin"),
+	}
+}
+
+func TestTryASiteThatOnlyNumbersItsJobs(t *testing.T) {
+	for _, page := range []string{"/jobs", "/jobs/java"} {
+		got, err, _ := try(numberedBoard(""), jobs+page)
+		if err != nil || got.Site.Way != ByPage || got.Site.At != jobs+page || got.Site.Jobs != "/job/*" || got.Jobs != 2 {
+			t.Errorf("%s: %+v %v", page, got, err)
+		}
+	}
+	for _, page := range []string{"/", "/job/000001f4"} {
+		if _, err, _ := try(numberedBoard(""), jobs+page); !errors.Is(err, errOnlyNumbers) {
+			t.Errorf("%s: %v", page, err)
+		}
+	}
+	if got, err, _ := try(numberedBoard("<lastmod>2026-12-20</lastmod>"), jobs+"/job/000001f4"); errors.Is(err, errOnlyNumbers) {
+		t.Errorf("the newest can be read first: %+v %v", got, err)
+	}
+}
+
+func TestABoardIsNotCalledAfterOneCompany(t *testing.T) {
+	tried := Site{Name: "Acme", Link: jobs, Kind: OneCompany}
+	if got := tried.As(JobBoard); got.Name != "jobs.example.com" || got.Kind != JobBoard {
+		t.Errorf("%+v", got)
+	}
+	if got := tried.As(OneCompany); got != tried {
+		t.Errorf("%+v", got)
+	}
+}
+
 func TestTryAJobSystem(t *testing.T) {
 	r, _ := lists(map[string]map[string]answer{
 		"jobs.example.com": {"/robots.txt": status(404), "/": says(`<iframe src="https://jobs.lever.co/acme"></iframe><p>Jobs</p>`)},

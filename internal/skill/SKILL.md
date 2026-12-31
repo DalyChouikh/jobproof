@@ -50,7 +50,7 @@ When the user changed a resume file, or when an answer has `read_again`, run `jo
 4. This is a quick check without reading the whole ad. When the user likes a job, go on with "Check a job" and its `url`, which also puts it in their list. When they don't want it, do the same and then `jobproof set <job> skipped --json`, so that it doesn't come back.
 
 **Another site to look in.** When the user names a site, or when `check` returns `new_source`, tell the user the verdict first, then ask once if jobproof should look for jobs on that site too. After a yes:
-1. `jobproof sources add "<link>" --json` tries it and saves nothing. The link can be the site's list of jobs, a search made there, or one job. Show `jobs` and `read`, or the `error` as it is. If it fails, don't look for a way around it.
+1. `jobproof sources add "<link>" --json` tries it and saves nothing. The link can be the site's list of jobs, a search made there, or one job. Show `jobs`, `read` and `caution`, or the `error` as it is. If it fails, don't look for a way around it.
 2. Ask what the site is: a job board, with jobs of many companies, or the website of one company. `looks_like` is only a guess.
 3. Save it with the user's answer: the same command with `--as board` or `--as company`.
 
