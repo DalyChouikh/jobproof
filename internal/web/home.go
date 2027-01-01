@@ -10,6 +10,7 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/disk"
 	"github.com/DalyChouikh/jobproof/internal/profile"
+	"github.com/DalyChouikh/jobproof/internal/sentence"
 	"github.com/DalyChouikh/jobproof/internal/setup"
 	"github.com/DalyChouikh/jobproof/internal/wish"
 )
@@ -64,7 +65,10 @@ func (s *server) start(context.Context, None) (Start, error) {
 	out := Start{Version: s.env.Version, SetupDone: session.Finished(), Opens: session.Opens(), Look: s.look()}
 	if out.SetupDone {
 		p := session.Profile()
-		out.LookingFor, out.AI = wish.Of(p, s.env.Now()).Parts(), s.reader(p.AI)
+		for _, part := range wish.Of(p, s.env.Now()).Parts() {
+			out.LookingFor = append(out.LookingFor, sentence.Capital(part))
+		}
+		out.AI = s.reader(p.AI)
 	}
 	return out, nil
 }

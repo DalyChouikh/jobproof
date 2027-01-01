@@ -23,7 +23,7 @@ export function Lead({ job }: { job: Listed }) {
         <p className="answer">
           <Mark of={job.verdict!} />
           <span>
-            <b>{verdicts[job.verdict!].long}.</b> {job.reason?.why}
+            <b>{verdicts[job.verdict!].long}.</b> {job.catch ?? job.reason?.why}
           </span>
         </p>
         <div className="tools">

@@ -27,7 +27,8 @@ function since(at: string): string {
 export const describe = (start?: Start) => start?.lookingFor.join('. ') ?? ''
 
 export function summary(found: Found): string {
-  const mine = found.alreadyMine ? ` ${found.alreadyMine} more are already in your jobs.` : ''
+  const known = found.alreadyMine
+  const mine = known ? ` ${known} more ${known === 1 ? 'is' : 'are'} already in your jobs.` : ''
   return `Found ${since(found.oldestAnswer)}.${mine}`
 }
 
@@ -74,9 +75,10 @@ export function Search() {
     )
   }
   const [first] = shelves
-  const best = first?.level === 'can_apply' && !picks ? first.jobs[0] : undefined
+  const best =
+    first?.level === 'can_apply' && !picks ? (first.jobs.find(job => !job.catch) ?? first.jobs[0]) : undefined
   const rest = best
-    ? shelves.map(shelf => (shelf === first ? { ...shelf, jobs: shelf.jobs.slice(1) } : shelf))
+    ? shelves.map(shelf => (shelf === first ? { ...shelf, jobs: shelf.jobs.filter(job => job !== best) } : shelf))
     : shelves
   return (
     <>
