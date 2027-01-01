@@ -437,6 +437,29 @@ func TestKeepsTrackOfMyJobs(t *testing.T) {
 	}
 }
 
+func TestClosesAJobBeforeTheBrowserWentBack(t *testing.T) {
+	t.Parallel()
+	w := openWindow(t, size{1280, 800, false})
+	w.findJobs()
+	w.press("Ask first")
+	w.press("DevOps Intern")
+	w.do(chromedp.Evaluate[chromedp.Void]("history.back = () => void setTimeout(() => History.prototype.back.call(history), 300)"))
+	w.do(chromedp.KeyEvent(kb.Escape))
+	w.shortcut("/")
+	w.do(chromedp.KeyEvent("platform"))
+	if !w.is("document.activeElement.value === 'platform'") {
+		t.Error("loses what the user types")
+	}
+	w.do(chromedp.KeyEvent(kb.Enter))
+	w.press("Platform Engineering Intern")
+	w.expect(".paper h2", "Platform Engineering Intern")
+	w.do(chromedp.Poll[chromedp.Void]("!location.hash.includes('DevOps') && history.state.startsWith('#/search')"))
+	w.settle()
+	w.expect(".paper h2", "Platform Engineering Intern")
+	w.key(kb.Escape)
+	w.do(chromedp.WaitNotPresent(chromedp.CSS(".paper")))
+}
+
 func TestChecksAJob(t *testing.T) {
 	t.Parallel()
 	w := openWindow(t, size{1280, 800, false})

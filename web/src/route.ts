@@ -42,9 +42,21 @@ function write({ tab, ...rest }: Route): string {
 
 const changed = new EventTarget()
 let route = read(location.hash)
-addEventListener('popstate', () => {
-  route = read(location.hash)
+let goingBack = false
+
+function show(next: Route): void {
+  route = next
   changed.dispatchEvent(new Event('change'))
+}
+
+addEventListener('popstate', () => {
+  const wanted = goingBack ? route : undefined
+  const arrived = read(location.hash)
+  goingBack = false
+  if (!wanted) return show(arrived)
+  if (write(wanted) === write(arrived)) return
+  route = arrived
+  go(wanted)
 })
 
 /** Something lies over the lists: a job, or the setup. */
@@ -55,17 +67,24 @@ export const isInside = ({ job, make, text }: Route) => !!job && (make !== undef
 
 const depth = (at: Route) => Number(!!at.part) + Number(isOpen(at)) + Number(isInside(at))
 
-/** The browser's own back button goes one level up, and not through everything seen on this one. */
+/**
+ * The browser's own back button goes one level up, and not through everything seen on this one.
+ * The browser goes back later than it is told to, so its history catches up with the page.
+ */
 export function go(next: Route): void {
+  if (!goingBack) record(next)
+  show(next)
+}
+
+function record(next: Route): void {
   const deeper = depth(next) - depth(route)
-  const here = write(route)
   const there = write(next)
-  if (deeper < 0 && history.state === there) return history.back()
-  route = next
-  if (deeper > 0) history.pushState(here, '', there)
+  if (deeper < 0 && history.state === there) {
+    goingBack = true
+    history.back()
+  } else if (deeper > 0) history.pushState(write(route), '', there)
   else if (depth(next)) history.replaceState(history.state, '', there)
   else history.pushState(null, '', there)
-  changed.dispatchEvent(new Event('change'))
 }
 
 const watch = (tell: () => void) => {
