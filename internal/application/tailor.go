@@ -1,7 +1,10 @@
 package application
 
 import (
+	"context"
+	"errors"
 	"slices"
+	"strings"
 
 	"github.com/DalyChouikh/jobproof/internal/ask"
 	"github.com/DalyChouikh/jobproof/internal/check"
@@ -35,28 +38,75 @@ const (
 	twoPages = "2"
 )
 
-// Tailoring asks what goes into a resume for one job. Its first question is what to do
-// at all, with one of the values above.
-type Tailoring struct {
-	*ask.Questions
-	Choice resume.Choice
-	By     string // writes the headline and the summary: an AI, or ByMe
+const topHint = "The headline in the first line, then an empty line, then the summary: three lines at most."
+
+// tailoring asks what goes into a resume for one job.
+type tailoring struct {
+	*Flow
+	choice resume.Choice
+	by     string // writes the headline and the summary: an AI, or ByMe
 	last   resume.Choice
+	top    *Piece
+	over   bool // the user's own changes in the last one may go
+	opens  bool
 	desk   *Desk
 	file   *Case
 }
 
-// Tailor offers to open files only where that works.
-func (d *Desk) Tailor(c *Case, opens bool) *Tailoring {
-	t := &Tailoring{Choice: c.Choice(), desk: d, file: c}
-	t.last = t.Choice
-	whether := ask.Question{Field: func() *ask.Field { return c.whether(opens) }, Take: func([]string) error { return nil }}
-	t.Questions = ask.InOrder(whether, d.AskName(c.Profile, c.Reach(), false), d.AskReach(c.Profile, c.Reach(), false), t.entries(), t.skills(), t.pages(), t.top())
-	return t
+// Tailor goes from which resume to send to the files of one for this job. It offers to
+// open files only where that works.
+func (d *Desk) Tailor(c *Case, opens bool) *Flow {
+	t := &tailoring{choice: c.Choice(), opens: opens, desk: d, file: c}
+	t.last = t.choice
+	questions := ask.InOrder(d.AskName(c.Profile, c.Reach(), false), d.AskReach(c.Profile, c.Reach(), false), t.entries(), t.skills(), t.pages(), t.askTop())
+	t.Flow = &Flow{questions: questions, finish: t.fillTop, before: func() { t.whether(MakeOne) }, own: func() *OwnFile { return c.OwnResume }, mine: c.ResumePath}
+	t.whether("")
+	return t.Flow
 }
 
-// ResumeNote says which resume this job has or needs.
-func (c *Case) ResumeNote() string {
+// whether asks what to do about the resume for this job.
+func (t *tailoring) whether(picked string) {
+	field := t.file.whether(t.opens)
+	field.Picked = []string{picked}
+	t.ask(field, func(value string) error {
+		switch value {
+		case MakeOne:
+			if own := t.file.OwnResume; own != nil && own.Changed() && !t.over {
+				t.replaceMine(func() error {
+					t.side = nil
+					return nil
+				}, func() { t.whether(MakeOne) })
+				return nil
+			}
+			t.side = nil
+		case RemoveIt:
+			back := func() { t.whether(RemoveIt) }
+			t.sure(t.file.OwnResume.askRemove(), t.remove, back, back)
+		default:
+			t.end("")
+		}
+		return nil
+	}, nil)
+}
+
+func (t *tailoring) remove() error {
+	err := t.desk.RemoveResume(t.file, true)
+	if err == nil {
+		t.end("Removed the resume for this job.")
+	}
+	return err
+}
+
+// replaceMine protects what the user wrote into the file that jobproof made.
+func (t *tailoring) replaceMine(yes func() error, back func()) {
+	t.sure(askOver("Make a new one in its place?"), func() error {
+		t.over = true
+		return yes()
+	}, back, back)
+}
+
+// resumeNote says which resume this job has or needs.
+func (c *Case) resumeNote() string {
 	if m := c.OwnResume; m != nil {
 		return "You made one for this job on " + when.InWords(m.Day()) + ": " + m.Name()
 	}
@@ -85,44 +135,41 @@ func (c *Case) whether(opens bool) *ask.Field {
 
 func (c *Case) aboutOwn(opens bool) *ask.Field {
 	own := c.OwnResume
-	f := &ask.Field{Ask: "You have a resume for this job", Hint: c.ResumeNote(), Options: []ask.Option{{Value: Done, Label: "Good, I send that one"}}}
-	if own.Changed {
+	f := &ask.Field{Ask: "You have a resume for this job", Hint: c.resumeNote(), Options: []ask.Option{{Value: Done, Label: "Good, I send that one"}}}
+	if own.Changed() {
 		f.Hint += ". You changed it yourself since then."
 	}
 	if opens {
-		if own.PDF != "" {
-			f.Options = append(f.Options, ask.Option{Value: OpenPDF, Label: "Look at the PDF"})
-		}
-		f.Options = append(f.Options, ask.Option{Value: OpenWord, Label: "Change it in Word"})
+		f.Options = append(f.Options, openMade(own.PDF)...)
 	}
 	f.Options = append(f.Options, ask.Option{Value: MakeOne, Label: "Make a new one in its place"}, ask.Option{Value: RemoveIt, Label: "Remove it"})
 	return f
 }
 
-func (t *Tailoring) entries() ask.Question {
+func (t *tailoring) entries() ask.Question {
 	return ask.Question{
 		Field: func() *ask.Field {
 			hint := "I picked what fits this job best. Each line stays as you wrote it."
 			if n := t.file.Need.Send; n != "" {
 				hint = "I keep the order and the headings of " + n + ", and picked what fits this job best. Each line stays as you wrote it."
 			}
-			return &ask.Field{Ask: "What goes in?", Hint: hint, Many: true, Options: entries(t.file), Picked: t.Choice.Entries}
+			return &ask.Field{Ask: "What goes in?", Hint: hint, Many: true, Options: entries(t.file), Picked: t.choice.Entries}
 		},
 		Take: func(v []string) error {
-			t.Choice.Entries = v
+			t.choice.Entries = v
 			return nil
 		},
 	}
 }
 
-func (t *Tailoring) skills() ask.Question {
+func (t *tailoring) skills() ask.Question {
 	return ask.Question{
 		Field: func() *ask.Field {
 			all := t.file.Plan().Skills()
 			if len(all) == 0 {
 				return nil
 			}
-			f := &ask.Field{Ask: "Which skills do you show?", Hint: "Leave out what you wouldn't want a question about.", Many: true, Optional: true, Picked: t.Choice.Skills}
+			f := &ask.Field{Ask: "Which skills do you show?", Hint: "Leave out what you wouldn't want a question about.", Many: true, Optional: true, Picked: t.choice.Skills}
 			for _, s := range all {
 				label := s
 				if slices.Contains(t.file.Need.Absent, s) {
@@ -133,25 +180,25 @@ func (t *Tailoring) skills() ask.Question {
 			return f
 		},
 		Take: func(v []string) error {
-			t.Choice.Skills = v
+			t.choice.Skills = v
 			return nil
 		},
 	}
 }
 
-func (t *Tailoring) pages() ask.Question {
+func (t *tailoring) pages() ask.Question {
 	return ask.Question{
 		Field: func() *ask.Field {
 			picked := twoPages
-			if t.Choice.Pages == 1 {
+			if t.choice.Pages == 1 {
 				picked = onePage
 			}
 			return &ask.Field{Ask: "How long may it be?", Hint: "What fits this job least goes first when there is no room.", Options: []ask.Option{{Value: twoPages, Label: "Two pages at most"}, {Value: onePage, Label: "One page"}}, Picked: []string{picked}}
 		},
 		Take: func(v []string) error {
-			t.Choice.Pages = resume.MostPages
+			t.choice.Pages = resume.MostPages
 			if v[0] == onePage {
-				t.Choice.Pages = 1
+				t.choice.Pages = 1
 			}
 			return nil
 		},
@@ -159,7 +206,7 @@ func (t *Tailoring) pages() ask.Question {
 }
 
 // top asks for the headline and the summary, the only words that aren't the user's lines.
-func (t *Tailoring) top() ask.Question {
+func (t *tailoring) askTop() ask.Question {
 	return ask.Question{
 		Field: func() *ask.Field {
 			own := t.file.Plan().Sheet
@@ -188,45 +235,89 @@ func (t *Tailoring) top() ask.Question {
 			if len(ais) > 0 {
 				f.Hint += " An AI gets the ad and the facts of what you picked, not your name or your contact. I check what it writes, and you see it before it goes in." + caution
 			}
-			if t.By != "" {
-				picked = t.By
+			if t.by != "" {
+				picked = t.by
 			}
 			f.Picked = []string{picked}
 			return f
 		},
 		Take: func(v []string) error {
-			t.By = v[0]
+			t.by = v[0]
 			return nil
 		},
 	}
 }
 
-// Fill puts a headline and a summary in that are written already. It returns false when
-// an AI or the user has to write them first.
-func (t *Tailoring) Fill() bool {
-	own, c := t.file.Plan().Sheet, &t.Choice
+// fillTop gets the headline and the summary the way the user wants them.
+func (t *tailoring) fillTop() error {
+	own, c := t.file.Plan().Sheet, &t.choice
 	c.Headline, c.Summary, c.TopBy, c.Confirmed = "", "", "", nil
-	switch t.By {
+	switch t.by {
 	case Nobody:
 	case fromOwn:
 		c.Headline, c.Summary = own.Headline, own.Summary
 	case fromLast:
 		c.Headline, c.Summary, c.TopBy, c.Confirmed = t.last.Headline, t.last.Summary, t.last.TopBy, t.last.Confirmed
+	case ByMe:
+		if t.top == nil {
+			start := *c
+			start.Headline, start.Summary = own.Headline, own.Summary
+			t.top = t.file.TopPiece(start)
+		}
+		t.changeTop(t.Flow.last)
+		return nil
 	default:
-		return false
+		return t.draftTop()
 	}
-	return true
+	t.make()
+	return nil
 }
 
-// OwnTop is where the user starts to write a headline and a summary.
-func (t *Tailoring) OwnTop() *Piece {
-	start, own := t.Choice, t.file.Plan().Sheet
-	start.Headline, start.Summary = own.Headline, own.Summary
-	return t.file.TopPiece(start)
+func (t *tailoring) draftTop() error {
+	by, err := check.Choose(t.desk.Agents, t.by, t.file.Profile.AI.Models)
+	if err != nil {
+		return err
+	}
+	order := t.file.Top(t.choice)
+	t.work(Task{Says: by.Label() + " is writing a headline and a summary", Hint: aiNeedsAWhile, By: by.Label()}, func(ctx context.Context) (func() error, error) {
+		p, err := t.file.Draft(ctx, order, by)
+		return func() error { return t.review(p, "") }, err
+	})
+	return nil
 }
 
-// AskTop asks for a yes to a headline and a summary, after the check looked at them.
-func (t *Tailoring) AskTop(found []writing.Finding) *ask.Field {
+// review asks for a yes to a headline and a summary, after the check looked at them.
+func (t *tailoring) review(p *Piece, picked string) error {
+	found, err := t.file.Check(p)
+	if err != nil {
+		return err
+	}
+	t.top = p
+	field := t.askYes(found)
+	field.Picked = []string{picked}
+	t.ask(field, func(value string) error {
+		switch value {
+		case ChangeTop:
+			t.changeTop(func() { _ = t.review(p, ChangeTop) })
+			return nil
+		case WriteAgain:
+			return t.draftTop()
+		case LeaveTopOut:
+			t.by = Nobody
+			return t.fillTop()
+		}
+		for _, f := range writing.Fixes(found) {
+			p.Confirm(f.Words)
+		}
+		t.choice = p.WithTop(t.choice)
+		t.make()
+		return nil
+	}, t.Flow.last)
+	t.Top = &Top{p, found}
+	return nil
+}
+
+func (t *tailoring) askYes(found []writing.Finding) *ask.Field {
 	use, change := ask.Option{Value: UseTop, Label: "Yes, use it"}, ask.Option{Value: ChangeTop, Label: "Change it"}
 	f := &ask.Field{Ask: "Is that right?", Options: []ask.Option{use, change}}
 	if writing.ToFix(found) > 0 {
@@ -234,44 +325,63 @@ func (t *Tailoring) AskTop(found []writing.Finding) *ask.Field {
 		f.Ask, f.Hint = "What now?", "I can't find this in what you told me. Use it only if you could prove it in an interview."
 		f.Options = []ask.Option{change, use}
 	}
-	if t.By != ByMe {
+	if t.by != ByMe {
 		f.Options = append(f.Options, ask.Option{Value: WriteAgain, Label: "Let the AI write it again"})
 	}
 	f.Options = append(f.Options, ask.Option{Value: LeaveTopOut, Label: "Leave both out"})
 	return f
 }
 
-// UseTop takes them, with the user's word for what the check couldn't prove.
-func (t *Tailoring) UseTop(top *Piece, found []writing.Finding) {
-	for _, f := range writing.Fixes(found) {
-		top.Confirm(f.Words)
-	}
-	t.Choice = top.WithTop(t.Choice)
+func (t *tailoring) changeTop(back func()) {
+	before := t.top
+	t.ask(&ask.Field{Ask: "Your headline and your summary", Hint: topHint, Input: ask.Pages, Picked: []string{strings.TrimSpace(before.Text)}}, func(text string) error {
+		p := *before
+		p.Text = strings.TrimSpace(text)
+		return t.review(&p, "")
+	}, back)
 }
 
-// Ready says who wrote what in the finished resume.
-func (t *Tailoring) Ready() string {
-	if t.Choice.TopBy != "" {
-		return "Your resume for this job is ready. " + t.Choice.TopBy + " wrote the headline and the summary, and every other line is your own."
+func (t *tailoring) make() {
+	t.work(Task{Says: "Making your resume"}, func(ctx context.Context) (func() error, error) {
+		made, err := t.desk.Resume(ctx, t.file, t.choice, t.over)
+		if errors.Is(err, ErrChanged) {
+			return func() error {
+				t.replaceMine(func() error {
+					t.make()
+					return nil
+				}, t.Flow.last)
+				return nil
+			}, nil
+		}
+		return func() error {
+			t.show(&Files{made, t.ready(), writing.UserTips(writing.Summary)}, t.opens)
+			return nil
+		}, err
+	})
+}
+
+// ready says who wrote what in the finished resume.
+func (t *tailoring) ready() string {
+	if t.choice.TopBy != "" {
+		return "Your resume for this job is ready. " + t.choice.TopBy + " wrote the headline and the summary, and every other line is your own."
 	}
 	return "Your resume for this job is ready. Every line is your own."
 }
 
-// AskOver protects what the user wrote into a file that jobproof made.
-func AskOver(question string) *ask.Field {
+func askOver(question string) *ask.Field {
 	return ask.Sure(question, "You changed the Word file yourself after I made it. Your changes are gone then.", "No, keep my file", "Yes, my changes may go")
 }
 
-func (f *OwnFile) AskRemove() *ask.Field {
-	hint := "This deletes " + f.Both() + "."
-	if f.Changed {
+func (f *OwnFile) askRemove() *ask.Field {
+	hint := "This deletes " + f.both() + "."
+	if f.Changed() {
 		hint += " You changed the Word file yourself, and your changes are gone then."
 	}
 	return ask.Sure("Remove the resume for this job?", hint, "No, keep it", "Yes, delete the files")
 }
 
-// Both names the Word file and its PDF.
-func (f *OwnFile) Both() string {
+// both names the Word file and its PDF.
+func (f *OwnFile) both() string {
 	if f.PDF == "" {
 		return f.Name()
 	}

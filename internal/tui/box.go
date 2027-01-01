@@ -41,12 +41,19 @@ func (b *box) next() string {
 	return "enter"
 }
 
+func (b *box) text() string { return strings.TrimSpace(b.area.Value()) }
+
+// changed is only about long texts, because a short answer is soon typed again.
+func (b *box) changed() bool {
+	return b.lines && len(b.field.Picked) > 0 && b.text() != strings.TrimSpace(b.field.Picked[0])
+}
+
 func (b *box) update(msg tea.Msg) (values []string, done bool) {
 	switch m := msg.(type) {
 	case tea.KeyPressMsg:
 		b.error = ""
 		if m.String() == b.next() {
-			value := strings.TrimSpace(b.area.Value())
+			value := b.text()
 			if err := b.field.Check([]string{value}); err != nil {
 				b.error = said(err.Error())
 				return nil, false

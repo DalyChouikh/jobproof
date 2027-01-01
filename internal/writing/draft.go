@@ -324,3 +324,14 @@ func ToFix(found []Finding) (n int) {
 func Fixes(found []Finding) []Finding {
 	return slices.DeleteFunc(slices.Clone(found), func(f Finding) bool { return !f.Fix })
 }
+
+// Confirmable are the words that only the user can vouch for.
+func Confirmable(found []Finding) []string {
+	var out []string
+	for _, f := range ForTheWriter(Fixes(found)) {
+		if f.Words != "" && !slices.Contains(out, f.Words) {
+			out = append(out, f.Words)
+		}
+	}
+	return out
+}

@@ -45,11 +45,6 @@ func (a *asking) turn() bool {
 	return true
 }
 
-func (a *asking) last() {
-	a.questions.Last()
-	a.turn()
-}
-
 // answer returns finished after the last question, and back before the first one.
 func (a *asking) answer(msg tea.Msg) (finished, back bool, err error) {
 	if isEscape(msg) {

@@ -118,8 +118,10 @@ func InOrder(list ...Question) *Questions {
 // Field returns nil after the last question.
 func (q *Questions) Field() *Field { return q.field }
 
-// First is true while the first question is still open.
-func (q *Questions) First() bool { return q.at == 0 }
+// First is true while nothing was asked before.
+func (q *Questions) First() bool {
+	return !slices.ContainsFunc(q.list[:min(max(q.at, 0), len(q.list))], func(x Question) bool { return x.Field() != nil })
+}
 
 func (q *Questions) Take(values []string) error {
 	if err := q.field.Check(values); err != nil {
