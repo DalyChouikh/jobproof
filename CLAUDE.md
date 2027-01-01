@@ -37,7 +37,8 @@ Subjects are `type: what changed`, in the imperative, because the release change
 - The source is in `web/` and the built page in `internal/web/page/`. Build it and commit both together, because `go install` runs no npm.
 - `web/src/api.ts` is made from the Go types: `go test ./internal/web -update`.
 - **Glass is for controls, paper is for content.** Glass never lies on glass.
-- Sizes come from `web/src/style/tokens.css`: space in steps of 4, a few text sizes, one accent. Blue is for what the user can do, and yellow only marks the sentence that proves something.
+- **Items never touch.** Rows, buttons, tabs and cards stand at least 8 px apart, across and down, also when two of them are filled at once.
+- Sizes come from `web/src/style/tokens.css`: space in steps of 8, with 4 only inside one small control, a few text sizes, one accent. Blue is for what the user can do, and yellow only marks the sentence that proves something.
 - Verdicts are the pen marks plus words, never a coloured badge.
 - A question keeps its title and its buttons in view, and has one scrollbar at most.
 - A list that grows with the user's data or AI comes in pages, with what they most likely want first.

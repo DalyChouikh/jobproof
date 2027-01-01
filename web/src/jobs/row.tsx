@@ -6,6 +6,7 @@ import { Mark, verdicts } from '../ui/marks'
 import { quick, Tick, useNarrow, useTouch } from '../ui/parts'
 import { keyOf, whereOf } from './lists'
 
+const gap = 8
 const revealed = 160
 const longPress = 480
 const flick = 400
@@ -56,7 +57,11 @@ export const Row = memo(function Row({ job, mixed, picked, onOpen, onPick, onSta
   const blocked = job.reason && job.verdict !== 'can_apply' ? `${job.reason.check}: ${job.reason.why}` : ''
   const first = job.verdict === 'cant_apply' ? blocked : (job.catch ?? blocked)
   return (
-    <motion.li className={swipes ? 'row swipes' : 'row'} exit={{ opacity: 0, height: 0 }} transition={quick}>
+    <motion.li
+      className={swipes ? 'row swipes' : 'row'}
+      exit={{ opacity: 0, height: 0, marginBottom: -gap }}
+      transition={quick}
+    >
       {swipes && (
         <motion.div className="swiped" style={{ visibility }} aria-hidden="true">
           <button
