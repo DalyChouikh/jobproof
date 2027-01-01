@@ -147,7 +147,7 @@ function Home() {
         <div className="fade" />
         {!narrow && (
           <div className="brand">
-            <span>job</span>proof
+            job<span>proof</span>
           </div>
         )}
         <div className="sheetless">
