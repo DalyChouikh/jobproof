@@ -118,7 +118,7 @@ func (c Choosing) whichAI() *ask.Field {
 
 func (a AI) AskModel() *ask.Field {
 	f := &ask.Field{Ask: "Which model should " + a.Name() + " use?", Picked: []string{a.Model.ID}}
-	for _, m := range a.WithOwnModel() {
+	for _, m := range newestFirst(a.WithOwnModel()) {
 		label := m.Name
 		switch {
 		case m.Usual && m.About != "":
