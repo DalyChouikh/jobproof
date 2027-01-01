@@ -3,6 +3,9 @@ import { useCallback, useEffect, useMemo, useState, type RefObject } from 'react
 import type { Job } from '../api'
 import { calm } from '../ui/parts'
 
+/** The bars above and below never cover more than this. */
+const bars = 112
+
 function quotesOf(job: Job): string[] {
   const all = job.ad.flatMap(line => line.runs.flatMap(run => run.proves ?? []))
   return [...new Set(all)]
@@ -35,6 +38,7 @@ export function useProofs(job: Job | undefined, scroller: RefObject<HTMLElement 
     const mark = shown && box?.querySelector(`[data-starts~="${quotes.indexOf(shown.quote)}"]`)
     if (!box || !mark) return
     const offset = mark.getBoundingClientRect().top - box.getBoundingClientRect().top
+    if (offset >= bars && offset <= box.clientHeight - bars) return
     const top = Math.max(0, offset + box.scrollTop - box.clientHeight * 0.4)
     if (still) {
       box.scrollTo(0, top)
