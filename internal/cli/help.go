@@ -9,6 +9,7 @@ import (
 const help = `jobproof tells you if you can really apply to a job, and proves it.
 
   jobproof                       open the app: find, check and track jobs
+  jobproof web                   the same app as a page, in a window of its own
   jobproof setup                 give your resume and answer a few questions
   jobproof find                  look for new jobs that fit you
   jobproof sources               where it looks, and how to add a site
