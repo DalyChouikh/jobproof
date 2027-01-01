@@ -4,3 +4,16 @@ Copyright (c) 2026 Daly Chouikh, MIT License (see LICENSE)
 internal/place/countries.tsv is made from the Unicode CLDR country names.
 Copyright (c) 1991-2026 Unicode, Inc. Used under the Unicode License v3:
 https://www.unicode.org/license.txt
+
+The page that "jobproof web" shows contains these works. Those under the MIT License have
+the same terms as the LICENSE file, with their own copyright line:
+
+React, React DOM and Scheduler, MIT License
+Copyright (c) Meta Platforms, Inc. and affiliates.
+
+Motion, MIT License
+Copyright (c) 2018 Framer B.V.
+Copyright (c) 2024 Motion B.V. (https://motion.dev)
+
+Inter, SIL Open Font License 1.1 (https://openfontlicense.org)
+Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)

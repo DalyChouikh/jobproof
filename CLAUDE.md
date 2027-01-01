@@ -1,6 +1,6 @@
 # jobproof
 
-A Go terminal app that answers one question about a job posting: can I really apply, and which sentence proves it.
+A Go app, in the terminal and as a page on the same computer, that answers one question about a job posting: can I really apply, and which sentence proves it.
 
 ## Commits and pull requests
 
@@ -32,7 +32,7 @@ Subjects are `type: what changed`, in the imperative, because the release change
 
 ## The page (`jobproof web`)
 
-- It can do everything that the terminal app can, with the same rules and the same files. A feature is finished when both have it.
+- It can do everything that the terminal app can, with the same rules and the same files. A feature is finished when both have it, and `TestDoesWhatTheTerminalDoes` compares their keys.
 - The source is in `web/` and the built page in `internal/web/page/`. Build it and commit both together, because `go install` runs no npm.
 - `web/src/api.ts` is made from the Go types: `go test ./internal/web -update`.
 - **Glass is for controls, paper is for content.** Glass never lies on glass.

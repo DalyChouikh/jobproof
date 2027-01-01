@@ -48,6 +48,7 @@ Then press `n` to find jobs, or paste a link to one, and read the proof. For eac
 Everything also works as a command, for scripts and AI agents:
 
 ```
+jobproof web             # the same app as a page, in a window of its own
 jobproof setup           # the same setup, like a chat
 jobproof find            # new jobs that fit you
 jobproof sources         # where it looks; add a site or switch one off
@@ -68,6 +69,18 @@ When can you start, and how long can it last?
 I understood: You can start from February to April 2027, for 4 to 6 months.
 Is that right? Say yes, or type it again:
 ```
+
+## In a window, instead of the terminal
+
+```
+jobproof web
+```
+
+This opens jobproof as a page in a window of its own, if you have Chrome or Edge, or else in your usual browser. It does everything that the terminal app does, from your resume to the finished letter, with the same rules and the same files. You can use both, and switch whenever you like.
+
+A job looks like a sheet of paper there. The sentence that proves an answer is marked in yellow, with the answer beside it. When you change a letter, it's checked while you type. The page works with a mouse, by touch and with the keyboard alone, in light and dark, and in a narrow window.
+
+It isn't a website. The page runs on your own computer, no other computer can open it, and other pages in your browser can't either. jobproof stops by itself after you close the window, once a search or a check that still runs is done. To open it in a browser you choose, `jobproof web --link` prints the link.
 
 ## Finding jobs
 
@@ -171,7 +184,7 @@ After `jobproof skill install`, open your agent and talk to it:
 
 Here the agent reads the ad itself, and jobproof checks it in the same way.
 
-jobproof has no account, no server and no API key.
+jobproof has no account, no website and no API key.
 
 ## The three verdicts
 
@@ -218,7 +231,7 @@ Some pages stay closed: those that ask for a sign-in or a human check, as Workda
 
 Everything stays on your computer. One folder has `profile.yaml`, `career.yaml`, `facts.md`, `rules.yaml` and `sources.yaml`, which you can edit, `tracker.db` with your jobs and texts, and `search.json` with the last search. `jobproof setup --show` tells you where it is. Set `JOBPROOF_HOME` to use another folder. `jobproof export` writes all your jobs as JSON or CSV. The letters and resumes it makes are in a folder called `jobproof` in your documents. If Windows protects that folder from programs, they go to `jobproof` in your home folder, and jobproof tells you. You can also choose a folder in your profile.
 
-Your resume stays where it is. jobproof remembers its path and what you confirmed, and leaves out your street address, birth date, nationality and photo. The first time you make a letter or a resume, it shows the email, phone number and town it finds in your resume, and keeps only those you say yes to.
+Your resume stays where it is. jobproof remembers its path and what you confirmed, and leaves out your street address, birth date, nationality and photo. A browser doesn't tell where a file is, so if you pick your resume on the page, jobproof keeps a copy of it in its own folder. The first time you make a letter or a resume, it shows the email, phone number and town it finds in your resume, and keeps only those you say yes to.
 
 jobproof itself connects only to the job page you give it, to the job system behind that page, and, when you search, to the places listed above and the sites you added. In a search they see the kind of work and the countries you look or live in, and nothing else about you. When a page needs a browser, jobproof starts yours for a few seconds with an empty profile, so the page sees none of your logins, cookies or history. For a full check, jobproof sends your AI the text of the ad and nothing about you. For a first draft, it sends the ad, what you typed for that text, the lines of the jobs and projects you picked, and your school, start date, languages and the skills that the ad names. For the headline and summary of a resume, it also sends the ones you have. If you added a text of your own, that goes too. It keeps your name and contact out of that. Codex adds your own `AGENTS.md` by itself, if you have one. Your AI gets your resume only if you ask for that in the setup, and then the whole text, under that AI's terms. An agent that runs jobproof sees what jobproof prints.
 
@@ -230,6 +243,7 @@ jobproof itself connects only to the job page you give it, to the job system beh
 - It can't read a scanned resume or an old `.doc` file. Export it as PDF or `.docx`.
 - It reads ads in English, German, French and Spanish.
 - The search knows the places listed above and the ones you add, not every job on the internet, and only software, data, AI and IT jobs.
+- The page opens with a command, and has no icon of its own in the start menu yet. A phone can't open it.
 - Only Claude Code, Codex, OpenCode 1 and the Antigravity CLI can do the full check from inside jobproof. Others can use the skill.
 - The skill uses the shared skill format, but it hasn't been tried in every agent. If it goes wrong in yours, please open an issue with the job link.
 
