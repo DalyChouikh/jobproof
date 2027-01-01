@@ -349,7 +349,7 @@ func (s *server) changeEach(ids []int64, change func(*store.Store, int64) (*stor
 }
 
 func (s *server) decided(changes []*store.Change) Decided {
-	s.work.jobsChanged()
+	s.work.dataChanged()
 	out := Decided{Undo: s.undos.add(changes)}
 	for _, c := range changes {
 		out.IDs = append(out.IDs, c.Job.ID)
@@ -363,8 +363,7 @@ func (s *server) undo(_ context.Context, in UndoID) (None, error) {
 		return None{}, errors.New("this can't be taken back any more")
 	}
 	err := s.tracker(func(st *store.Store) error { return takeBack(st, changes) })
-	s.finds.set(nil)
-	s.work.jobsChanged()
+	s.changed()
 	return None{}, err
 }
 

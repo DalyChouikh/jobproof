@@ -9,6 +9,7 @@ import (
 
 	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/order"
+	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/search"
 )
 
@@ -43,14 +44,32 @@ type Found struct {
 
 // finds holds the last results, because deciding on hundreds of jobs takes a while.
 type finds struct {
-	mu   sync.Mutex
-	last *search.Result
+	mu        sync.Mutex
+	last      *search.Result
+	forgotten int
 }
 
-func (f *finds) set(r *search.Result) {
+// forget lets the rules decide on the jobs again, because the profile isn't what it was.
+func (f *finds) forget() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.last = r
+	f.last = nil
+	f.forgotten++
+}
+
+// keep returns what takes the results of a search that begins now. They are decided on
+// again when the profile changed on the way.
+func (f *finds) keep() func(*search.Result) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	before := f.forgotten
+	return func(r *search.Result) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		if f.last = r; f.forgotten != before {
+			f.last = nil
+		}
+	}
 }
 
 // with opens the last results, also those from before jobproof was started.
@@ -59,6 +78,9 @@ func (s *server) with(do func(*search.Result) error) error {
 	defer s.finds.mu.Unlock()
 	if s.finds.last == nil {
 		x, err := search.New(s.env.Dir, s.env.Reader, s.env.Now)
+		if errors.Is(err, profile.ErrNone) { // before the setup
+			return nil
+		}
 		if err != nil {
 			return err
 		}
@@ -93,6 +115,7 @@ func (s *server) find(context.Context, None) (WorkID, error) {
 	if id := s.work.running(Searching, 0); id != 0 {
 		return WorkID{id}, nil
 	}
+	keep := s.finds.keep()
 	return WorkID{s.work.start(Work{Kind: Searching}, func(ctx context.Context, change func(func(*Work))) error {
 		r, err := x.Run(ctx, func(reports []search.Report) {
 			change(func(w *Work) { w.Sites = sitesOf(reports) })
@@ -100,7 +123,7 @@ func (s *server) find(context.Context, None) (WorkID, error) {
 		if err != nil {
 			return err
 		}
-		s.finds.set(r)
+		keep(r)
 		return nil
 	})}, nil
 }

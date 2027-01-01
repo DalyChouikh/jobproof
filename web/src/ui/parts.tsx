@@ -109,6 +109,18 @@ export function GlassAction(all: ButtonProps) {
 
 export const Glide = () => <i className="glide" role="presentation" />
 
+interface SwitchProps {
+  on: boolean
+  label: string
+  onChange: (on: boolean) => void
+}
+
+export const Switch = ({ on, label, onChange }: SwitchProps) => (
+  <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}>
+    <i />
+  </button>
+)
+
 export const Tick = ({ on }: { on: boolean }) => (
   <span className="tick" data-on={on || undefined}>
     {on && <Icon name="check" size={16} />}

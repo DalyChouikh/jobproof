@@ -1,0 +1,84 @@
+.setup .scroll {
+  padding-bottom: 96px;
+}
+
+.setup .page {
+  max-width: 640px;
+  margin: 72px auto 0;
+}
+
+.setup :is(.turn, .findings) {
+  display: grid;
+  gap: 24px;
+}
+
+.setup .about {
+  gap: 8px;
+}
+
+.setup .field {
+  gap: 16px;
+}
+
+.setup .about label,
+.understood {
+  font-size: 22px;
+  line-height: 28px;
+  letter-spacing: -0.018em;
+}
+
+.greeting {
+  padding-bottom: 24px;
+  color: var(--soft);
+  font-size: 17px;
+  line-height: 24px;
+}
+
+.understood {
+  font-weight: 600;
+}
+
+.understood > span {
+  display: block;
+  padding-bottom: 4px;
+  color: var(--soft);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 20px;
+  letter-spacing: normal;
+}
+
+.understood + .field .about label {
+  font-size: 17px;
+  line-height: 24px;
+}
+
+.way {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding-bottom: 24px;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.way > div {
+  flex: 1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--fill);
+}
+
+.way i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+}
+
+@media (max-width: 743px) {
+  .setup .page {
+    margin: 0;
+  }
+}

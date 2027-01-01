@@ -3,8 +3,11 @@ package web
 import (
 	"context"
 	_ "embed"
+	"errors"
 	"fmt"
 	"iter"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -18,6 +21,7 @@ import (
 	"github.com/chromedp/chromedp/kb"
 
 	"github.com/DalyChouikh/jobproof/internal/browser"
+	"github.com/DalyChouikh/jobproof/internal/profile"
 )
 
 //go:embed testdata/watcher.js
@@ -45,12 +49,16 @@ func (s size) String() string { return fmt.Sprintf("%d×%d", s.width, s.height) 
 
 func openWindow(t *testing.T, s size) *window {
 	t.Helper()
+	return openWith(t, s, invented(t, 0))
+}
+
+func openWith(t *testing.T, s size, env Env) *window {
+	t.Helper()
 	path := browser.Path()
 	if path == "" {
 		t.Skip("this computer has no browser to test with")
 	}
 	links, done := make(chan string, 1), make(chan error, 1)
-	env := invented(t, 0)
 	running, stop := context.WithCancel(t.Context())
 	go func() { done <- Run(running, env, func(link string) { links <- link }) }()
 
@@ -153,17 +161,19 @@ func (w *window) is(script string) bool {
 	return asked(w, chromedp.Evaluate[bool](script))
 }
 
+// expect waits for a text in one place, and reads for a text anywhere.
 func (w *window) expect(selector, text string) {
 	w.t.Helper()
-	if s := w.text(selector); !strings.Contains(s, text) {
-		w.t.Errorf("%s says %q, want %q", selector, s, text)
+	ctx, stop := context.WithTimeout(w.ctx, longestStep)
+	defer stop()
+	if err := chromedp.Do(ctx, chromedp.Evaluate[chromedp.Void](fmt.Sprintf("watcher.reads(%q, %q)", text, selector), chromedp.EvalAwaitPromise)); err != nil {
+		w.t.Fatalf("waits for %q: %v. %s says: %s", text, err, selector, w.text(selector))
 	}
 }
 
-// reads waits for the end of some work, which the user sees as a text.
 func (w *window) reads(text string) {
 	w.t.Helper()
-	w.do(chromedp.Evaluate[chromedp.Void](fmt.Sprintf("watcher.reads(%q)", text), chromedp.EvalAwaitPromise))
+	w.expect("body", text)
 }
 
 // send types into the field that has the focus.
@@ -350,7 +360,7 @@ func TestChecksAJob(t *testing.T) {
 	w.expect(".shelf", "Go Intern")
 	w.expect(".shelf", "Platform Intern")
 	w.press("Profile")
-	w.expect("[aria-label=AI]", "Invented AI (Small 1) reads a job when you ask for it.")
+	w.expect(told, "Invented AI (Small 1) reads a job when you ask for it.")
 }
 
 func TestAddsTheSiteOfAJob(t *testing.T) {
@@ -372,6 +382,116 @@ func TestAddsTheSiteOfAJob(t *testing.T) {
 	if w.is(fmt.Sprintf("document.body.innerText.includes(%q)", offered)) {
 		t.Error("offers a site that it searches already")
 	}
+}
+
+const told = "[aria-label='What you told me']"
+
+func (w *window) giveResume() {
+	w.t.Helper()
+	path, err := filepath.Abs(resumeFile)
+	w.must(nil, err)
+	w.press("I'll show you the file")
+	w.do(chromedp.SetUploadFiles(chromedp.CSS("input[type=file]"), []string{path}, chromedp.NodeReady))
+	w.reads(filepath.Base(path))
+	w.press("Continue")
+}
+
+func TestBeginsWithTheResume(t *testing.T) {
+	t.Parallel()
+	w := openWith(t, size{1280, 800, false}, newcomer(t, 0))
+	w.expect(".setup .greeting", "Hello!")
+	w.giveResume()
+	w.expect(".setup h2", "Here is what I found")
+	w.expect(".setup .list", "You speak Arabic (native), English (C1), French (B2) and German (A2).")
+
+	w.press("Skills")
+	w.key("Zig")
+	w.shortcut(kb.Enter)
+	w.expect(".sheet .chosen", "Zig")
+	w.press("Continue")
+	w.expect(".sheet .understood", "16 skills")
+	w.press("Yes, save it")
+	w.expect(".notes", "Saved.")
+	if w.is("document.querySelector('.setup .list').innerText.includes('Skills')") {
+		t.Error("the skills still wait for a yes")
+	}
+
+	w.press("Something is missing or wrong")
+	w.press("Yes, Invented AI")
+	w.press("Yes, go on")
+	w.reads("Invented AI (Big 2) read it too.")
+	w.press("Everything is right, save it")
+	w.expect(".setup .field", "What are you looking for?")
+	w.press("An internship")
+	w.press("Later")
+	w.expect(".notes", "Your answers are saved.")
+	w.expect(".empty", "Your profile comes first")
+	w.press("Answer the questions")
+	w.expect(".setup .greeting", "Welcome back.")
+	w.key(kb.Escape)
+	w.press("Profile")
+	w.expect(told, "An internship")
+	w.press("Answer them")
+	w.expect(".setup .way", "of")
+}
+
+func TestFindsJobsAfterTheLastQuestion(t *testing.T) {
+	t.Parallel()
+	w := openWith(t, size{1280, 800, false}, invented(t, 0, "never"))
+	w.press("Unpaid jobs")
+	w.press("Continue")
+	w.press("Yes, save it")
+	w.expect(".setup h2", "I know what to look for now")
+	w.press("Find jobs")
+	w.do(chromedp.WaitVisible(chromedp.CSS(".lead")))
+}
+
+func TestReadsOldResumesAgain(t *testing.T) {
+	t.Parallel()
+	env := invented(t, 0)
+	u, err := profile.Load(env.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Resumes[0].Path = filepath.Join(env.Dir, "CV Backend.pdf")
+	if err := errors.Join(os.WriteFile(u.Resumes[0].Path, resumeOf(t), 0o600), u.Save(env.Dir)); err != nil {
+		t.Fatal(err)
+	}
+	w := openWith(t, size{1280, 800, false}, env)
+	w.press("Later")
+	w.press("Profile")
+	w.expect("[aria-label=Open]", "I can find more in your resume files now.")
+	w.press("Read them again")
+	w.press("Yes")
+	w.expect(".setup h2", "Here is what I found")
+	w.press("None of it. Keep what I have")
+	w.expect(".notes", "Nothing has changed.")
+}
+
+func TestChangesTheProfile(t *testing.T) {
+	t.Parallel()
+	w := openWindow(t, size{1280, 800, false})
+	w.press("Profile")
+	w.press("Contact")
+	w.press("What is your name?")
+	w.key("Sami Ben Ali")
+	w.press("Continue")
+	w.key("sami@example.com")
+	w.shortcut(kb.Enter)
+	w.press("Continue")
+	w.expect(".notes", "Saved.")
+	w.expect(told, "Sami Ben Ali")
+
+	w.press("Look in Arbeitnow")
+	w.do(chromedp.WaitVisible(chromedp.CSS("[aria-label='Look in Arbeitnow'][aria-checked=false]")))
+	w.press("Add")
+	w.send(newJob)
+	w.reads("What is this site?")
+	w.press("A job board")
+	w.reads("I look for jobs on " + newHost + " from now on.")
+	w.press("Remove " + newHost)
+	w.press("Undo")
+	w.expect("[aria-label='Job sites']", newHost)
 }
 
 func TestStopsWithItsWindow(t *testing.T) {
@@ -397,6 +517,60 @@ func TestSaysThatItStopped(t *testing.T) {
 	w.expect("h1", "jobproof has stopped")
 }
 
+// checkRules finds what breaks a rule of the design on the screen, in light and in dark.
+func (w *window) checkRules(screen string, touch bool) {
+	w.t.Helper()
+	for _, theme := range []string{"light", "dark"} {
+		w.must(chromedp.Call(w.ctx, emulation.SetEmulatedMedia, emulation.SetEmulatedMediaParams{Features: []*emulation.MediaFeature{{Name: "prefers-color-scheme", Value: theme}, {Name: "prefers-reduced-motion", Value: "reduce"}}}))
+		w.settle()
+		for _, x := range asked(w, chromedp.Evaluate[[]string](fmt.Sprintf("watcher.rules(%v)", touch))) {
+			w.t.Errorf("%s, %s: %s", screen, theme, x)
+		}
+	}
+}
+
+func TestDesignRulesOfTheSetup(t *testing.T) {
+	for _, s := range []size{{320, 568, true}, {844, 390, true}, {1280, 800, false}} {
+		t.Run(s.String(), func(t *testing.T) {
+			t.Parallel()
+			w := openWith(t, s, newcomer(t, 0))
+			check := func(screen string) {
+				t.Helper()
+				w.checkRules(screen, s.touch)
+			}
+			check("first question")
+			w.press("I'll show you the file")
+			check("choose a file")
+			w.press("Back")
+			w.giveResume()
+			check("what it found")
+			w.press("Skills")
+			check("a long list")
+			w.key(kb.Escape)
+			w.press("Something is missing or wrong")
+			check("may an AI read it")
+			w.press("No, keep")
+			w.press("Everything is right, save it")
+			w.press("An internship")
+			check("where do you live")
+			w.press("Albania")
+			w.press("Continue")
+			check("is that right")
+			w.press("Later")
+			w.press("Close")
+			w.press("Profile")
+			check("profile with open questions")
+			w.press("Folder")
+			check("which folder")
+			w.press("Another folder")
+			check("folders")
+			w.key(kb.Escape)
+			w.press("Add")
+			check("which site")
+		})
+	}
+}
+
 func TestDesignRules(t *testing.T) {
 	for _, s := range []size{{320, 568, true}, {390, 844, true}, {844, 390, true}, {744, 1133, true}, {1024, 768, true}, {1280, 800, false}, {1920, 1080, false}, {640, 400, false}} {
 		t.Run(s.String(), func(t *testing.T) {
@@ -404,13 +578,7 @@ func TestDesignRules(t *testing.T) {
 			w := openWindow(t, s)
 			check := func(screen string) {
 				t.Helper()
-				for _, theme := range []string{"light", "dark"} {
-					w.must(chromedp.Call(w.ctx, emulation.SetEmulatedMedia, emulation.SetEmulatedMediaParams{Features: []*emulation.MediaFeature{{Name: "prefers-color-scheme", Value: theme}, {Name: "prefers-reduced-motion", Value: "reduce"}}}))
-					w.settle()
-					for _, x := range asked(w, chromedp.Evaluate[[]string](fmt.Sprintf("watcher.rules(%v)", s.touch))) {
-						t.Errorf("%s, %s: %s", screen, theme, x)
-					}
-				}
+				w.checkRules(screen, s.touch)
 			}
 			check("before a search")
 			w.press("Check a job")

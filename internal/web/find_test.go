@@ -144,6 +144,9 @@ func TestBeforeTheSetup(t *testing.T) {
 	if m := get[Mine](v.visitor, "jobs", None{}); len(m.Jobs) != 0 {
 		t.Errorf("%+v", m)
 	}
+	if f := get[*Found](v.visitor, "found", None{}); f != nil {
+		t.Errorf("%+v", f)
+	}
 	if status, body := v.ask("find", None{}, nil); status != http.StatusUnprocessableEntity {
 		t.Errorf("%d %s", status, body)
 	}

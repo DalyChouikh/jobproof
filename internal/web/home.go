@@ -47,21 +47,21 @@ type (
 		Always bool   `json:"always"`
 	}
 	Start struct {
-		Version    string   `json:"version"`
-		SetupDone  bool     `json:"setupDone"`
-		LookingFor []string `json:"lookingFor"`
-		AI         *Reader  `json:"ai"`
-		Look       Look     `json:"look"`
+		Version    string        `json:"version"`
+		SetupDone  bool          `json:"setupDone"`
+		Opens      setup.Opening `json:"opens"`
+		LookingFor []string      `json:"lookingFor"`
+		AI         *Reader       `json:"ai"`
+		Look       Look          `json:"look"`
 	}
 )
 
 func (s *server) start(context.Context, None) (Start, error) {
-	session, err := setup.Open(s.env.Dir, s.env.Now())
+	session, err := s.session()
 	if err != nil {
 		return Start{}, err
 	}
-	next, _, _ := session.Next()
-	out := Start{Version: s.env.Version, SetupDone: next == nil, Look: s.look()}
+	out := Start{Version: s.env.Version, SetupDone: session.Finished(), Opens: session.Opens(), Look: s.look()}
 	if out.SetupDone {
 		p := session.Profile()
 		out.LookingFor, out.AI = wish.Of(p, s.env.Now()).Parts(), s.reader(p.AI)

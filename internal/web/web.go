@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/DalyChouikh/jobproof/internal/application"
@@ -44,10 +45,14 @@ type server struct {
 	work *workshop
 	link string // without a code nobody gets in
 
-	finds finds
-	undos undos
-	talks talks
-	turn  turn
+	finds  finds
+	undos  undos
+	talks  talks
+	turn   turn
+	writes sync.Mutex // what the user tells is saved one after another
+	copied []string   // the files that came from a page
+
+	dropped source.Site // can be taken back
 }
 
 // Run serves the page until nobody needs it any more, or ctx ends. It tells the link that
@@ -122,6 +127,7 @@ func (s *server) handler() http.Handler {
 		}
 		mux.Handle("POST /api/"+m.name, serve)
 	}
+	mux.Handle("POST /api/file", s.door.guard(http.HandlerFunc(s.takeFile)))
 	mux.Handle("GET /api/events", s.door.guard(http.HandlerFunc(s.events)))
 	return s.door.address(shielded(mux))
 }

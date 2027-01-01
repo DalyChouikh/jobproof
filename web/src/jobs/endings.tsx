@@ -68,8 +68,18 @@ export function Endings(): null {
     })
   }
 
+  const readResumes = ({ problem, said }: Work) => {
+    if (route.setup === 'findings') return
+    say({
+      text: problem ?? said!,
+      actions: [{ label: 'Open', act: () => go({ tab: route.tab, setup: 'findings' }) }],
+      stays: true,
+    })
+  }
+
   const tell = useEffectEvent((work: Work) => {
     if (work.state === 'stopped') return
+    if (work.kind === 'resumes') readResumes(work)
     if (work.kind === 'check') checked(work)
     else if (work.kind === 'read') read(work)
     else if (work.kind === 'try') tried(work)

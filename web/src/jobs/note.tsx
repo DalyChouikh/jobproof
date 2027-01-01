@@ -2,7 +2,8 @@ import { useCallback } from 'react'
 import type { Decided, Field } from '../api'
 import { call } from '../connection'
 import { useActions, type Note } from '../page'
-import { Form, useTrouble } from '../ui/fields'
+import { Form } from '../ui/fields'
+import { useTrouble } from '../ui/turn'
 
 /** Tells the user what was saved, with a way to take it back. */
 export function useSaved() {

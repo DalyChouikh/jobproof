@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"reflect"
+	"sync"
 
 	"github.com/DalyChouikh/jobproof/internal/sentence"
 )
@@ -42,6 +43,15 @@ func on[In, Out any](name string, do func(context.Context, In) (Out, error)) met
 			answer(w, http.StatusOK, out)
 		}
 	}}
+}
+
+// inTurn is for what writes the profile, because each write replaces the whole of it.
+func inTurn[In, Out any](turn *sync.Mutex, do func(context.Context, In) (Out, error)) func(context.Context, In) (Out, error) {
+	return func(ctx context.Context, in In) (Out, error) {
+		turn.Lock()
+		defer turn.Unlock()
+		return do(ctx, in)
+	}
 }
 
 // Problem is the answer when something didn't work.
@@ -97,7 +107,7 @@ func (s *server) methods() []method {
 		on("lead", s.openLead),
 		on("jobs", s.jobs),
 		on("job", s.job),
-		on("saveOrder", s.saveOrder),
+		on("saveOrder", inTurn(&s.writes, s.saveOrder)),
 		on("decide", s.decide),
 		on("addNote", s.addNote),
 		on("undo", s.undo),
@@ -106,12 +116,25 @@ func (s *server) methods() []method {
 		on("details", s.details),
 		on("checkText", s.checkText),
 		on("read", s.read),
-		on("askAI", s.askAI),
-		on("answer", s.answer),
+		on("answer", inTurn(&s.writes, s.answer)),
 		on("back", s.back),
+		on("matching", s.matching),
+		on("interview", s.interview),
+		on("findings", s.findings),
+		on("unread", s.unread),
+		on("settle", inTurn(&s.writes, s.settle)),
+		on("readAgain", s.readAgain),
+		on("askToRead", s.askToRead),
+		on("told", s.told),
+		on("change", s.change),
+		on("folderAt", s.folderAt),
+		on("places", s.places),
+		on("turnPlace", inTurn(&s.writes, s.turnPlace)),
+		on("dropPlace", inTurn(&s.writes, s.dropPlace)),
+		on("keepPlace", inTurn(&s.writes, s.keepPlace)),
 		on("trySite", s.trySite),
-		on("addSite", s.addSite),
-		on("neverAsk", s.neverAsk),
+		on("addSite", inTurn(&s.writes, s.addSite)),
+		on("neverAsk", inTurn(&s.writes, s.neverAsk)),
 	}
 }
 

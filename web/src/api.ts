@@ -6,7 +6,7 @@ export type By = (typeof byValues)[number]
 export const inputValues = ['', 'box', 'pages', 'file', 'folder'] as const
 export type Input = (typeof inputValues)[number]
 
-export const kindValues = ['search', 'check', 'read', 'try'] as const
+export const kindValues = ['search', 'check', 'read', 'resumes', 'try'] as const
 export type Kind = (typeof kindValues)[number]
 
 export const levelValues = ['can_apply', 'ask_first', 'cant_apply'] as const
@@ -17,6 +17,9 @@ export type LineKind = (typeof linekindValues)[number]
 
 export const materialValues = ['liquid', 'frosted', 'solid'] as const
 export type Material = (typeof materialValues)[number]
+
+export const openingValues = ['', 'questions', 'findings', 'again'] as const
+export type Opening = (typeof openingValues)[number]
 
 export const stateValues = ['running', 'done', 'failed', 'stopped'] as const
 export type State = (typeof stateValues)[number]
@@ -30,6 +33,10 @@ export type Theme = (typeof themeValues)[number]
 export interface Answer {
   id: number
   values: string[]
+}
+
+export interface Choice {
+  choice: string
 }
 
 export interface Code {
@@ -62,7 +69,7 @@ export interface Dropped {
 
 export interface Event {
   works: Work[]
-  jobs: boolean
+  changed: boolean
 }
 
 export interface Extra {
@@ -81,6 +88,25 @@ export interface Field {
   picked?: string[]
   example?: string
   input?: Input
+}
+
+export interface Finding {
+  id: string
+  name: string
+  text: string
+  missing: boolean
+}
+
+export interface Findings {
+  lines: Finding[]
+  choice: Field | null
+  later: string
+}
+
+export interface Folder {
+  path: string
+  up?: string
+  inside: string[]
 }
 
 export interface Found {
@@ -165,6 +191,11 @@ export interface Look {
   glass?: Material
 }
 
+export interface Matches {
+  options: Option[]
+  new: boolean
+}
+
 export interface Mine {
   jobs: Listed[]
   order: By
@@ -212,8 +243,34 @@ export interface PastedJob {
   window: string
 }
 
+export interface Path {
+  path: string
+}
+
+export interface Place {
+  name: string
+  link?: string
+  about: string
+  own: boolean
+  on: boolean
+}
+
+export interface PlaceName {
+  name: string
+}
+
+export interface PlaceTurn {
+  name: string
+  on: boolean
+}
+
 export interface Problem {
   error: string
+}
+
+export interface Profile {
+  told: Told[]
+  folder: string
 }
 
 export interface Program {
@@ -271,6 +328,7 @@ export interface SiteVisit {
 export interface Start {
   version: string
   setupDone: boolean
+  opens: Opening
   lookingFor: string[]
   ai: Reader | null
   look: Look
@@ -280,17 +338,39 @@ export interface Talk {
   id: number
   field: Field | null
   first: boolean
+  problem?: string
   said?: string
+  greeting?: string
+  understood?: string
+  at?: number
+  of?: number
+  found: boolean
 }
 
 export interface TalkID {
   id: number
 }
 
+export interface Told {
+  id: string
+  name: string
+  ask: string
+  answer: string
+}
+
+export interface ToldID {
+  id: string
+}
+
 export interface Trial {
   says: string
   read: ReadJob[]
   caution?: string
+}
+
+export interface Typed {
+  id: number
+  words: string
 }
 
 export interface UndoID {
@@ -318,6 +398,7 @@ export interface Work {
   sites: Site[]
   by?: string
   waits: boolean
+  said?: string
   newSite?: string
   trial?: Trial
   next?: Field
@@ -349,9 +430,22 @@ export interface Methods {
   details: [Pasted, Field[]]
   checkText: [PastedJob, JobID]
   read: [JobRef, WorkID]
-  askAI: [None, Talk]
   answer: [Answer, Talk]
   back: [TalkID, Talk]
+  matching: [Typed, Matches]
+  interview: [None, Talk]
+  findings: [None, Findings]
+  unread: [None, string[]]
+  settle: [Choice, Said]
+  readAgain: [None, Talk]
+  askToRead: [Window, Talk]
+  told: [None, Profile]
+  change: [ToldID, Talk]
+  folderAt: [Path, Folder]
+  places: [None, Place[]]
+  turnPlace: [PlaceTurn, Said]
+  dropPlace: [PlaceName, Said]
+  keepPlace: [None, Said]
   trySite: [SiteVisit, WorkID]
   addSite: [NewSite, Said]
   neverAsk: [Link, Said]
