@@ -49,7 +49,7 @@ func TestWriteALetterYourself(t *testing.T) {
 	p.do("enter", "w")
 	p.sees("What do you need for this job?", "Resume to send", "one for this job helps", "Cover letter", "Answer to a question in the form")
 	p.do("down", "enter")
-	p.sees("What is your name?", "Sami Ben Ali", "give it to no AI")
+	p.sees("What is your name?", "Sami Ben Ali", "No AI gets it")
 	p.do("enter")
 	p.sees("Why do you want this job?")
 	p.do("I take the bus every day", "enter")
@@ -101,7 +101,7 @@ func TestAnAIWritesTheFirstDraft(t *testing.T) {
 	ai := &fakeAgent{id: "codex", name: "Codex", answer: letterOfAnAI}
 	p := applicant(t, ai)
 	p.do("down", "enter", "enter", "I take the bus every day", "enter", "enter", "enter", "enter")
-	p.sees("Who writes the first draft?", "It doesn't get your name or your", "I do. Show me my facts")
+	p.sees("Who writes the first draft?", "It never gets your name or", "I do. Show me my facts")
 	p.sees("Codex (Big 2), from what I said here")
 	p.do("down", "enter")
 	p.sees("Dear Acme Hiring Team,", "At Contoso I built an API in Go for 12 warehouses", "Sami Ben Ali", "First draft by Codex (Big 2).")
@@ -148,7 +148,7 @@ func TestAResumeForOneJob(t *testing.T) {
 	p.do("enter", "enter")
 	p.sees("How can they reach you?")
 	p.do("enter")
-	p.sees("What goes in?", "headings of backend.txt", "[✓] Backend intern, Contoso  shows Go, Docker, PostgreSQL")
+	p.sees("What goes in?", "I start from backend.txt", "[✓] Backend intern, Contoso  shows Go, Docker, PostgreSQL")
 	p.do("enter")
 	p.sees("Which skills do you show?", "Docker  the ad names it, and it isn't in backend.txt")
 	p.do("enter")
@@ -193,7 +193,7 @@ func TestAnAIWritesTheTopOfAResume(t *testing.T) {
 	ai := &fakeAgent{id: "codex", name: "Codex", answer: strings.ReplaceAll(topOfAnAI, "PostgreSQL", "Kubernetes")}
 	p := applicant(t, ai)
 	p.do("enter", "enter", "enter", "enter", "enter", "enter", "enter")
-	p.sees("What stands on top?", "Codex (Big 2) writes them for this job", "not your name or your contact")
+	p.sees("What stands on top?", "Codex (Big 2) writes them for this job", "never your name or contact")
 	p.do("up", "up", "enter")
 	p.sees("On top of your resume", "Written by Codex (Big 2)", "“Kubernetes”", "I can't find this in what you told me", "▌ Change it", "All of it is true, use it")
 	ai.answer = topOfAnAI
@@ -248,7 +248,7 @@ func TestThingsForLettersInTheProfile(t *testing.T) {
 	p.env.Desk.Files, p.env.Desk.Spare = filepath.Join(p.env.Dir, long, "usual"), filepath.Join(p.env.Dir, long, "spare")
 	p.open()
 	p.do("p", "up")
-	p.sees("▌ Folder", "Own text", "With a text of your own", "Contact")
+	p.sees("▌ Folder", "Own text", "Contact")
 	p.do("enter")
 	p.sees("Where do your letters and resumes go?", "The usual one", filepath.Join("long", "usual"), "In your home", filepath.Join("long", "spare"))
 	p.do("down", "enter")
@@ -265,14 +265,14 @@ func TestThingsForLettersInTheProfile(t *testing.T) {
 	}
 
 	p.do("up", "enter")
-	p.sees("Do you have a text that you wrote yourself?", "It takes no fact from it")
+	p.sees("Do you have a text that you wrote yourself?", "An old letter, a message or a post")
 	p.do("enter", "Too short", "tab")
 	p.sees("This is too short to show how you write")
 	p.send(tea.PasteMsg{Content: strings.Repeat(" I count the buses every day.", 10)})
 	p.do("tab")
 	p.sees("Saved.", "“Too short I count the buses")
 	p.do("enter", "down", "down", "enter")
-	p.sees("None. With a text of your own")
+	p.sees("None")
 
 	p.do("up", "enter")
 	p.sees("What is your name?", "Sami Ben Ali")

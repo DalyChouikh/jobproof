@@ -94,7 +94,7 @@ const sampleShown = 48 // characters
 
 func sampleSentence(saved string) string {
 	if saved == "" {
-		return "None. With a text of your own, a draft sounds more like you."
+		return "None"
 	}
 	text := strings.Join(strings.Fields(saved), " ")
 	if r := []rune(text); len(r) > sampleShown {
@@ -114,7 +114,7 @@ func (d *Desk) AskToRead(p *profile.Profile, read func(check.AI)) []ask.Question
 			Field: func() *ask.Field {
 				f := &ask.Field{
 					Ask: "May an AI read your resume?", Options: []ask.Option{no},
-					Hint: "Its whole text, with your name and contact details, goes to that AI under your own account. I check each answer against the file, and drop what isn't in it word for word.",
+					Hint: "The AI gets its whole text, with your name and contact, under your own account. I keep only what is in the file word for word.",
 				}
 				for _, a := range installed {
 					f.Options = append(f.Options, ask.Option{Value: a.ID(), Label: "Yes, " + a.Label()})

@@ -69,9 +69,7 @@ export function FilePicker({ field, values, onChange }: EditorProps) {
         <Action icon="plus" disabled={sending} onClick={() => chooser.current!.click()}>
           {options.length ? 'Another file' : 'Choose a file'}
         </Action>
-        <p className="soft">
-          {sending ? 'Reading it…' : 'Or drop it here. I keep a copy in the jobproof folder, and read that one.'}
-        </p>
+        <p className="soft">{sending ? 'Reading it…' : 'Or drop it here. I keep a copy in the jobproof folder.'}</p>
       </div>
       <Trouble text={trouble} />
     </>

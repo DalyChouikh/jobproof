@@ -29,12 +29,12 @@ function AdForm({ step: { text: before, link, opened }, trouble, onDone }: AdFor
   const [text, setText] = useState(before)
   const send = () => onDone(text.trim())
   const how = opened
-    ? 'The page opens in your browser. Select everything there, copy it, and paste it here.'
-    : 'Copy the whole ad from its page and paste it here.'
+    ? 'The page opens in your browser. Copy everything there, and paste it here.'
+    : 'Paste the whole ad here.'
   return (
     <Turn onSend={send}>
       <label className="field">
-        <span>{link ? how : 'Paste the link of a job, or the whole text of the ad.'}</span>
+        <span>{link ? how : 'A link, or the whole text of the ad'}</span>
         <textarea
           rows={link ? 8 : 4}
           value={text}
@@ -103,7 +103,7 @@ function CheckSheet({ first }: { first: Step }) {
         <Busy
           title="Reading the job"
           about={work?.link}
-          slowly="This page is slow, or needs a browser. It can take up to a minute."
+          slowly="It can take up to a minute."
           onStop={() => void attempt(() => call('stop', { id: step.work }))}
         />
       </Turn>

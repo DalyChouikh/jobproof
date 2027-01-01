@@ -73,6 +73,7 @@ export function Form({ fields, done, trouble, find, onType, onDone, onBack }: Fo
     setAnswers(next)
     onType?.(next)
   }
+  const skips = fields.every((field, index) => field.optional && isTyped(field) && !answers[index]!.join('').trim())
   return (
     <Turn onSend={() => onDone(answers)}>
       {fields.map((field, index) => (
@@ -88,7 +89,7 @@ export function Form({ fields, done, trouble, find, onType, onDone, onBack }: Fo
       <div className="ends">
         {onBack && <Action onClick={onBack}>Back</Action>}
         <Action primary type="submit">
-          {done}
+          {skips ? 'Skip' : done}
         </Action>
       </div>
     </Turn>

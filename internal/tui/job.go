@@ -279,7 +279,7 @@ func (s *status) update(msg tea.Msg) tea.Cmd {
 		return nil
 	case s.picked == "":
 		s.picked = values[0]
-		s.prompt = newPrompt(s.look, &ask.Field{Ask: "Add a note?", Hint: s.job.Status + " → " + s.picked + ". Leave it empty if you have none.", Example: "Sent through their site", Optional: true})
+		s.prompt = newPrompt(s.look, &ask.Field{Ask: "Add a note?", Hint: s.job.Status + " → " + s.picked, Example: "Sent through their site", Optional: true})
 		return nil
 	}
 	return s.save(values[0])

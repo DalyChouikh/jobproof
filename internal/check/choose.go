@@ -75,7 +75,7 @@ func LabelOf(agents []Agent, ai profile.AI) string {
 
 func whichAI(agents []Agent, saved profile.AI) *ask.Field {
 	f := &ask.Field{Ask: "Which AI should read the jobs?", Picked: []string{saved.Use}}
-	f.Hint = "I start the program you already use, under your own account. For a check I send it the text of the ad and nothing about you. Fixed rules still make the decision."
+	f.Hint = "For a check, it gets the text of the ad and nothing about you, under your own account."
 	for _, x := range Installed(agents, saved.Models) {
 		f.Options = append(f.Options, ask.Option{Value: x.ID(), Label: x.Label()})
 	}
@@ -98,7 +98,7 @@ func whichAI(agents []Agent, saved profile.AI) *ask.Field {
 func (a *AI) askModel() *ask.Field {
 	f := &ask.Field{
 		Ask: "Which model should " + a.Name() + " use?", Picked: []string{a.Model.ID},
-		Hint: "The first one is what I suggest. If your plan or your version of " + a.Name() + " doesn't have it, I tell you, and you can choose another one here.",
+		Hint: "I suggest the first one.",
 	}
 	for _, m := range a.Models() {
 		f.Options = append(f.Options, ask.Option{Value: m.ID, Label: m.Name})

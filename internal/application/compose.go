@@ -24,7 +24,7 @@ const (
 	byName  = "name"
 )
 
-const aiNeedsAWhile = "This takes about a minute. If the check finds something, the AI gets one more try."
+const aiNeedsAWhile = "This takes about a minute."
 
 // composing asks what only the user knows, before a text is written.
 type composing struct {
@@ -132,13 +132,13 @@ func (x *composing) about() []ask.Question {
 	switch x.order.Kind {
 	case writing.Answer:
 		return []ask.Question{
-			x.line(ask.Field{Ask: "What does the form ask?", Hint: "Paste the question as it is.", Example: "Tell us about a project you are proud of."}, &x.order.Question),
+			x.line(ask.Field{Ask: "What does the form ask?", Example: "Tell us about a project you are proud of."}, &x.order.Question),
 			x.limit(),
 		}
 	case writing.Email:
 		return []ask.Question{x.line(ask.Field{Ask: "What is the email about?", Example: "They asked for my transcript, and I get it next week."}, &x.order.Question)}
 	case writing.Letter:
-		return []ask.Question{x.line(ask.Field{Ask: "Why do you want this job?", Hint: "One true reason in your own words: a task in the ad, the field, the place. You can write in any language, and leave it empty to add it later.", Example: "I take the bus every day, so planning routes is something I think about anyway.", Optional: true}, &x.order.Why)}
+		return []ask.Question{x.line(ask.Field{Ask: "Why do you want this job?", Hint: "One true reason, in any language: a task in the ad, the field, the place.", Example: "I take the bus every day, so planning routes is something I think about anyway.", Optional: true}, &x.order.Why)}
 	case writing.Question:
 		return []ask.Question{x.openPoints()}
 	}
@@ -155,7 +155,7 @@ func (x *composing) limit() ask.Question {
 	}
 	return ask.Question{
 		Field: func() *ask.Field {
-			return &ask.Field{Ask: "How long may the answer be?", Hint: "Leave it empty if the form doesn't say.", Example: "250 words, or 1000 characters", Optional: true, Picked: []string{shown}}
+			return &ask.Field{Ask: "How long may the answer be?", Example: "250 words, or 1000 characters", Optional: true, Picked: []string{shown}}
 		},
 		Take: func(v []string) error {
 			limit, err := writing.ParseLimit(v[0])
@@ -175,7 +175,7 @@ func (x *composing) openPoints() ask.Question {
 			if picked == nil {
 				picked = x.file.FirstQuestions(x.order.Language)
 			}
-			f := &ask.Field{Ask: "What do you want to ask them?", Hint: "The ad doesn't say these things. I picked what decides if you can apply. The rest can wait until they answer.", Many: true, Add: true, Picked: picked}
+			f := &ask.Field{Ask: "What do you want to ask them?", Hint: "I picked what decides if you can apply. The rest can wait.", Many: true, Add: true, Picked: picked}
 			for _, q := range append(slices.Clone(all), picked...) {
 				if !slices.ContainsFunc(f.Options, func(o ask.Option) bool { return o.Value == q }) {
 					f.Options = append(f.Options, ask.Option{Value: q, Label: q})
@@ -203,7 +203,7 @@ func (x *composing) whoReads() []ask.Question {
 	return []ask.Question{
 		{
 			Field: func() *ask.Field {
-				f := &ask.Field{Ask: "Who reads it?", Hint: "A name is best. Look for one in the ad or on the page of the team.", Picked: []string{picked}}
+				f := &ask.Field{Ask: "Who reads it?", Hint: "A name is best. Look in the ad, or on the page of the team.", Picked: []string{picked}}
 				if person != "" {
 					f.Hint = "The ad names this contact. Check that it's the right person."
 					f.Options = []ask.Option{{Value: inTheAd, Label: person}}
@@ -228,7 +228,7 @@ func (x *composing) whoReads() []ask.Question {
 				if picked != byName {
 					return nil
 				}
-				return &ask.Field{Ask: "What is their name?", Hint: "As you would greet them.", Example: "Ms Weber", Picked: []string{x.order.To}}
+				return &ask.Field{Ask: "What is their name?", Example: "Ms Weber", Picked: []string{x.order.To}}
 			},
 			Take: func(v []string) error {
 				x.order.To = v[0]
@@ -244,19 +244,19 @@ func (x *composing) words() []ask.Question {
 	}
 	switch x.order.Kind {
 	case writing.Letter:
-		return slices.Concat([]ask.Question{x.use(), own("What should they know that your resume doesn't say?", "What was hard, what you decided, what came of it. Rough words are fine. Leave it empty if there is nothing.", "Nobody could stop working while I moved the reports, so I did it table by table.", true)}, x.whoReads(), []ask.Question{x.writer()})
+		return slices.Concat([]ask.Question{x.use(), own("What should they know that your resume doesn't say?", "What was hard, what you decided, what came of it. Rough words are fine.", "Nobody could stop working while I moved the reports, so I did it table by table.", true)}, x.whoReads(), []ask.Question{x.writer()})
 	case writing.Answer:
-		return []ask.Question{x.use(), own("What do you want to say?", "In your own words, as rough as you like. What you leave out here, nobody makes up.", "The bus never came on time, so I counted for a month.", true), x.writer()}
+		return []ask.Question{x.use(), own("What do you want to say?", "Rough words are fine.", "The bus never came on time, so I counted for a month.", true), x.writer()}
 	case writing.Email:
-		return append(x.whoReads(), own("What do you want to say?", "In your own words, as rough as you like.", "Is it fine to send it on Friday?", true), x.writer())
+		return append(x.whoReads(), own("What do you want to say?", "Rough words are fine.", "Is it fine to send it on Friday?", true), x.writer())
 	case writing.Thanks:
-		return append(x.whoReads(), own("What did you talk about that you liked?", "One thing that you really talked about. This is what makes the email yours.", "I liked how you explained the way you test new routes at night.", false))
+		return append(x.whoReads(), own("What did you talk about that you liked?", "One thing that you really talked about.", "I liked how you explained the way you test new routes at night.", false))
 	case writing.NewDate:
 		return append(x.whoReads(), own("When can you talk to them?", "", "Tuesday or Wednesday, from 9:00 to 16:00", false))
 	case writing.Question:
 		return x.whoReads()
 	}
-	return append(x.whoReads(), own("Do you want to add anything?", "One or two sentences of your own. Leave it empty if not.", "", true))
+	return append(x.whoReads(), own("Do you want to add anything?", "One or two sentences of your own.", "", true))
 }
 
 // use offers jobs, projects and studies, with those that fit this job first.
@@ -271,7 +271,7 @@ func (x *composing) use() ask.Question {
 			if picked == nil {
 				picked = writing.Suggested(proofs)
 			}
-			return &ask.Field{Ask: "What do you want to talk about?", Hint: "Two are enough. The rest is in your resume.", Many: true, Options: entries(x.file), Picked: picked}
+			return &ask.Field{Ask: "What do you want to talk about?", Hint: "Two are enough.", Many: true, Options: entries(x.file), Picked: picked}
 		},
 		Take: func(v []string) error {
 			x.order.Use = v
@@ -311,7 +311,7 @@ func (x *composing) writer() ask.Question {
 				x.by = nil
 				return nil
 			}
-			hint := "An AI gets the ad, your answers here, the jobs and projects you picked, and your school, dates, skills and languages. It doesn't get your name or your contact. I check every sentence, and you finish the text."
+			hint := "An AI gets the ad, your answers here, the jobs and projects you picked, and your school, dates, skills and languages. It never gets your name or contact."
 			if x.file.Profile.Sample != "" {
 				hint += " It also reads your own text, to write the way you do."
 			}

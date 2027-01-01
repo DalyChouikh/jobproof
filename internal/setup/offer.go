@@ -127,7 +127,7 @@ func payPlan(p *profile.Profile) plan {
 			switch {
 			case len(got) == 0:
 				return &ask.Field{
-					Ask: "Is there a least pay that you would accept?", Hint: "I show what each ad pays, and warn you when it's less. It never changes the verdict.", Picked: per,
+					Ask: "Is there a least pay that you would accept?", Hint: "I warn you when an ad pays less.", Picked: per,
 					Options: []ask.Option{{Value: anyPay, Label: "No, any pay is fine"}, {Value: string(pay.Month), Label: "Yes, an amount per month"}, {Value: string(pay.Year), Label: "Yes, an amount per year"}, {Value: string(pay.Day), Label: "Yes, an amount per day"}, {Value: string(pay.Hour), Label: "Yes, an amount per hour"}},
 				}
 			case got[0][0] == anyPay:

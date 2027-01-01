@@ -124,7 +124,7 @@ func (c *Case) whether(opens bool) *ask.Field {
 		f.Options = []ask.Option{{Value: MakeOne, Label: "Yes, from the lines of my own resume"}, {Value: Done, Label: "No, I change my own file"}}
 	}
 	if len(c.Profile.Career) == 0 {
-		f.Ask, f.Hint = "I know no job, project or study of yours yet", n.Why+" Add your resume in your profile first. Then I can pick the lines that fit a job."
+		f.Ask, f.Hint = "I know no job, project or study of yours yet", n.Why+" Add your resume in your profile first."
 		f.Options = []ask.Option{{Value: Done, Label: "Back"}}
 	}
 	if opens && c.ResumePath != "" {
@@ -149,9 +149,9 @@ func (c *Case) aboutOwn(opens bool) *ask.Field {
 func (t *tailoring) entries() ask.Question {
 	return ask.Question{
 		Field: func() *ask.Field {
-			hint := "I picked what fits this job best. Each line stays as you wrote it."
+			hint := "I picked what fits this job best."
 			if n := t.file.Need.Send; n != "" {
-				hint = "I keep the order and the headings of " + n + ", and picked what fits this job best. Each line stays as you wrote it."
+				hint = "I start from " + n + ", and picked what fits this job best."
 			}
 			return &ask.Field{Ask: "What goes in?", Hint: hint, Many: true, Options: entries(t.file), Picked: t.choice.Entries}
 		},
@@ -193,7 +193,7 @@ func (t *tailoring) pages() ask.Question {
 			if t.choice.Pages == 1 {
 				picked = onePage
 			}
-			return &ask.Field{Ask: "How long may it be?", Hint: "What fits this job least goes first when there is no room.", Options: []ask.Option{{Value: twoPages, Label: "Two pages at most"}, {Value: onePage, Label: "One page"}}, Picked: []string{picked}}
+			return &ask.Field{Ask: "How long may it be?", Hint: "What fits this job least is left out first.", Options: []ask.Option{{Value: twoPages, Label: "Two pages at most"}, {Value: onePage, Label: "One page"}}, Picked: []string{picked}}
 		},
 		Take: func(v []string) error {
 			t.choice.Pages = resume.MostPages
@@ -233,7 +233,7 @@ func (t *tailoring) askTop() ask.Question {
 			add(ByMe, "I write them myself")
 			add(Nobody, "Nothing")
 			if len(ais) > 0 {
-				f.Hint += " An AI gets the ad and the facts of what you picked, not your name or your contact. I check what it writes, and you see it before it goes in." + caution
+				f.Hint += " An AI gets the ad and the facts of what you picked, never your name or contact. You see its text before it goes in." + caution
 			}
 			if t.by != "" {
 				picked = t.by

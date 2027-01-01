@@ -138,7 +138,7 @@ func (p *Pasted) Details() []ask.Question {
 	return []ask.Question{
 		line(ask.Field{Ask: "What is the job title?"}, &p.Title),
 		line(ask.Field{Ask: "Which company is it?", Example: "Northwind Labs"}, &p.Company),
-		line(ask.Field{Ask: "Where is it?", Hint: "Leave it empty if you don't know.", Example: "Hamburg, Germany", Optional: true}, &p.Location),
+		line(ask.Field{Ask: "Where is it?", Example: "Hamburg, Germany", Optional: true}, &p.Location),
 		{
 			Field: func() *ask.Field {
 				return &ask.Field{Ask: "Does it still take applications?", Options: []ask.Option{{Value: seenOpen, Label: "Yes, I saw it open"}, {Value: notSure, Label: "I'm not sure"}}}

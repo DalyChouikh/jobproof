@@ -46,7 +46,7 @@ export function Findings({ onLater, onEnd }: FindingsProps) {
     <div className="findings">
       <header>
         <h2>Here is what I found</h2>
-        <p>All of it comes from your files. Nothing is saved yet, and you can change each line.</p>
+        <p>Nothing is saved yet.</p>
       </header>
       <ul className="list glides">
         <Glide />
@@ -73,7 +73,7 @@ export function Findings({ onLater, onEnd }: FindingsProps) {
       {news?.state === 'running' ? (
         <Busy
           title={`${news.by} ${news.waits ? 'reads your resume next' : 'is reading your resume'}`}
-          about="This can take a minute. I check every answer against the file."
+          about="This can take a minute."
           onStop={() => void attempt(() => call('stop', { id: news.id }))}
         />
       ) : consent?.field ? (
