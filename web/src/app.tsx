@@ -223,19 +223,25 @@ export function App() {
       <MotionConfig reducedMotion="user" transition={calm}>
         <LayoutGroup>
           <div ref={app} className="app">
-            <Home />
-            <AnimatePresence>
-              {route.setup ? <Setup key="setup" route={route} /> : isOpen(route) && <Paper key="paper" route={route} />}
-            </AnimatePresence>
-            <AnimatePresence>
-              {isInside(route) &&
-                (route.make ? (
-                  <Prepare key={`${route.job} ${route.make} ${route.text}`} route={route} />
+            <div className="behind" inert={!!sheet}>
+              <Home />
+              <AnimatePresence>
+                {route.setup ? (
+                  <Setup key="setup" route={route} />
                 ) : (
-                  <TextPage key={`${route.job} ${route.text}`} route={route} />
-                ))}
-            </AnimatePresence>
-            <Dock />
+                  isOpen(route) && <Paper key="paper" route={route} />
+                )}
+              </AnimatePresence>
+              <AnimatePresence>
+                {isInside(route) &&
+                  (route.make ? (
+                    <Prepare key={`${route.job} ${route.make} ${route.text}`} route={route} />
+                  ) : (
+                    <TextPage key={`${route.job} ${route.text}`} route={route} />
+                  ))}
+              </AnimatePresence>
+              <Dock />
+            </div>
             <Notes />
             <Endings />
             <PastedJobs />

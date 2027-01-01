@@ -622,6 +622,48 @@ func TestMakesAResume(t *testing.T) {
 	w.expect("[data-need=resume]", "Made ")
 }
 
+// tabTo moves with the keyboard to a button, and presses it.
+func (w *window) tabTo(name string) {
+	w.t.Helper()
+	w.settle()
+	for range 90 {
+		if w.is(fmt.Sprintf("watcher.reached(%q)", name)) {
+			w.key(kb.Enter)
+			return
+		}
+		w.do(chromedp.KeyEvent(kb.Tab))
+	}
+	w.t.Fatalf("the keyboard never reaches %q", name)
+}
+
+func TestWorksWithTheKeyboardAlone(t *testing.T) {
+	t.Parallel()
+	w := openWindow(t, size{1280, 800, false})
+	w.tabTo("Find jobs")
+	w.do(chromedp.WaitVisible(chromedp.CSS(".lead")))
+	w.tabTo("DevOps Intern")
+	w.expect(".paper h2", "DevOps Intern")
+	w.tabTo("Set status")
+	w.expect(".sheet h3", "Status")
+	for range 20 {
+		w.do(chromedp.KeyEvent(kb.Tab))
+		if w.is("!!document.activeElement.closest('.behind')") {
+			t.Fatal("the focus goes under a sheet, to " + w.text(":focus"))
+		}
+	}
+	w.key(kb.Escape)
+	if !w.is(`watcher.reached("Set status")`) {
+		t.Error("a closed sheet doesn't give the focus back")
+	}
+	w.tabTo("Set status")
+	w.tabTo("To apply")
+	w.expect(".paper .bar", "To apply")
+	w.key(kb.Escape)
+	w.expect("h1", "jobs")
+	w.tabTo("My jobs")
+	w.expect(".shelf", "DevOps Intern")
+}
+
 func TestStopsWithItsWindow(t *testing.T) {
 	t.Parallel()
 	w := openWindow(t, size{1280, 800, false})

@@ -76,13 +76,13 @@ const Score = ({ job }: { job: Job }) => (
 
 export function partsOf(job: Job, proofs: Proofs): Part[] {
   const parts: (Part | false | undefined)[] = [
-    { id: 'needs', title: 'For your application', jump: true, body: <Needs job={job} /> },
     job.warnings.length > 0 && {
       id: 'warnings',
       title: 'Watch out',
       jump: true,
       body: job.warnings.map(text => <p key={text}>{text}</p>),
     },
+    { id: 'needs', title: 'For your application', jump: true, body: <Needs job={job} /> },
     job.questions.length > 0 && {
       id: 'questions',
       title: 'Ask them',

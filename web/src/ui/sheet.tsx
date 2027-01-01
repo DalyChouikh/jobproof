@@ -33,12 +33,9 @@ function Sheet({ title, body, from, shared }: OpenSheet) {
   const box = useRef<HTMLDivElement>(null)
   const [place] = useState(() => (narrow ? {} : placeBeside(from, !!shared)))
 
-  const before = useRef<HTMLElement>(null)
-  useEffect(() => {
-    before.current = document.activeElement as HTMLElement
-    enterPart(box.current!)
-  }, [])
-  useFocusBack(box, () => before.current)
+  const [before] = useState(() => document.activeElement as HTMLElement)
+  useEffect(() => enterPart(box.current!), [])
+  useFocusBack(box, () => before)
 
   const release = (_: unknown, { offset, velocity }: PanInfo) => {
     if (offset.y > farEnough || velocity.y > fastEnough) closeSheet()
