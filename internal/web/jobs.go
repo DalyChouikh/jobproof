@@ -119,29 +119,23 @@ func (s *server) tracker(do func(*store.Store) error) error {
 type (
 	Job struct {
 		Listed
-		Checked      bool              `json:"checked"`
-		Closed       bool              `json:"closed"`
-		HowChecked   string            `json:"howChecked"`
-		AIHelps      bool              `json:"aiHelps"`
-		Rows         []verdict.Row     `json:"rows"`
-		Pay          *verdict.Row      `json:"pay,omitempty"`
-		Warnings     []string          `json:"warnings"`
-		Unproven     []reading.Dropped `json:"unproven"`
-		GoodToKnow   []facts.Extra     `json:"goodToKnow"`
-		Questions    []string          `json:"questions"`
-		ResumeToSend *Resume           `json:"resumeToSend,omitempty"`
-		ScoreParts   []score.Part      `json:"scoreParts"`
-		ScoreNotes   []string          `json:"scoreNotes"`
-		Ad           []check.Line      `json:"ad"`
-		Days         []Dated           `json:"days"`
-		Links        []string          `json:"links"`
-		Notes        string            `json:"notes,omitzero"`
-		History      []Dated           `json:"history"`
-	}
-	Resume struct {
-		Name string `json:"name"`
-		Why  string `json:"why,omitzero"`
-		Path string `json:"path,omitzero"`
+		Checked    bool              `json:"checked"`
+		Closed     bool              `json:"closed"`
+		ReadBy     string            `json:"readBy,omitzero"` // the AI of the full check
+		AIHelps    bool              `json:"aiHelps"`
+		Rows       []verdict.Row     `json:"rows"`
+		Pay        *verdict.Row      `json:"pay,omitempty"`
+		Warnings   []string          `json:"warnings"`
+		Unproven   []reading.Dropped `json:"unproven"`
+		GoodToKnow []facts.Extra     `json:"goodToKnow"`
+		Questions  []string          `json:"questions"`
+		ScoreParts []score.Part      `json:"scoreParts"`
+		ScoreNotes []string          `json:"scoreNotes"`
+		Ad         []check.Line      `json:"ad"`
+		Days       []Dated           `json:"days"`
+		Links      []string          `json:"links"`
+		Notes      string            `json:"notes,omitzero"`
+		History    []Dated           `json:"history"`
 	}
 	Dated struct {
 		What   string `json:"what"`
@@ -169,12 +163,11 @@ func (s *server) job(_ context.Context, in JobID) (out Job, err error) {
 func (s *server) openLead(ctx context.Context, in Link) (Job, error) {
 	a, err := s.lead(in.Link)
 	if errors.Is(err, errGone) {
-		var saved *store.Job
-		err = s.tracker(func(st *store.Store) (e error) { saved, e = st.Find(in.Link, "", "", ""); return e })
-		if saved != nil {
-			return s.job(ctx, JobID{saved.ID})
+		id, err := s.savedFrom(in.Link)
+		if err != nil {
+			return Job{}, err
 		}
-		err = cmp.Or(err, errGone)
+		return s.job(ctx, JobID{id})
 	}
 	if err != nil {
 		return Job{}, err
@@ -183,6 +176,16 @@ func (s *server) openLead(ctx context.Context, in Link) (Job, error) {
 	out := viewOf(a.Preview(), when.Age(a.Posting.PostedOn, s.env.Now()))
 	out.Source = line.Source
 	return out, nil
+}
+
+// savedFrom is the number that a found job got when the user saved it.
+func (s *server) savedFrom(link string) (int64, error) {
+	var saved *store.Job
+	err := s.tracker(func(st *store.Store) (e error) { saved, e = st.Find(link, "", "", ""); return e })
+	if saved == nil {
+		return 0, cmp.Or(err, errGone)
+	}
+	return saved.ID, err
 }
 
 func viewOf(r *check.Record, age string) Job {
@@ -198,7 +201,10 @@ func viewOf(r *check.Record, age string) Job {
 		return out
 	}
 	v := r.Verdict
-	out.Reason, out.Closed, out.HowChecked, out.AIHelps = reasonOf(v), r.Posting.Status == posting.Closed, r.How(), r.NeedsReading()
+	out.Reason, out.Closed, out.AIHelps = reasonOf(v), r.Posting.Status == posting.Closed, r.NeedsReading()
+	if !v.Quick {
+		out.ReadBy = cmp.Or(r.ReadBy, "an AI")
+	}
 	for _, x := range v.Rows {
 		out.Rows = append(out.Rows, readable(x))
 	}
@@ -214,9 +220,6 @@ func viewOf(r *check.Record, age string) Job {
 	out.Unproven, out.GoodToKnow = v.Dropped, v.GoodToKnow
 	for _, n := range v.Notes {
 		out.Questions = append(out.Questions, n.Question)
-	}
-	if r.Resume != "" && v.Verdict != verdict.Cant {
-		out.ResumeToSend = &Resume{r.Resume, sentence.Of(r.ResumeWhy), r.ResumePath}
 	}
 	for _, x := range r.Score.Parts {
 		x.Why = sentence.Of(x.Why)

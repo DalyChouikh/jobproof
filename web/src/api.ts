@@ -164,7 +164,7 @@ export interface Job {
   tags: string[]
   checked: boolean
   closed: boolean
-  howChecked: string
+  readBy?: string
   aiHelps: boolean
   rows: Row[]
   pay?: Row
@@ -172,7 +172,6 @@ export interface Job {
   unproven: Dropped[]
   goodToKnow: Extra[]
   questions: string[]
-  resumeToSend?: Resume
   scoreParts: Part[]
   scoreNotes: string[]
   ad: Line[]
@@ -355,12 +354,6 @@ export interface Remark {
   canConfirm: boolean
 }
 
-export interface Resume {
-  name: string
-  why?: string
-  path?: string
-}
-
 export interface Row {
   check: string
   level: Level
@@ -375,6 +368,11 @@ export interface Run {
 
 export interface Said {
   text: string
+}
+
+export interface SavedOrFound {
+  id?: number
+  link?: string
 }
 
 export interface Site {
@@ -574,7 +572,7 @@ export interface Methods {
   trySite: [SiteVisit, WorkID]
   addSite: [NewSite, Said]
   neverAsk: [Link, Said]
-  needs: [JobID, Need[]]
+  needs: [SavedOrFound, Need[]]
   prepare: [Wanted, Talk]
   prepareLead: [Link, JobID]
   text: [TextID, Text]

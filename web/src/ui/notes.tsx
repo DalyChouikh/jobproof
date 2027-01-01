@@ -1,13 +1,18 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { useActions, useView } from '../page'
+import { isInside, useRoute } from '../route'
 import { Action } from './parts'
 
 const readingTime = 7000
 
+/** An offer waits while the user fills something in, where it would cover the next button. */
 export function Notes() {
-  const { note } = useView()
+  const { note: next } = useView()
   const { say } = useActions()
+  const route = useRoute()
+  const fillsIn = isInside(route) || !!route.setup
+  const note = next?.stays && fillsIn ? null : next
   const [held, hold] = useState(false)
   useEffect(() => {
     if (!note || note.stays || held) return

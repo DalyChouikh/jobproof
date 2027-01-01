@@ -1,9 +1,9 @@
 import { animate, useReducedMotion } from 'motion/react'
-import { useCallback, useMemo, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useState, type RefObject } from 'react'
 import type { Job } from '../api'
 import { calm } from '../ui/parts'
 
-export function quotesOf(job: Job): string[] {
+function quotesOf(job: Job): string[] {
   const all = job.ad.flatMap(line => line.runs.flatMap(run => run.proves ?? []))
   return [...new Set(all)]
 }
@@ -24,31 +24,39 @@ export interface Proofs {
   clear: () => void
 }
 
-export function useProofs(job: Job | undefined, scroller: RefObject<HTMLElement | null>): Proofs {
+/** Shows the sentence behind an answer, once the ad itself is on the screen. */
+export function useProofs(job: Job | undefined, scroller: RefObject<HTMLElement | null>, onShow: () => void): Proofs {
   const still = useReducedMotion()
-  const [shown, setShown] = useState<string | null>(null)
+  const [shown, setShown] = useState<{ quote: string } | null>(null)
   const quotes = useMemo(() => (job ? quotesOf(job) : []), [job])
+
+  useEffect(() => {
+    const box = scroller.current
+    const mark = shown && box?.querySelector(`[data-starts~="${quotes.indexOf(shown.quote)}"]`)
+    if (!box || !mark) return
+    const offset = mark.getBoundingClientRect().top - box.getBoundingClientRect().top
+    const top = Math.max(0, offset + box.scrollTop - box.clientHeight * 0.4)
+    if (still) {
+      box.scrollTo(0, top)
+      return
+    }
+    const run = animate(box.scrollTop, top, {
+      ...calm,
+      visualDuration: 0.5,
+      onUpdate: value => (box.scrollTop = value),
+    })
+    const stop = () => run.stop()
+    for (const type of ['wheel', 'touchstart']) box.addEventListener(type, stop, { once: true, passive: true })
+    return stop
+  }, [shown, quotes, scroller, still])
 
   const show = useCallback(
     (quote: string) => {
-      setShown(quote)
-      const box = scroller.current
-      const mark = box?.querySelector(`[data-starts~="${quotes.indexOf(quote)}"]`)
-      if (!box || !mark) return
-      const offset = mark.getBoundingClientRect().top - box.getBoundingClientRect().top
-      const top = Math.max(0, offset + box.scrollTop - box.clientHeight * 0.4)
-      if (still) return box.scrollTo(0, top)
-      const run = animate(box.scrollTop, top, {
-        ...calm,
-        visualDuration: 0.5,
-        onUpdate: value => (box.scrollTop = value),
-      })
-      for (const type of ['wheel', 'touchstart']) {
-        box.addEventListener(type, () => run.stop(), { once: true, passive: true })
-      }
+      onShow()
+      setShown({ quote })
     },
-    [quotes, scroller, still],
+    [onShow],
   )
   const clear = useCallback(() => setShown(null), [])
-  return { quotes, shown, show, clear }
+  return { quotes, shown: shown?.quote ?? null, show, clear }
 }

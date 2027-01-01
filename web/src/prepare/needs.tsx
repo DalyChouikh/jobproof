@@ -1,13 +1,10 @@
-import { useState } from 'react'
 import type { Job, Need } from '../api'
 import { call } from '../connection'
 import { useData } from '../data'
 import { useActions } from '../page'
 import { go, useRoute } from '../route'
 import { Icon } from '../ui/icon'
-import { Action, Glide } from '../ui/parts'
-
-const shortList = 4
+import { Glide } from '../ui/parts'
 
 /** The row of one thing that a job needs, or else the job itself. */
 export const needOf = (place: string | number) =>
@@ -31,57 +28,24 @@ function NeedRow({ need: { make, text, name, note, why, ready, now }, onOpen }: 
   )
 }
 
-function NeedsOfJob({ id }: { id: number }) {
-  const { tab } = useRoute()
-  const [all, setAll] = useState(false)
-  const { value: needs, problem } = useData('needs', { id })
-  if (!needs) return problem ? <p>{problem.message}</p> : null
-  const first = needs.filter(isFirst)
-  const others = needs.filter(need => !isFirst(need))
-  const room = all ? others.length : Math.max(0, shortList - first.length)
-  return (
-    <>
-      <ul className="list glides">
-        <Glide />
-        {[...first, ...others.slice(0, room)].map(need => (
-          <NeedRow
-            key={need.text ?? need.make}
-            need={need}
-            onOpen={() => go({ tab, job: id, ...(need.text ? { text: need.text } : { make: need.make }) })}
-          />
-        ))}
-      </ul>
-      {others.length > shortList - first.length && (
-        <Action aria-expanded={all} onClick={() => setAll(!all)}>
-          {all ? 'Show less' : 'More texts'}
-        </Action>
-      )}
-    </>
-  )
-}
-
-function SaveFirst({ job: { link, resumeToSend } }: { job: Job }) {
+/** What the application can need: a resume, texts, and what is written already. */
+export function Needs({ job: { id, link } }: { job: Job }) {
   const { tab } = useRoute()
   const { attempt } = useActions()
-  const save = async () => {
-    const saved = await attempt(call('prepareLead', { link: link! }))
-    if (saved) go({ tab, job: saved.id })
+  const { value: needs, problem } = useData('needs', id ? { id } : { link })
+  if (!needs) return problem ? <p>{problem.message}</p> : null
+  const open = async ({ text, make }: Need) => {
+    const job = id ?? (await attempt(call('prepareLead', { link: link! })))?.id
+    if (job) go({ tab, job, ...(text ? { text } : { make }) })
   }
   return (
-    <>
-      {resumeToSend && (
-        <ul className="facts">
-          <li>
-            <b>Send {resumeToSend.name}</b>
-            {resumeToSend.why && <span>{resumeToSend.why}</span>}
-          </li>
-        </ul>
-      )}
-      <p>I can help with a resume for this job, a cover letter, questions in the form, and emails.</p>
-      <Action onClick={save}>Save and prepare</Action>
-    </>
+    <ul className="list glides">
+      <Glide />
+      {needs
+        .toSorted((a, b) => Number(isFirst(b)) - Number(isFirst(a)))
+        .map(need => (
+          <NeedRow key={need.text ?? need.make} need={need} onOpen={() => void open(need)} />
+        ))}
+    </ul>
   )
 }
-
-/** What the application can need: a resume, texts, and what is written already. */
-export const Needs = ({ job }: { job: Job }) => (job.id ? <NeedsOfJob id={job.id} /> : <SaveFirst job={job} />)

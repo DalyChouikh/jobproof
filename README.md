@@ -78,7 +78,7 @@ jobproof web
 
 This opens jobproof as a page in a window of its own, if you have Chrome or Edge, or else in your usual browser. It does everything that the terminal app does, from your resume to the finished letter, with the same rules and the same files. You can use both, and switch whenever you like.
 
-A job looks like a sheet of paper there. The sentence that proves an answer is marked in yellow, with the answer beside it. When you change a letter, it's checked while you type. The page works with a mouse, by touch and with the keyboard alone, in light and dark, and in a narrow window.
+A job shows the answer, its score and every check together, beside the ad on a sheet of paper. Click a check, and the sentence that proves it is marked in yellow. When you change a letter, it's checked while you type. The page works with a mouse, by touch and with the keyboard alone, in light and dark, and in a narrow window.
 
 It isn't a website. The page runs on your own computer, no other computer can open it, and other pages in your browser can't either. jobproof stops by itself after you close the window, once a search or a check that still runs is done. To open it in a browser you choose, `jobproof web --link` prints the link.
 

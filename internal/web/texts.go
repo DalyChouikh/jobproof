@@ -50,14 +50,34 @@ type (
 		Subject string `json:"subject,omitzero"`
 		Body    string `json:"body"`
 	}
+	SavedOrFound struct {
+		ID   int64  `json:"id,omitzero"`
+		Link string `json:"link,omitzero"`
+	}
 	TrueWords struct {
 		TextID
 		Words string `json:"words"`
 	}
 )
 
-func (s *server) needs(_ context.Context, in JobID) ([]Need, error) {
-	c, err := s.env.Desk.Open(in.ID)
+// caseOf opens a saved job by its number, and one that a search found by its link.
+func (s *server) caseOf(in SavedOrFound) (*application.Case, error) {
+	if in.ID != 0 {
+		return s.env.Desk.Open(in.ID)
+	}
+	a, err := s.lead(in.Link)
+	if err == nil {
+		return s.env.Desk.Preview(a)
+	}
+	id, err := s.savedFrom(in.Link)
+	if err != nil {
+		return nil, err
+	}
+	return s.env.Desk.Open(id)
+}
+
+func (s *server) needs(_ context.Context, in SavedOrFound) ([]Need, error) {
+	c, err := s.caseOf(in)
 	if err != nil {
 		return nil, err
 	}

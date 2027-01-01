@@ -17,47 +17,29 @@ import { Prepare } from './prepare/prepare'
 import { TextPage } from './prepare/text'
 import { go, isInside, isOpen, useRoute, type Tab } from './route'
 import { Setup } from './setup/setup'
-import { Icon, type IconName } from './ui/icon'
 import { useKeys } from './ui/keys'
 import { followPointer } from './ui/light'
 import { keepFilesOut } from './ui/files'
 import { Notes } from './ui/notes'
 import { watchPace } from './ui/pace'
-import { Action, Bending, calm, Glass, GlassAction, Glide, quick, useNarrow } from './ui/parts'
+import { Action, Bending, calm, Glass, GlassAction, Glide, useNarrow } from './ui/parts'
 import { Sheets } from './ui/sheet'
+import { Tabs, type Tab as TabOf } from './ui/tabs'
 
-const tabs: Record<Tab, { icon: IconName; label: string }> = {
-  search: { icon: 'find', label: 'Search' },
-  mine: { icon: 'list', label: 'My jobs' },
-  profile: { icon: 'person', label: 'Profile' },
-}
+const tabs: TabOf<Tab>[] = [
+  { value: 'search', icon: 'find', label: 'Search' },
+  { value: 'mine', icon: 'list', label: 'My jobs' },
+  { value: 'profile', icon: 'person', label: 'Profile' },
+]
 
-function Tabs({ inline }: { inline?: boolean }) {
-  const { tab: current } = useRoute()
+function MainTabs({ inline }: { inline?: boolean }) {
+  const { tab } = useRoute()
   const { setPicks } = useActions()
   const choose = (tab: Tab) => {
     setPicks(null)
     go({ tab })
   }
-  return (
-    <nav aria-label="Main">
-      <Glass className={inline ? 'tabs inline glides' : 'tabs glides'}>
-        <Glide />
-        {(Object.keys(tabs) as Tab[]).map(tab => (
-          <button
-            type="button"
-            key={tab}
-            aria-current={tab === current ? 'page' : undefined}
-            onClick={() => choose(tab)}
-          >
-            {tab === current && <motion.i layoutId="tab" transition={quick} />}
-            <Icon name={tabs[tab].icon} size={24} />
-            <span>{tabs[tab].label}</span>
-          </button>
-        ))}
-      </Glass>
-    </nav>
-  )
+  return <Tabs name="Main" tabs={tabs} current={tab} onChoose={choose} inline={inline} />
 }
 
 function Title() {
@@ -142,7 +124,7 @@ function Dock() {
     <AnimatePresence>
       {narrow && !picks && !open && (
         <motion.div key="tabs" className="dock" {...rises}>
-          <Tabs />
+          <MainTabs />
           <CheckButton floats />
         </motion.div>
       )}
@@ -182,7 +164,7 @@ function Home() {
         </div>
       ) : (
         <div className="bar top">
-          <Tabs inline />
+          <MainTabs inline />
           <div className="tools">
             <CheckButton />
           </div>

@@ -1,5 +1,5 @@
 import { motion, useReducedMotion, type Variants } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Job, Listed } from '../api'
 import { useData } from '../data'
 import { aboutJob, keyOf, keyOfRoute, routeTo, useList } from '../jobs/lists'
@@ -8,13 +8,12 @@ import { go, isInside, type Route } from '../route'
 import { calm, Glass, GlassAction, Action, Glide, useNarrow } from '../ui/parts'
 import { useFocusBack } from '../ui/focus'
 import { useKeys } from '../ui/keys'
+import { Tabs } from '../ui/tabs'
 import { useTitle } from '../ui/title'
-import { JobActions } from './actions'
-import { Ad } from './ad'
-import { Margin } from './checks'
-import { Foot } from './foot'
-import { More, partsOf, type Part } from './more'
 import { useProofs } from './proofs'
+import { Result } from './result'
+import { sectionsOf, type SectionName } from './sections'
+import { Steps } from './steps'
 
 const whole = 'inset(0px 0px 0px 0px round 0px)'
 
@@ -65,12 +64,18 @@ function useNeighbours(key: string): { before?: Listed; after?: Listed } {
 
 export function Paper({ route }: { route: Route }) {
   const { sheet } = useView()
+  const inside = isInside(route)
   const narrow = useNarrow()
   const still = useReducedMotion()
   const paper = useRef<HTMLElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const { job, problem } = useJob(route)
-  const proofs = useProofs(job, scroller)
+  const [section, setSection] = useState<SectionName>()
+  const proofs = useProofs(
+    job,
+    scroller,
+    useCallback(() => setSection('ad'), []),
+  )
   const key = keyOfRoute(route)
   const { before, after } = useNeighbours(key)
   const [first] = useState(key)
@@ -81,7 +86,7 @@ export function Paper({ route }: { route: Route }) {
     if (taken) go({ tab: route.tab })
   }, [taken, route.tab])
   const show = (next?: Listed) => (next ? go(routeTo(route.tab, next)) : undefined)
-  const onTop = !sheet && !isInside(route)
+  const onTop = !sheet && !inside
   useKeys({
     ArrowLeft: onTop && (() => show(before)),
     ArrowRight: onTop && (() => show(after)),
@@ -90,25 +95,39 @@ export function Paper({ route }: { route: Route }) {
 
   const link = job?.link
   const { clear } = proofs
-  useEffect(() => {
+  const turnTo = (section?: SectionName) => {
     clear()
+    setSection(section)
     scroller.current?.scrollTo(0, 0)
+  }
+  useEffect(() => {
+    turnTo()
     scroller.current?.focus({ preventScroll: true })
-  }, [link, clear])
+  }, [link])
+  useEffect(() => {
+    if (inside) setSection('apply')
+  }, [inside, link])
   useTitle(job?.title)
   useFocusBack(paper, () => rowOf(key))
 
-  const parts = job ? partsOf(job, proofs) : []
-  const jumps = parts.filter(part => part.jump)
-  const jump = ({ id }: Part) =>
-    scroller.current
-      ?.querySelector(`[data-part="${id}"]`)
-      ?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' })
+  const result = job && (
+    <Result
+      job={job}
+      proofs={proofs}
+      onScore={() => turnTo(narrow ? undefined : 'score')}
+      onNext={() => (after ? show(after) : close())}
+    />
+  )
+  const sections = job ? sectionsOf(job, proofs, narrow && result) : []
+  const current = sections.find(({ value }) => value === section) ?? sections[0]
+  const tabs = current && (
+    <Tabs name="This job" tabs={sections} current={current.value} onChoose={turnTo} inline={!narrow} />
+  )
   return (
     <motion.main
       ref={paper}
       className="paper"
-      inert={isInside(route)}
+      inert={inside}
       custom={key}
       variants={still || !rowOf(first) ? fades : grows}
       initial="row"
@@ -117,29 +136,34 @@ export function Paper({ route }: { route: Route }) {
     >
       <div className="scroll" ref={scroller} tabIndex={-1}>
         <div className="fade" />
-        <div className="sides">
-          <article className="page" key={link}>
-            <header>
-              <h2>{job?.title ?? (problem && 'This job can’t be shown')}</h2>
-              <p>{job ? aboutJob(job) : problem?.message}</p>
-            </header>
-            {job && <Ad job={job} {...proofs} />}
-          </article>
-          {job && !narrow && <Margin job={job} proofs={proofs} parts={jumps} onJump={jump} />}
-        </div>
-        <More parts={parts} />
+        <header className="head">
+          <h2>{job?.title ?? (problem && 'This job can’t be shown')}</h2>
+          <p>{job ? aboutJob(job) : problem?.message}</p>
+        </header>
+        {current && (
+          <div className="job">
+            {!narrow && <aside aria-label="Answer">{result}</aside>}
+            <article className="page" key={`${link} ${current.value}`} aria-label={current.label}>
+              {current.body}
+            </article>
+          </div>
+        )}
       </div>
-      <div className="bar">
+      <div className="bar top">
         <GlassAction icon="back" label="Back to the jobs" onClick={close} />
-        <span className="space" />
+        {!narrow && tabs}
         <Glass className="pair glides">
           <Glide />
           <Action flat icon="back" label="Job before" disabled={!before} onClick={() => show(before)} />
           <Action flat icon="next" label="Next job" disabled={!after} onClick={() => show(after)} />
         </Glass>
-        {job && !narrow && <JobActions glass job={job} onNext={() => (after ? show(after) : close())} />}
       </div>
-      {job && narrow && <Foot key={link} job={job} proofs={proofs} parts={jumps} onJump={jump} />}
+      {narrow && (
+        <div className="dock">
+          {job && proofs.shown !== null && <Steps job={job} proofs={proofs} />}
+          {tabs}
+        </div>
+      )}
     </motion.main>
   )
 }
