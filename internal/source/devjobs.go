@@ -147,9 +147,12 @@ func (r *Reader) devJobs(ctx context.Context, p *posting.Posting, host string) e
 	return nil
 }
 
-var mdLink = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
+var (
+	mdLink    = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
+	mdHeading = regexp.MustCompile(`(?m)^#{1,6}\s+`)
+)
 
 func markdown(s string) string {
-	s = mdLink.ReplaceAllString(s, "$1")
+	s = mdHeading.ReplaceAllString(mdLink.ReplaceAllString(s, "$1"), "")
 	return strings.ReplaceAll(strings.ReplaceAll(s, "**", ""), "__", "")
 }
