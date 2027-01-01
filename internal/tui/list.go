@@ -7,6 +7,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 
+	"github.com/DalyChouikh/jobproof/internal/sift"
 	"github.com/DalyChouikh/jobproof/internal/verdict"
 )
 
@@ -20,15 +21,18 @@ type jobLine struct {
 	title, under, side string
 	verdict            verdict.Level
 	score              int
+	tags               []sift.Tag
 }
 
-// jobList is a list of jobs with a tab for each verdict.
+// jobList is a list of jobs with a tab for each verdict. The user can narrow it down.
 type jobList struct {
-	look  *look
-	all   []jobLine
-	shown []int // places in all
-	tab   int
-	rows  scroll
+	look   *look
+	all    []jobLine
+	picked []sift.Tag
+	fits   []int // places in all
+	shown  []int // those that are also in the tab
+	tab    int
+	rows   scroll
 }
 
 // set keeps the chosen job. When that one is gone, the next takes its place.
@@ -46,12 +50,37 @@ func (l *jobList) set(all []jobLine) {
 }
 
 func (l *jobList) filter() {
-	l.shown = nil
+	l.fits, l.shown = nil, nil
 	for i, x := range l.all {
+		if !sift.Fits(x.tags, l.picked) {
+			continue
+		}
+		l.fits = append(l.fits, i)
 		if tabs[l.tab] == "" || x.verdict == tabs[l.tab] {
 			l.shown = append(l.shown, i)
 		}
 	}
+}
+
+func (l *jobList) narrow(picked []sift.Tag) {
+	l.picked, l.rows = picked, scroll{}
+	l.filter()
+}
+
+func (l *jobList) filtered() bool { return len(l.picked) > 0 || l.tab != 0 }
+
+func (l *jobList) reset() {
+	l.picked = nil
+	l.show(0)
+}
+
+// narrowed names what the user picked.
+func (l *jobList) narrowed() string {
+	names := make([]string, len(l.picked))
+	for i, t := range l.picked {
+		names[i] = t.Label()
+	}
+	return joined(names...)
 }
 
 func (l *jobList) show(tab int) {
@@ -96,10 +125,10 @@ func (l *jobList) press(name string, typing bool) bool {
 
 func (l *jobList) tabLine() string {
 	count := map[verdict.Level]int{}
-	for _, x := range l.all {
-		count[x.verdict]++
+	for _, i := range l.fits {
+		count[l.all[i].verdict]++
 	}
-	count[""] = len(l.all)
+	count[""] = len(l.fits)
 	var out []string
 	for i, v := range tabs {
 		label := v.Label()

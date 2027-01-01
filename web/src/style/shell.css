@@ -221,8 +221,31 @@
     0 32px 80px -16px var(--cast);
 }
 
-.sheet:has(.turn) {
+.sheet:has(.turn, .filters) {
   width: 440px;
+}
+
+.sheet:has(.filters),
+.sheet > .inside:has(.filters),
+.filters {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.filters .groups {
+  display: grid;
+  gap: 24px;
+  padding-block: 24px;
+  margin-inline: -24px;
+  overflow: auto;
+  padding-inline: 24px;
+  mask: linear-gradient(transparent, #000 24px calc(100% - 24px), transparent);
+}
+
+.filters section {
+  display: grid;
+  gap: 8px;
 }
 
 .sheet .inside {

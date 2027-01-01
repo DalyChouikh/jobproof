@@ -20,6 +20,7 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/reading"
 	"github.com/DalyChouikh/jobproof/internal/score"
+	"github.com/DalyChouikh/jobproof/internal/sift"
 	"github.com/DalyChouikh/jobproof/internal/source"
 	"github.com/DalyChouikh/jobproof/internal/store"
 	"github.com/DalyChouikh/jobproof/internal/verdict"
@@ -255,6 +256,31 @@ func SortJobs(jobs []*store.Job, by order.By, since string) {
 	order.Sort(jobs, by, since, func(j *store.Job) order.Job {
 		return order.Job{Verdict: verdict.Level(j.Verdict), Score: j.Score, PostedOn: j.PostedOn}
 	})
+}
+
+// Tags says by what the user can find this job in a list.
+func (a Assessment) Tags(now time.Time) []sift.Tag { return a.sifted().Tags(now) }
+
+// TagsOf also works for an imported job, which only has what the user wrote about it.
+func TagsOf(j *store.Job, now time.Time) []sift.Tag {
+	job := sift.Job{Countries: place.Find(j.Location), PostedOn: j.PostedOn, Score: j.Score, Checked: j.Verdict != ""}
+	if a, ok := Stored(j); ok {
+		job = a.sifted()
+	}
+	job.Source, job.Status = j.Source, j.Status
+	return job.Tags(now)
+}
+
+func (a Assessment) sifted() sift.Job {
+	p := a.Posting
+	where, work := p.Countries, p.Workplace
+	if where == nil {
+		where = place.Find(p.Location)
+	}
+	if work == "" && p.Remote {
+		work = posting.Remote
+	}
+	return sift.Job{Countries: where, Workplace: string(work), PostedOn: p.PostedOn, Source: p.Source, Score: a.Score.Total, Checked: true, Catch: a.Verdict.Catch != ""}
 }
 
 // Read has an agent read a tracked job, then decides again.

@@ -14,6 +14,7 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/order"
 	"github.com/DalyChouikh/jobproof/internal/setup"
+	"github.com/DalyChouikh/jobproof/internal/sift"
 	"github.com/DalyChouikh/jobproof/internal/store"
 	"github.com/DalyChouikh/jobproof/internal/verdict"
 )
@@ -31,6 +32,7 @@ var values = map[reflect.Type][]string{
 	reflect.TypeFor[ask.Input]():      {string(ask.Line), string(ask.Box), string(ask.Pages), string(ask.File), string(ask.Folder)},
 	reflect.TypeFor[Status]():         store.Statuses,
 	reflect.TypeFor[setup.Opening]():  {"", string(setup.OpenQuestions), string(setup.OpenFindings), string(setup.OfferReading)},
+	reflect.TypeFor[sift.Group]():     named(sift.Groups),
 	reflect.TypeFor[Theme]():          named(themes),
 	reflect.TypeFor[Material]():       named(materials),
 }

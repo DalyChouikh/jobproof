@@ -1,6 +1,7 @@
 import { motion, type HTMLMotionProps } from 'motion/react'
-import { createContext, useContext, useId, useSyncExternalStore, type ReactNode } from 'react'
+import { createContext, useContext, useId, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react'
 import { Icon, type IconName } from './icon'
+import { takeKey } from './keys'
 import { useLens } from './lens'
 
 export const calm = { type: 'spring', visualDuration: 0.35, bounce: 0 } as const
@@ -129,7 +130,7 @@ export const Tick = ({ on }: { on: boolean }) => (
 
 interface Choice<V extends string> {
   value: V
-  label: string
+  label: ReactNode
   off?: boolean
 }
 
@@ -140,8 +141,20 @@ export function Segments<V extends string>(props: {
   onPick: (value: V) => void
 }) {
   const id = useId()
+  const move = (event: KeyboardEvent<HTMLElement>, step: number) => {
+    const free = props.choices.filter(({ off }) => !off)
+    const next = free[free.findIndex(({ value }) => value === props.value) + step]
+    if (!next) return
+    props.onPick(next.value)
+    event.currentTarget.querySelectorAll('button')[props.choices.indexOf(next)]!.focus()
+  }
   return (
-    <div className="segments glides" role="radiogroup" aria-label={props.name}>
+    <div
+      className="segments glides"
+      role="radiogroup"
+      aria-label={props.name}
+      onKeyDown={event => takeKey(event, { ArrowLeft: () => move(event, -1), ArrowRight: () => move(event, 1) })}
+    >
       <Glide />
       {props.choices.map(({ value, label, off }) => (
         <button

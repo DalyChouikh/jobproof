@@ -1,60 +1,72 @@
-import type { ReactNode } from 'react'
-import { byValues, levelValues, statusValues, type By } from '../api'
+import { byValues, groupValues, type By, type Facet, type Group } from '../api'
 import { call } from '../connection'
 import { refresh } from '../data'
 import { useActions } from '../page'
 import { useRoute } from '../route'
-import { Mark, verdicts } from '../ui/marks'
-import { Action, Glide, Segments, Tick } from '../ui/parts'
+import { Chips } from '../ui/chips'
+import { Action, Segments } from '../ui/parts'
 import { jobsIn, useFilter, useList } from './lists'
 
 const orders: Record<By, string> = { best: 'Best match', newest: 'Newest', score: 'Score' }
 const orderChoices = byValues.map(value => ({ value, label: orders[value] }))
 
+const titles: Record<Group, string> = {
+  status: 'Status',
+  country: 'Country',
+  work: 'Work',
+  posted: 'Posted',
+  score: 'Score',
+  site: 'Job site',
+  wanted: 'Wishes',
+}
+
+/** Their tags hold each other, as a month holds a week, so two of them mean no more than one. */
+const nested: readonly Group[] = ['posted', 'score']
+
+const quickCountries = 5
+
+export function usePick() {
+  const { filter, change } = useFilter()
+  const pick = ({ tag, group }: Facet) => {
+    const others = filter.picked.filter(other => other !== tag)
+    if (others.length < filter.picked.length) return change({ picked: others })
+    const kept = nested.includes(group) ? others.filter(other => !other.startsWith(`${group}:`)) : others
+    change({ picked: [...kept, tag] })
+  }
+  return { picked: filter.picked, pick, clear: () => change({ picked: [] }) }
+}
+
 export function useFilterCount(): number {
-  const { levels, statuses } = useFilter().filter
-  const { order } = useList()
-  const changed = [
-    !!order && order !== 'best',
-    levels.length < levelValues.length,
-    statuses.length < statusValues.length,
-  ]
-  return changed.filter(Boolean).length
+  const { order, facets } = useList()
+  const { picked } = usePick()
+  return facets.filter(({ tag }) => picked.includes(tag)).length + Number(!!order && order !== 'best')
 }
 
-const toggled = <T,>(all: readonly T[], one: T) =>
-  all.includes(one) ? all.filter(other => other !== one) : [...all, one]
-
-interface BoxesProps<T extends string> {
-  name: string
-  of: readonly T[]
-  on: readonly T[]
-  onChange: (on: readonly T[]) => void
-  children: (value: T) => ReactNode
-}
-
-function Boxes<T extends string>({ name, of, on, onChange, children }: BoxesProps<T>) {
+/** The countries of the jobs, and whatever else narrows the list down now. */
+export function QuickFilter() {
+  const { facets } = useList()
+  const { picked, pick, clear } = usePick()
+  const countries = facets.filter(({ group }) => group === 'country').slice(0, quickCountries)
+  const others = facets.filter(facet => picked.includes(facet.tag) && !countries.includes(facet))
+  if (!countries.length && !others.length) return null
   return (
-    <ul className="options glides" aria-label={name}>
-      <Glide />
-      {of.map(value => (
-        <li key={value}>
-          <label>
-            {children(value)}
-            <input type="checkbox" checked={on.includes(value)} onChange={() => onChange(toggled(on, value))} />
-            <Tick on={on.includes(value)} />
-          </label>
-        </li>
-      ))}
-    </ul>
+    <div className="quick">
+      <Chips name="Country" facets={[...countries, ...others]} picked={picked} onPick={pick} />
+      {picked.length > 0 && (
+        <Action flat onClick={clear}>
+          Clear
+        </Action>
+      )}
+    </div>
   )
 }
 
 export function FilterSheet() {
   const { tab } = useRoute()
-  const { filter, change, reset } = useFilter()
+  const { reset } = useFilter()
   const { closeSheet, attempt } = useActions()
-  const { order = 'best', jobs, all } = useList()
+  const { order = 'best', jobs, facets } = useList()
+  const { picked, pick } = usePick()
 
   const sort = async (next: By) => {
     await attempt(call('saveOrder', { order: next }))
@@ -64,29 +76,29 @@ export function FilterSheet() {
     reset()
     if (order !== 'best') void sort('best')
   }
-  const used = statusValues.filter(status => all?.some(job => job.status === status))
+  const groups = groupValues.filter(group => tab === 'search' || group !== 'status')
   return (
-    <>
+    <div className="filters">
       <Segments name="Sort" choices={orderChoices} value={order} onPick={sort} />
-      <Boxes name="Verdict" of={levelValues} on={filter.levels} onChange={levels => change({ levels })}>
-        {level => (
-          <>
-            <Mark of={level} />
-            <span className="words">{verdicts[level].short}</span>
-          </>
-        )}
-      </Boxes>
-      {tab === 'mine' && used.length > 1 && (
-        <Boxes name="Status" of={used} on={filter.statuses} onChange={statuses => change({ statuses })}>
-          {status => <span className="words">{status}</span>}
-        </Boxes>
-      )}
+      <div className="groups">
+        {groups.map(group => {
+          const own = facets.filter(facet => facet.group === group)
+          return (
+            own.length > 0 && (
+              <section key={group}>
+                <b>{titles[group]}</b>
+                <Chips name={titles[group]} facets={own} picked={picked} onPick={pick} />
+              </section>
+            )
+          )
+        })}
+      </div>
       <div className="ends">
         <Action onClick={showAll}>Reset</Action>
         <Action primary onClick={closeSheet}>
           Show {jobsIn(jobs.length)}
         </Action>
       </div>
-    </>
+    </div>
   )
 }

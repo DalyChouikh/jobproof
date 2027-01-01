@@ -3,6 +3,9 @@
 export const byValues = ['best', 'newest', 'score'] as const
 export type By = (typeof byValues)[number]
 
+export const groupValues = ['status', 'country', 'work', 'posted', 'score', 'site', 'wanted'] as const
+export type Group = (typeof groupValues)[number]
+
 export const inputValues = ['', 'box', 'pages', 'file', 'folder'] as const
 export type Input = (typeof inputValues)[number]
 
@@ -81,6 +84,13 @@ export interface Extra {
   quote: string
 }
 
+export interface Facet {
+  tag: string
+  group: Group
+  label: string
+  jobs: number
+}
+
 export interface Field {
   ask: string
   hint?: string
@@ -126,6 +136,7 @@ export interface Found {
   jobs: Listed[]
   alreadyMine: number
   order: By
+  facets: Facet[]
   sites: Site[]
   oldestAnswer: string
 }
@@ -150,6 +161,7 @@ export interface Job {
   reason?: Row
   catch?: string
   status?: Status
+  tags: string[]
   checked: boolean
   closed: boolean
   howChecked: string
@@ -206,6 +218,7 @@ export interface Listed {
   reason?: Row
   catch?: string
   status?: Status
+  tags: string[]
 }
 
 export interface Look {
@@ -221,6 +234,7 @@ export interface Matches {
 export interface Mine {
   jobs: Listed[]
   order: By
+  facets: Facet[]
 }
 
 export interface Need {

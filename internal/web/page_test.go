@@ -25,6 +25,7 @@ import (
 	"github.com/chromedp/chromedp/kb"
 
 	"github.com/DalyChouikh/jobproof/internal/browser"
+	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/pay"
 	"github.com/DalyChouikh/jobproof/internal/profile"
 )
@@ -210,6 +211,7 @@ func TestFromTheSearchToTheStatus(t *testing.T) {
 	w.findJobs()
 	all := w.text("h1")
 
+	w.press("Ask first")
 	w.press("Platform Engineering Intern")
 	w.expect(".paper h2", "Platform Engineering Intern")
 	w.expect(".margin h3", "Ask them first")
@@ -219,7 +221,7 @@ func TestFromTheSearchToTheStatus(t *testing.T) {
 		t.Error("the proof isn't in view")
 	}
 	w.key(kb.ArrowRight)
-	w.expect(".paper h2", "DevOps Intern")
+	w.expect(".paper h2", "DevOps Intern") // the next one in the same list
 	w.key(kb.ArrowLeft)
 	w.expect(".paper h2", "Platform Engineering Intern")
 
@@ -233,6 +235,7 @@ func TestFromTheSearchToTheStatus(t *testing.T) {
 	w.do(chromedp.WaitNotPresent(chromedp.CSS(".paper")))
 	w.expect("h1", all)
 
+	w.press("Can apply")
 	w.press("Select")
 	w.press("Backend Engineering Intern")
 	w.press("Go Developer Intern")
@@ -240,7 +243,7 @@ func TestFromTheSearchToTheStatus(t *testing.T) {
 	w.press("Skip")
 	w.expect(".notes", "2 jobs: Skipped")
 	w.press("My jobs")
-	w.expect(".shelf", "Skipped")
+	w.expect(".heads", "Skipped 2")
 	w.press("Go Developer Intern")
 	w.press("Undo")
 	w.do(chromedp.WaitNotPresent(chromedp.CSS(".paper")))
@@ -254,12 +257,71 @@ func TestFromTheSearchToTheStatus(t *testing.T) {
 		}
 		w.key(kb.Escape)
 	}
+}
+
+func TestNarrowsTheListDown(t *testing.T) {
+	t.Parallel()
+	w := openWindow(t, size{1280, 800, false})
+	w.findJobs()
+	w.expect("h1", "11 jobs")
+	w.press("Spain")
+	w.expect("h1", "2 of 11 jobs")
+	w.press("France")
+	w.expect("h1", "5 of 11 jobs")
+	w.press("Spain")
+	w.expect("h1", "3 of 11 jobs")
+	w.press("Clear")
+	w.expect("h1", "11 jobs")
+
 	w.press("Filter")
-	w.press("Can apply")
+	w.press("Last 7 days")
+	w.press("Last 30 days")
+	w.press("Germany Dev Jobs")
 	w.press("Show")
-	if w.is("!!document.querySelector('.lead')") {
-		t.Error("jobs that were filtered out stay")
+	w.expect("h1", "5 of 11 jobs")
+	w.press("Last 30 days")
+	w.expect("h1", "6 of 11 jobs")
+	w.press("Filter")
+	w.press("Reset")
+	w.press("Newest")
+	w.key(kb.Escape)
+	w.expect(".lead h2", "Full-Stack Developer Intern")
+}
+
+func TestTurnsThePagesOfALongList(t *testing.T) {
+	t.Parallel()
+	env := invented(t, 0)
+	c, err := check.New(env.Dir, env.Reader, env.Now)
+	if err != nil {
+		t.Fatal(err)
 	}
+	for i := range 32 {
+		ad := check.Pasted{Title: fmt.Sprintf("Go Intern %d", i+1), Company: "Acme", Location: "Berlin, Germany", Text: strings.Repeat("You write services in Go, and you speak English. ", 9)}
+		if _, err := c.Text(ad); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w := openWith(t, size{1280, 800, false}, env)
+	w.press("My jobs")
+	rows := "document.querySelectorAll('.shelf .row').length === "
+	w.expect(".heads", "To apply 32")
+	if !w.is(rows + "10") {
+		t.Error("the first page doesn't hold ten jobs")
+	}
+	first := w.text(".shelf .row b")
+	w.press("Page 4")
+	if !w.is(rows + "2") {
+		t.Error("the last page doesn't hold the last two jobs")
+	}
+	w.key(kb.ArrowLeft)
+	w.expect(".pager [aria-current]", "3")
+	w.press("Page 1")
+	w.expect(".shelf .row b", first)
+	w.press("Page 2")
+	w.shortcut("/")
+	w.key("go intern 7")
+	w.expect(".heads", "To apply 3") // 7, 17 and 27
+	w.expect(".shelf", "Go Intern 7")
 }
 
 // slowFrames scrolls the page as a slow computer would, until the glass gives up bending
@@ -298,35 +360,27 @@ func TestKeepsTrackOfMyJobs(t *testing.T) {
 	t.Parallel()
 	w := openWindow(t, size{1280, 800, false})
 	w.findJobs()
-	for name, status := range map[string]string{"Backend Engineering Intern": "Applied", "Platform Engineering Intern": "To apply", "Go Developer Intern": "Interview"} {
+	for _, job := range []struct{ shelf, name, status string }{
+		{"Can apply", "Full-Stack Developer Intern", "Applied"}, {"Ask first", "Platform Engineering Intern", "To apply"}, {"Can apply", "Go Developer Intern", "Interview"},
+	} {
+		w.press(job.shelf)
 		w.press("Select")
-		w.press(name)
+		w.press(job.name)
 		w.press("Status")
-		w.press(status)
+		w.press(job.status)
 	}
 	w.press("My jobs")
-	w.expect("header p", "3 saved")
+	w.expect(".heads", "Interview 1")
 
 	w.shortcut("/")
 	w.key("go wingtip")
-	w.expect("header p", "1 of 3 saved")
+	w.expect(".heads", "Applied 0")
 	w.expect(".shelf", "Go Developer Intern")
 	w.key("zzz")
 	w.expect(".empty", "No job fits")
 	w.press("Show all jobs")
-	w.expect("header p", "3 saved")
-
-	w.press("Filter")
-	w.press("Applied")
-	w.press("Ask first")
-	w.press("Show 1 job")
-	w.expect("header p", "1 of 3 saved")
-	w.expect(".shelf", "Go Developer Intern")
-	w.press("Filter")
-	w.press("Reset")
-	w.key(kb.Escape)
-	w.expect("header p", "3 saved")
-
+	w.expect(".heads", "Applied 1")
+	w.press("Interview")
 	w.press("Go Developer Intern")
 	w.press("Interview")
 	w.press("Offer")
@@ -659,6 +713,7 @@ func TestMakesAResume(t *testing.T) {
 	t.Parallel()
 	w := openWith(t, size{390, 844, true}, invented(t, time.Second))
 	w.findJobs()
+	w.press("Ask first")
 	w.press("DevOps Intern")
 	w.press("Save and prepare")
 	w.press("Resume to send")
@@ -703,8 +758,8 @@ func TestWorksWithTheKeyboardAlone(t *testing.T) {
 	w := openWindow(t, size{1280, 800, false})
 	w.tabTo("Find jobs")
 	w.do(chromedp.WaitVisible(chromedp.CSS(".lead")))
-	w.tabTo("DevOps Intern")
-	w.expect(".paper h2", "DevOps Intern")
+	w.tabTo("Go Developer Intern")
+	w.expect(".paper h2", "Go Developer Intern")
 	w.tabTo("Set status")
 	w.expect(".sheet h3", "Status")
 	for range 20 {
@@ -723,7 +778,7 @@ func TestWorksWithTheKeyboardAlone(t *testing.T) {
 	w.key(kb.Escape)
 	w.expect("h1", "jobs")
 	w.tabTo("My jobs")
-	w.expect(".shelf", "DevOps Intern")
+	w.expect(".shelf", "Go Developer Intern")
 }
 
 func TestStopsWithItsWindow(t *testing.T) {
@@ -818,7 +873,9 @@ func TestWordsStayReadableUnderThePointer(t *testing.T) {
 			}
 		}
 	}
-	check("Check a job", "My jobs", "Search", "Filter", "See why", "DevOps Intern")
+	check("Check a job", "My jobs", "Search", "Filter", "See why", "Germany", "Go Developer Intern")
+	w.press("Ask first")
+	check("DevOps Intern")
 	w.press("DevOps Intern")
 	check("Open the ad", "Skip", "Ask them", "Right to work")
 }
@@ -959,6 +1016,7 @@ func TestDesignRules(t *testing.T) {
 			w.press("Filter")
 			check("filter")
 			w.key(kb.Escape)
+			w.press("Ask first")
 			w.press("DevOps Intern")
 			check("job")
 			if s.width < 744 {
@@ -971,6 +1029,7 @@ func TestDesignRules(t *testing.T) {
 			check("below the ad")
 			w.key(kb.Escape)
 			w.key(kb.Escape)
+			w.press("Can apply")
 			w.press("Select")
 			w.press("Go Developer Intern")
 			check("select")

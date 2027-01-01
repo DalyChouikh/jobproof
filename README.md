@@ -98,6 +98,8 @@ All of them let programs read their jobs. EURES wants ten seconds between two qu
 
 **Old jobs.** A job older than 90 days is shown only when the employer's own site still had it in the last days, and it comes after the newer ones. Some companies leave an ad up for years, so an open ad doesn't always mean that they still hire. Press `b` to sort by the best match, the date or the score, here and in your own list. jobproof remembers it. The 90 days are `hide_after_days` in `rules.yaml`.
 
+**Only some of them.** Press `f` to see only the jobs in some countries, from some sites, remote or on site, posted in the last days, or above a score. It works in your own list too, where you can also pick a status. Press `esc` to see all jobs again.
+
 **Work you don't want.** Press `p`, open "Never" and pick a kind of work, such as security. A search then leaves out every job whose title names it. A title that lists three kinds or more stays, because it says what the company does. You can also type a company or a word there.
 
 **Add your own places.** Paste a job from a site it doesn't search yet, and after the verdict jobproof asks if it should look there too. Or press `w` to see every job site, switch some off, and add one with `a`, by the link of its list of jobs. A search you made on that site works too, with its filters. On a very big board that's the best way, because jobproof reads at most 60 ads per site in one search. Some boards list their jobs by number only. There, give it the link of a page that shows the jobs you look for.

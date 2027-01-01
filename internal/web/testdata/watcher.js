@@ -51,7 +51,8 @@ window.watcher = (() => {
 
   /** Waits until the user can read the text in this place. */
   async function reads(text, place) {
-    while (!document.querySelector(place)?.innerText.includes(text)) await frame()
+    const seen = () => document.querySelector(place)?.innerText.replace(/\s+/g, ' ') ?? ''
+    while (!seen().includes(text)) await frame()
     await still()
   }
 

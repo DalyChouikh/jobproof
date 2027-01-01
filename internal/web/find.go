@@ -12,6 +12,7 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/order"
 	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/search"
+	"github.com/DalyChouikh/jobproof/internal/sift"
 )
 
 var errGone = errors.New("this job isn't in the results any more: search again")
@@ -36,11 +37,12 @@ func sitesOf(reports []search.Report) []Site {
 
 // Found is what the last search found and the user hasn't decided on.
 type Found struct {
-	Jobs         []Listed `json:"jobs"`
-	AlreadyMine  int      `json:"alreadyMine"`
-	Order        order.By `json:"order"`
-	Sites        []Site   `json:"sites"`
-	OldestAnswer string   `json:"oldestAnswer"`
+	Jobs         []Listed     `json:"jobs"`
+	AlreadyMine  int          `json:"alreadyMine"`
+	Order        order.By     `json:"order"`
+	Facets       []sift.Facet `json:"facets"`
+	Sites        []Site       `json:"sites"`
+	OldestAnswer string       `json:"oldestAnswer"`
 }
 
 // finds holds the last results, because deciding on hundreds of jobs takes a while.
@@ -131,7 +133,9 @@ func (s *server) found(context.Context, None) (out *Found, err error) {
 		out = &Found{Jobs: make([]Listed, len(r.Jobs)), AlreadyMine: r.Known, Order: r.Order, Sites: sitesOf(r.Reports), OldestAnswer: r.At.Format(time.RFC3339)}
 		for i, a := range r.Jobs {
 			out.Jobs[i] = leadLine(a, r.Age(a.Posting, now))
+			out.Jobs[i].Tags = a.Tags(now)
 		}
+		out.Facets = facetsOf(out.Jobs)
 		return nil
 	})
 }

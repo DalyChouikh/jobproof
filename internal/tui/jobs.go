@@ -9,15 +9,12 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/DalyChouikh/jobproof/internal/ask"
 	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/order"
 	"github.com/DalyChouikh/jobproof/internal/store"
 	"github.com/DalyChouikh/jobproof/internal/verdict"
 	"github.com/DalyChouikh/jobproof/internal/when"
 )
-
-const anyStatus = "any"
 
 type jobs struct {
 	env       Env
@@ -79,9 +76,8 @@ func (j *jobs) update(msg tea.Msg) tea.Cmd {
 	case orderMsg:
 		j.list.set(nil)
 		return j.start()
-	case statusPickedMsg:
-		j.filter.Status = msg.status
-		return j.start()
+	case siftedMsg:
+		j.list.narrow(msg.picked)
 	case tea.KeyPressMsg:
 		return j.press(msg)
 	case tea.PasteMsg:
@@ -96,7 +92,7 @@ func (j *jobs) update(msg tea.Msg) tea.Cmd {
 func (j *jobs) show() {
 	lines := make([]jobLine, len(j.all))
 	for i, x := range j.all {
-		lines[i] = jobLine{strconv.FormatInt(x.ID, 10), x.Title, joined(x.Company, x.Location, when.Age(x.PostedOn, j.env.Now())), x.Status, verdict.Level(x.Verdict), x.Score}
+		lines[i] = jobLine{strconv.FormatInt(x.ID, 10), x.Title, joined(x.Company, x.Location, when.Age(x.PostedOn, j.env.Now())), x.Status, verdict.Level(x.Verdict), x.Score, check.TagsOf(x, j.env.Now())}
 	}
 	j.list.set(lines)
 }
@@ -124,7 +120,7 @@ func (j *jobs) press(msg tea.KeyPressMsg) tea.Cmd {
 	case "w":
 		return open(newPlaces(j.env, j.look))
 	case "f":
-		return open(newStatusFilter(j.look, j.filter.Status))
+		return openSifting(&j.list)
 	case "p":
 		return j.profile()
 	case "b":
@@ -160,12 +156,12 @@ func (j *jobs) typeIn(msg tea.Msg) tea.Cmd {
 	return j.start()
 }
 
-func (j *jobs) filtered() bool { return j.filter != store.Filter{} || j.list.tab != 0 }
+func (j *jobs) filtered() bool { return j.filter != store.Filter{} || j.list.filtered() }
 
 func (j *jobs) clear() tea.Cmd {
 	j.searching, j.filter = false, store.Filter{}
 	j.search.Reset()
-	j.list.show(0)
+	j.list.reset()
 	return j.start()
 }
 
@@ -223,7 +219,7 @@ func (j *jobs) keys() []key.Binding {
 	reset, sorted := bind("esc", "show all", "esc"), orderKey()
 	reset.SetEnabled(j.filtered())
 	sorted.SetEnabled(j.ready)
-	return []key.Binding{move, bind("enter", "open", "enter"), find, check, bind("s", "status", "s"), bind("tab", "verdict", "tab"), bind("f", "filter", "f"), sorted, bind("/", "search", "/"), reset, sites, profile, quit}
+	return []key.Binding{move, bind("enter", "open", "enter"), find, check, bind("s", "status", "s"), bind("tab", "verdict", "tab"), siftKey(), sorted, bind("/", "search", "/"), reset, sites, profile, quit}
 }
 
 func (j *jobs) view(width, height int) string {
@@ -249,14 +245,10 @@ func (j *jobs) view(width, height int) string {
 
 // shows says how the list differs from the usual one.
 func (j *jobs) shows() string {
-	var status, sorted string
-	if j.filter.Status != "" {
-		status = "Status: " + j.filter.Status
+	if j.order == order.Best {
+		return j.list.narrowed()
 	}
-	if j.order != order.Best {
-		sorted = j.order.Label()
-	}
-	return joined(status, sorted)
+	return joined(j.list.narrowed(), j.order.Label())
 }
 
 func (j *jobs) empty(width int) string {
@@ -269,42 +261,4 @@ func (j *jobs) empty(width int) string {
 		lines = append(lines, "", j.look.unsure.Render("? ")+"Your setup isn't finished. Press p to go on.")
 	}
 	return strings.Join(lines, "\n")
-}
-
-type statusPickedMsg struct{ status string }
-
-type statusFilter struct{ *prompt }
-
-func newStatusFilter(l *look, current string) statusFilter {
-	options := []ask.Option{{Value: anyStatus, Label: "Any status"}}
-	for _, s := range store.Statuses {
-		options = append(options, ask.Option{Value: s, Label: s})
-	}
-	return statusFilter{newPrompt(l, &ask.Field{Ask: "Show jobs with which status?", Options: options, Picked: []string{current}})}
-}
-
-func (s statusFilter) start() tea.Cmd { return nil }
-
-func (s statusFilter) keys() []key.Binding {
-	return append(s.prompt.keys(), bind("esc", "back", "esc"))
-}
-
-func (s statusFilter) update(msg tea.Msg) tea.Cmd {
-	if isEscape(msg) {
-		return leave("")
-	}
-	values, done := s.prompt.update(msg)
-	if !done {
-		return nil
-	}
-	picked := statusPickedMsg{values[0]}
-	if picked.status == anyStatus {
-		picked.status = ""
-	}
-	return tea.Sequence(leave(""), func() tea.Msg { return picked })
-}
-
-func isEscape(msg tea.Msg) bool {
-	press, ok := msg.(tea.KeyPressMsg)
-	return ok && press.String() == "esc"
 }
