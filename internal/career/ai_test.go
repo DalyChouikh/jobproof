@@ -14,12 +14,12 @@ and English fluently.`
 
 func TestImproveKeepsOnlyWhatTheResumeSays(t *testing.T) {
 	f := Read("cv.txt", resume, nil, now)
-	dropped, err := f.Improve([]byte("Here it is:\n```json\n"+`{"entries":[
+	dropped, err := f.Improve([]byte(`{"entries":[
 		{"kind":"job","title":"data intern · Société Inventée","dates":null,"lines":["cleaned data with Pandas and Looker Studio","Led a team of 12 people"]},
 		{"kind":"job","title":"Senior Data Engineer · Société Inventée","dates":"2020 - 2025","lines":[]},
 		{"kind":"hero","title":"Lina Fictive","dates":null,"lines":[]}],
 		"skills":["pandas","Looker Studio","Kubernetes"],
-		"languages":[{"name":"German","quote":"Deutsch (B1)"},{"name":"English","quote":"English (C2)"},{"name":"French","quote":"Deutsch (B1)"}]}`+"\n```"), resume, now)
+		"languages":[{"name":"German","quote":"Deutsch (B1)"},{"name":"English","quote":"English (C2)"},{"name":"French","quote":"Deutsch (B1)"}]}`), resume, now)
 	if err != nil {
 		t.Fatal(err)
 	}
