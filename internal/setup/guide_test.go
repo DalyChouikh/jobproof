@@ -55,13 +55,11 @@ func TestGuideSaysWhatTheChatSays(t *testing.T) {
 			t.Fatal(err)
 		}
 		g := walk(t, s, x.id, x.picks...)
-		got, err := g.Sentence()
+		a, err := g.answer()
 		if err != nil {
 			t.Fatal(x.id, err)
 		}
-		if s.done(x.id) {
-			t.Errorf("%s: saved before the yes", x.id)
-		}
+		got := a.sentence()
 		if err := s.Save(g); err != nil || !s.done(x.id) {
 			t.Error(x.id, err)
 		}

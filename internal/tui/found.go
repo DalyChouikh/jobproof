@@ -11,7 +11,6 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/DalyChouikh/jobproof/internal/check"
-	"github.com/DalyChouikh/jobproof/internal/sentence"
 	"github.com/DalyChouikh/jobproof/internal/setup"
 )
 
@@ -55,7 +54,7 @@ func (f *found) start() tea.Cmd {
 func (f *found) rows() []foundRow {
 	var out []foundRow
 	for _, w := range f.session.Waiting() {
-		row := foundRow{name: sentence.Capital(w.ID), text: w.Sentence, sign: "✓", style: f.look.good, open: func() tea.Cmd {
+		row := foundRow{name: setup.NameOf(w.ID), text: w.Sentence, sign: "✓", style: f.look.good, open: func() tea.Cmd {
 			s, err := newChange(f.env, f.look, f.session, w.ID)
 			if err != nil {
 				return fail(err)

@@ -116,7 +116,7 @@
 }
 
 .glides:is(.glass, .group),
-:is(.glass, .group, .page) .glides {
+:is(.glass, .group, .page, .sections) .glides {
   --glide: light-dark(rgb(32 54 200 / 0.09), rgb(174 186 255 / 0.09));
   --glide-near: light-dark(rgb(32 54 200 / 0.2), rgb(174 186 255 / 0.09));
 }

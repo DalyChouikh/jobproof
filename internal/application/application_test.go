@@ -86,7 +86,12 @@ func (w *writer) Name() string    { return "Test AI" }
 func (w *writer) Installed() bool { return true }
 func (w *writer) Caution() string { return "" }
 func (w *writer) Models() []check.Model {
-	return []check.Model{{ID: "test-2", Name: "Two"}, {ID: "test-1", Name: "One"}}
+	return []check.Model{{ID: "test-2", Name: "Two", Usual: true}, {ID: "test-1", Name: "One"}}
+}
+
+func (w *writer) Look(context.Context) check.Readiness { return check.Ready }
+func (w *writer) Setup() check.Setup {
+	return check.Setup{Needs: "An account", Install: "get it", SignIn: "sign in"}
 }
 func (w *writer) Ask(_ context.Context, model, prompt, _ string) (*check.Answer, error) {
 	w.prompts = append(w.prompts, prompt)

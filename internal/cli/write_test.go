@@ -22,7 +22,12 @@ func (h *helper) Name() string    { return "Codex" }
 func (h *helper) Installed() bool { return true }
 func (h *helper) Caution() string { return "" }
 func (h *helper) Models() []check.Model {
-	return []check.Model{{ID: "gpt-6.3-astra", Name: "GPT-6.3 Astra"}}
+	return []check.Model{{ID: "gpt-6.3-astra", Name: "GPT-6.3 Astra", Usual: true}}
+}
+
+func (h *helper) Look(context.Context) check.Readiness { return check.Ready }
+func (h *helper) Setup() check.Setup {
+	return check.Setup{Needs: "An account", Install: "get it", SignIn: "sign in"}
 }
 func (h *helper) Ask(_ context.Context, _, prompt, _ string) (*check.Answer, error) {
 	h.prompt = prompt

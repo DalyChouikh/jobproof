@@ -171,7 +171,7 @@ func (a *App) showProfile(s *setup.Session) error {
 		return a.write(s.Profile())
 	}
 	for _, line := range s.Summary() {
-		fmt.Fprintf(a.Out, "  %-10s %s\n", line[0], line[1])
+		fmt.Fprintf(a.Out, "  %-10s %s\n", line.ID, line.Sentence)
 	}
 	fmt.Fprintf(a.Out, "\nChange one: jobproof setup --redo <name>. Your files: %s\n", s.Dir())
 	return nil

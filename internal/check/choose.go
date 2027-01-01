@@ -2,7 +2,6 @@ package check
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/DalyChouikh/jobproof/internal/ask"
 	"github.com/DalyChouikh/jobproof/internal/profile"
@@ -14,26 +13,41 @@ const (
 	whenAsked  = "asked"
 )
 
+// Choosing is what the questions about the AI need from a screen.
+type Choosing struct {
+	Programs []Program
+	Saved    profile.AI
+	Save     func(profile.AI) error
+	SetUp    func(Program) // shows how to get a program that isn't ready
+	Try      func(AI)      // nil asks no question about it
+}
+
 // AskAI asks which AI reads the jobs, with which model, and when.
-func AskAI(agents []Agent, saved profile.AI, save func(profile.AI) error) []ask.Question {
+func AskAI(c Choosing) []ask.Question {
 	var by *AI
 	return []ask.Question{
 		{
-			Field: func() *ask.Field { return whichAI(agents, saved) },
-			Take: func(v []string) (err error) {
-				if by = nil; v[0] == noAI {
-					return save(profile.AI{Models: saved.Models})
+			Field: func() *ask.Field { return c.whichAI() },
+			Take: func(v []string) error {
+				by = nil
+				if v[0] == noAI {
+					return c.Save(UseNone(c.Saved))
 				}
-				by, err = Choose(agents, v[0], saved.Models)
-				return err
+				i := slices.IndexFunc(c.Programs, func(p Program) bool { return p.ID() == v[0] })
+				if p := c.Programs[i]; p.State == Missing || p.State == SignedOut {
+					c.SetUp(p)
+				} else {
+					by = &p.AI
+				}
+				return nil
 			},
 		},
 		{
 			Field: func() *ask.Field {
-				if by == nil || len(by.Models()) == 0 {
+				if by == nil || len(by.Models()) < 2 {
 					return nil
 				}
-				return by.askModel()
+				return by.AskModel()
 			},
 			Take: func(v []string) error {
 				by.Model = ModelNamed(by.Agent, v[0])
@@ -46,7 +60,7 @@ func AskAI(agents []Agent, saved profile.AI, save func(profile.AI) error) []ask.
 					return nil
 				}
 				when := whenAsked
-				if saved.Always {
+				if c.Saved.Always {
 					when = everyCheck
 				}
 				return &ask.Field{
@@ -54,10 +68,23 @@ func AskAI(agents []Agent, saved profile.AI, save func(profile.AI) error) []ask.
 					Options: []ask.Option{{Value: whenAsked, Label: "Only when I ask for it"}, {Value: everyCheck, Label: "After every check"}},
 				}
 			},
+			Take: func(v []string) error { return c.Save(Use(c.Saved, *by, v[0] == everyCheck)) },
+		},
+		{
+			Field: func() *ask.Field {
+				if by == nil || c.Try == nil {
+					return nil
+				}
+				return &ask.Field{
+					Ask:     "Shall I test " + by.Label() + "?",
+					Options: []ask.Option{{Value: ask.Yes, Label: "Yes, with one short question"}, {Value: ask.No, Label: "No"}},
+				}
+			},
 			Take: func(v []string) error {
-				ai := Remember(saved, *by)
-				ai.Use, ai.Always = by.ID(), v[0] == everyCheck
-				return save(ai)
+				if v[0] == ask.Yes {
+					c.Try(*by)
+				}
+				return nil
 			},
 		},
 	}
@@ -73,38 +100,35 @@ func LabelOf(agents []Agent, ai profile.AI) string {
 	return ai.Use
 }
 
-func whichAI(agents []Agent, saved profile.AI) *ask.Field {
-	f := &ask.Field{Ask: "Which AI should read the jobs?", Picked: []string{saved.Use}}
-	f.Hint = "For a check, it gets the text of the ad and nothing about you, under your own account."
-	for _, x := range Installed(agents, saved.Models) {
-		f.Options = append(f.Options, ask.Option{Value: x.ID(), Label: x.Label()})
+func (c Choosing) whichAI() *ask.Field {
+	f := &ask.Field{
+		Ask: "Which AI should read the jobs?", Picked: []string{c.Saved.Use},
+		Hint: "For a check, it gets the text of the ad and nothing about you, under your own account.",
 	}
-	if len(f.Options) == 0 {
-		f.Ask, f.Hint = "I found no AI on this computer", "Quick checks work without one. For full checks, install one of these and sign in there once."
-	}
-	var missing []string
-	for _, a := range agents {
-		if !a.Installed() {
-			missing = append(missing, a.Name())
+	for _, p := range c.Programs {
+		label := p.Label() + "  " + p.State.String()
+		if p.State == Missing {
+			label = p.Name() + "  " + p.State.String() + ". Needs: " + p.Setup().Needs
 		}
-	}
-	if len(missing) > 0 {
-		f.Hint += " Not found: " + strings.Join(missing, ", ") + "."
+		f.Options = append(f.Options, ask.Option{Value: p.ID(), Label: label})
 	}
 	f.Options = append(f.Options, ask.Option{Value: noAI, Label: "No AI, only quick checks"})
 	return f
 }
 
-func (a *AI) askModel() *ask.Field {
-	f := &ask.Field{
-		Ask: "Which model should " + a.Name() + " use?", Picked: []string{a.Model.ID},
-		Hint: "I suggest the first one.",
-	}
-	for _, m := range a.Models() {
-		f.Options = append(f.Options, ask.Option{Value: m.ID, Label: m.Name})
-	}
-	if !slices.ContainsFunc(f.Options, func(o ask.Option) bool { return o.Value == a.Model.ID }) {
-		f.Options = append(f.Options, ask.Option{Value: a.Model.ID, Label: a.Model.Name})
+func (a AI) AskModel() *ask.Field {
+	f := &ask.Field{Ask: "Which model should " + a.Name() + " use?", Picked: []string{a.Model.ID}}
+	for _, m := range a.WithOwnModel() {
+		label := m.Name
+		switch {
+		case m.Usual && m.About != "":
+			label += "  Suggested. " + m.About
+		case m.Usual:
+			label += "  Suggested"
+		case m.About != "":
+			label += "  " + m.About
+		}
+		f.Options = append(f.Options, ask.Option{Value: m.ID, Label: label})
 	}
 	return f
 }

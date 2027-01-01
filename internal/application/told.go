@@ -1,6 +1,7 @@
 package application
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -8,7 +9,6 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/ask"
 	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/profile"
-	"github.com/DalyChouikh/jobproof/internal/sentence"
 	"github.com/DalyChouikh/jobproof/internal/setup"
 )
 
@@ -18,48 +18,56 @@ type Told struct {
 	Name   string `json:"name"`
 	Ask    string `json:"ask"`
 	Answer string `json:"answer"`
+	Brief  string `json:"brief"` // empty when it isn't set
+}
+
+// Section is a part of the profile.
+type Section struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Rows []Told `json:"rows"`
 }
 
 // What the setup doesn't ask for.
 const (
-	toldAI      = "ai"
+	ToldAI      = "ai" // has a screen of its own
 	toldContact = "contact"
 	toldSample  = "sample"
 	toldFolder  = "folder"
 )
 
 // Told lists the answers of the setup, and what else jobproof knows about the user.
-func (d *Desk) Told(s *setup.Session) ([]Told, error) {
+func (d *Desk) Told(s *setup.Session) ([]Section, error) {
 	folder, err := d.Folder()
 	if err != nil {
 		return nil, err
 	}
-	answers := map[string]string{}
+	answers := map[string]setup.Line{}
 	for _, line := range s.Summary() {
-		answers[line[0]] = line[1]
+		answers[line.ID] = line
 	}
-	var out []Told
+	rows := map[setup.Group][]Told{}
 	for _, q := range s.Questions() {
-		answer := answers[q.ID]
-		if answer == "" {
-			answer = "Nothing"
-		}
-		out = append(out, Told{q.ID, sentence.Capital(q.ID), q.Ask, answer})
+		a := answers[q.ID]
+		rows[q.Group] = append(rows[q.Group], Told{q.ID, q.Name, q.Ask, cmp.Or(a.Sentence, "Nothing"), a.Brief})
 	}
 	p := s.Profile()
-	return append(out,
-		Told{toldAI, "AI", "Which AI should read the jobs, and with which model?", d.whoReads(p.AI)},
-		Told{toldContact, "Contact", "What goes on top of your letters and resumes?", contactSentence(p.Contact)},
-		Told{toldSample, "Own text", "A text you wrote yourself, for drafts that sound like you", sampleSentence(p.Sample)},
-		Told{toldFolder, "Folder", "Where do your letters and resumes go?", folder},
-	), nil
+	reads := Told{ToldAI, "AI", "Which AI should read the jobs, and with which model?", d.whoReads(p.AI), check.LabelOf(d.Agents, p.AI)}
+	reads.Brief = cmp.Or(reads.Brief, "None")
+	return []Section{
+		{"job", string(setup.Wanted), rows[setup.Wanted]},
+		{"you", string(setup.You), append(rows[setup.You],
+			Told{toldContact, "Name and contact", "What goes on top of your letters and resumes?", contactSentence(p.Contact), p.Contact.Name})},
+		{"papers", "Resumes and letters", append(rows[setup.Papers],
+			Told{toldSample, "Your own writing", "A text you wrote yourself, for drafts that sound like you", sampleSentence(p.Sample), sampleShort(p.Sample)},
+			Told{toldFolder, "Saved in", "Where do your letters and resumes go?", folder, folder})},
+		{ToldAI, "AI", []Told{reads}},
+	}, nil
 }
 
 // AskAgain returns the questions behind something that the setup doesn't ask for, or nil.
 func (d *Desk) AskAgain(id string, p *profile.Profile) ([]ask.Question, error) {
 	switch id {
-	case toldAI:
-		return check.AskAI(d.Agents, p.AI, d.SaveAI), nil
 	case toldContact:
 		reach := d.Reach(p)
 		return []ask.Question{d.AskName(p, reach, true), d.AskReach(p, reach, true)}, nil
@@ -92,9 +100,11 @@ func contactSentence(c profile.Contact) string {
 
 const sampleShown = 48 // characters
 
-func sampleSentence(saved string) string {
+func sampleSentence(saved string) string { return cmp.Or(sampleShort(saved), "None") }
+
+func sampleShort(saved string) string {
 	if saved == "" {
-		return "None"
+		return ""
 	}
 	text := strings.Join(strings.Fields(saved), " ")
 	if r := []rune(text); len(r) > sampleShown {

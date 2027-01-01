@@ -19,6 +19,7 @@ import (
 )
 
 const (
+	keepFiles  = "keep"
 	findFile   = "find"
 	giveFile   = "give"
 	noFile     = "none"
@@ -129,25 +130,35 @@ func (a *files) save(p *profile.Profile) {
 	p.Resumes = list
 }
 
+// sameFiles leaves the resumes as they are, also one that was moved since.
+type sameFiles struct{ files }
+
+func (*sameFiles) check() error          { return nil }
+func (*sameFiles) save(*profile.Profile) {}
+
 func filesPlan(p *profile.Profile) plan {
-	var have, how []string
+	first := ask.Field{
+		Ask: "Where is your resume?", Hint: "I read it on this computer. PDF, Word, OpenDocument or text.",
+		Options: []ask.Option{{Value: findFile, Label: "Find it for me, by file name, in Desktop, Documents and Downloads"}, {Value: giveFile, Label: "I'll show you the file"}, {Value: noFile, Label: "I have no resume file"}},
+	}
+	same := &sameFiles{files{resumes: p.Resumes}}
+	if len(p.Resumes) > 0 {
+		first.Ask, first.Picked = "Which resume should I use?", []string{keepFiles}
+		first.Options = append([]ask.Option{{Value: keepFiles, Label: "Keep " + same.brief()}}, first.Options...)
+	}
+	var have []string
 	for _, r := range p.Resumes {
 		have = append(have, r.Path)
 	}
-	if have = filled(have...); len(have) > 0 {
-		how = []string{findFile}
-	}
+	have = filled(have...)
 	var options []ask.Option
 	searched := false
 	return plan{
 		field: func(got [][]string) *ask.Field {
 			switch {
 			case len(got) == 0:
-				return &ask.Field{
-					Ask: "Where is your resume?", Hint: "I read it on this computer. PDF, Word, OpenDocument or text.", Picked: how,
-					Options: []ask.Option{{Value: findFile, Label: "Find it for me, by file name, in Desktop, Documents and Downloads"}, {Value: giveFile, Label: "I'll show you the file"}, {Value: noFile, Label: "I have no resume file"}},
-				}
-			case len(got) > 1 || got[0][0] == noFile:
+				return &first
+			case len(got) > 1 || got[0][0] == noFile || got[0][0] == keepFiles:
 				return nil
 			case got[0][0] == giveFile:
 				return &ask.Field{Ask: "Which file is it?", Input: ask.File, Many: true, Add: true, Picked: have}
@@ -162,7 +173,10 @@ func filesPlan(p *profile.Profile) plan {
 			return f
 		},
 		answer: func(got [][]string) answer {
-			if got[0][0] == noFile {
+			switch got[0][0] {
+			case keepFiles:
+				return same
+			case noFile:
 				return &files{}
 			}
 			return &files{Paths: got[1]}

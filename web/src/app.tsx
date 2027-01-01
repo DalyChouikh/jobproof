@@ -12,7 +12,7 @@ import { useAskStatus } from './jobs/status'
 import { useActions, useView } from './page'
 import { Paper } from './paper/paper'
 import { usualGlass } from './profile/look'
-import { Profile } from './profile/profile'
+import { Profile, useParts } from './profile/profile'
 import { Prepare } from './prepare/prepare'
 import { TextPage } from './prepare/text'
 import { go, isInside, isOpen, useRoute, type Tab } from './route'
@@ -47,9 +47,15 @@ function Title() {
   const { picks } = useView()
   const { all, jobs } = useList()
   const { value: found } = useData('found', {})
+  const narrow = useNarrow()
+  const { open: part } = useParts()
   const count = all?.length ?? 0
   const shown = `${jobs.length < count ? `${jobs.length} of ` : ''}${jobsIn(count)}`
-  const titles: Record<Tab, string> = { search: found ? shown : 'Search', mine: 'My jobs', profile: 'Profile' }
+  const titles: Record<Tab, string> = {
+    search: found ? shown : 'Search',
+    mine: 'My jobs',
+    profile: (narrow && part?.name) || 'Profile',
+  }
   return (
     <div>
       <h1>{picks ? `${picks.length} selected` : titles[tab]}</h1>
@@ -143,7 +149,7 @@ function Home() {
   const Screen = screens[route.tab]
   return (
     <section className="home" aria-label="Jobs" inert={isOpen(route)}>
-      <div className="scroll" key={route.tab}>
+      <div className="scroll" key={`${route.tab} ${route.part}`}>
         <div className="fade" />
         {!narrow && (
           <div className="brand">
@@ -159,7 +165,9 @@ function Home() {
         </div>
       </div>
       {narrow ? (
-        <div className="bar end">
+        <div className="bar">
+          {route.part && <GlassAction icon="back" label="Profile" onClick={() => go({ tab: route.tab })} />}
+          <span className="space" />
           <ListTools glass />
         </div>
       ) : (

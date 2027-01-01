@@ -1,11 +1,6 @@
 package tui
 
-import (
-	"context"
-
-	"github.com/DalyChouikh/jobproof/internal/check"
-	"github.com/DalyChouikh/jobproof/internal/profile"
-)
+import "context"
 
 // reader is an AI at work on something.
 type reader struct {
@@ -25,9 +20,4 @@ func (r *reader) quit() {
 		r.stop()
 		<-r.done
 	}
-}
-
-// newChooser asks which AI reads the jobs, with which model, and when.
-func newChooser(env Env, l *look, saved profile.AI) *few {
-	return newFew(l, "Saved. You can change it in your profile.", check.AskAI(env.Desk.Agents, saved, env.Desk.SaveAI)...)
 }

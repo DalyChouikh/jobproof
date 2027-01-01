@@ -32,7 +32,14 @@ function AdForm({ step: { text: before, link, opened }, trouble, onDone }: AdFor
     ? 'The page opens in your browser. Copy everything there, and paste it here.'
     : 'Paste the whole ad here.'
   return (
-    <Turn onSend={send}>
+    <Turn
+      onSend={send}
+      ends={
+        <Action primary type="submit" disabled={!text.trim()}>
+          {link || !isLink(text.trim()) ? 'Continue' : 'Check'}
+        </Action>
+      }
+    >
       <label className="field">
         <span>{link ? how : 'A link, or the whole text of the ad'}</span>
         <textarea
@@ -48,11 +55,6 @@ function AdForm({ step: { text: before, link, opened }, trouble, onDone }: AdFor
         />
       </label>
       <Trouble text={trouble} />
-      <div className="ends">
-        <Action primary type="submit" disabled={!text.trim()}>
-          {link || !isLink(text.trim()) ? 'Continue' : 'Check'}
-        </Action>
-      </div>
     </Turn>
   )
 }
@@ -126,10 +128,9 @@ function CheckSheet({ first }: { first: Step }) {
     site: () => openSite(link),
   }
   return (
-    <Turn key="ways">
+    <Question key="ways" field={work.next} trouble={trouble} onAnswer={([way]) => ways[way!]?.()}>
       <p>{work.problem}</p>
-      <Question field={work.next} trouble={trouble} onAnswer={([way]) => ways[way!]?.()} />
-    </Turn>
+    </Question>
   )
 }
 

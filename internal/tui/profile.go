@@ -1,7 +1,9 @@
 package tui
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 	"strings"
 
 	"charm.land/bubbles/v2/key"
@@ -12,10 +14,7 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/setup"
 )
 
-const (
-	progressWidth = 22
-	nameColumn    = 12
-)
+const nameColumn = 21
 
 // interview asks the questions of the setup.
 type interview struct {
@@ -23,13 +22,21 @@ type interview struct {
 	look    *look
 	session *setup.Session
 	*setup.Interview
-	one bool
+	one, again bool
 	*prompt
 }
 
 func newInterview(env Env, l *look, s *setup.Session) (*interview, error) {
 	x, err := s.Interview()
 	i := &interview{env: env, look: l, session: s, Interview: x}
+	i.turn()
+	return i, err
+}
+
+// newReview asks everything once more, with the saved answers picked.
+func newReview(env Env, l *look, s *setup.Session) (*interview, error) {
+	x, err := s.Review("")
+	i := &interview{env: env, look: l, session: s, Interview: x, again: true}
 	i.turn()
 	return i, err
 }
@@ -53,7 +60,7 @@ func (i *interview) turn() bool {
 // start also runs when the user comes back from what their resume says, which can
 // have answered the question on the screen.
 func (i *interview) start() tea.Cmd {
-	if i.one {
+	if i.one || i.again && !i.Found() {
 		return nil
 	}
 	if err := i.Continue(); err != nil {
@@ -76,6 +83,11 @@ func (i *interview) goOn() tea.Cmd {
 	done := "All set. Press c to check a job."
 	if limits := setup.Limits(i.session.Profile()); limits != "" {
 		done += " Note: " + limits
+	}
+	if i.AsksAI() {
+		c := newChooser(i.env, i.look, i.session.Profile().AI, done)
+		c.tests = true
+		return replace(c)
 	}
 	return leave(done)
 }
@@ -117,11 +129,8 @@ func (i *interview) view(width, height int) string {
 	if greeting := i.Greeting(); greeting != "" {
 		head = append(head, i.look.dim.Width(width).Render(greeting), "")
 	}
-	if at, of := i.Step(); of > 0 {
-		head = append(head, i.look.bar(at, of, progressWidth)+i.look.dim.Render(fmt.Sprintf("  %d of %d", at, of)), "")
-	}
-	if s := i.Understood(); s != "" {
-		head = append(head, i.look.dim.Render("I understood:"), i.look.strong.Width(width).Render(s), "")
+	if stages := i.Stages(); stages != nil {
+		head = append(head, i.stages(stages), "")
 	}
 	if len(head) == 0 {
 		return i.prompt.view(width, height)
@@ -130,13 +139,33 @@ func (i *interview) view(width, height int) string {
 	return top + "\n" + i.prompt.view(width, height-lipgloss.Height(top))
 }
 
+// stages shows the whole way, and how far the user is.
+func (i *interview) stages(all []setup.Stage) string {
+	now := true
+	var parts []string
+	for _, s := range all {
+		switch {
+		case s.At == s.Of:
+			parts = append(parts, i.look.good.Render("✓ ")+i.look.dim.Render(s.Name))
+		case now:
+			now = false
+			parts = append(parts, i.look.chosen.Render(fmt.Sprintf("▸ %s %d of %d", s.Name, s.At+1, s.Of)))
+		default:
+			parts = append(parts, i.look.dim.Render(s.Name))
+		}
+	}
+	return strings.Join(parts, "   ")
+}
+
 // about shows what the user answered, and opens one answer to change it.
 type about struct {
-	env     Env
-	look    *look
-	session *setup.Session
-	rows    []application.Told
-	list    scroll
+	env      Env
+	look     *look
+	session  *setup.Session
+	sections []application.Section
+	rows     []application.Told // of all the sections
+	list     scroll             // the chosen row
+	lines    scroll             // what the window shows
 }
 
 func newProfile(env Env, l *look) *about { return &about{env: env, look: l} }
@@ -145,7 +174,11 @@ func (a *about) start() tea.Cmd {
 	s, err := a.env.setup()
 	if err == nil {
 		a.session = s
-		a.rows, err = a.env.Desk.Told(s)
+		a.sections, err = a.env.Desk.Told(s)
+	}
+	a.rows = nil
+	for _, section := range a.sections {
+		a.rows = append(a.rows, section.Rows...)
 	}
 	if err != nil {
 		return fail(err)
@@ -157,6 +190,11 @@ func (a *about) chosen() application.Told { return a.rows[min(a.list.at, len(a.r
 
 func (a *about) change() tea.Cmd {
 	id := a.chosen().ID
+	if id == application.ToldAI {
+		c := newChooser(a.env, a.look, a.session.Profile().AI, "Saved.")
+		c.tests = true
+		return open(c)
+	}
 	more, err := a.env.Desk.AskAgain(id, a.session.Profile())
 	switch {
 	case err != nil:
@@ -183,6 +221,12 @@ func (a *about) update(msg tea.Msg) tea.Cmd {
 		a.list.wrap(1, len(a.rows))
 	case "enter":
 		return a.change()
+	case "g":
+		i, err := newReview(a.env, a.look, a.session)
+		if err != nil {
+			return fail(err)
+		}
+		return open(i)
 	case "esc", "left", "q":
 		return leave("")
 	}
@@ -190,7 +234,7 @@ func (a *about) update(msg tea.Msg) tea.Cmd {
 }
 
 func (a *about) keys() []key.Binding {
-	return []key.Binding{bind("↑↓", "move", "up", "down"), bind("enter", "change", "enter"), bind("esc", "back", "esc")}
+	return []key.Binding{bind("↑↓", "move", "up", "down"), bind("enter", "change", "enter"), bind("g", "go through the setup again", "g"), bind("esc", "back", "esc")}
 }
 
 func (a *about) view(width, height int) string {
@@ -202,20 +246,40 @@ func (a *about) view(width, height int) string {
 	foot := "\n" + a.look.dim.Width(width).Render(chosen.Ask) + "\n" + lipgloss.NewStyle().Width(width).Render(oneLine(chosen.Answer)) +
 		"\n\n" + a.look.dim.Width(width).Render("Your files: "+a.session.Dir())
 	room := height - lipgloss.Height(head) - lipgloss.Height(foot)
-	if len(a.rows) > room {
+	lines, at, from := a.drawn(width)
+	if len(lines) > room {
 		room-- // for "more"
 	}
-	from, to := a.list.window(len(a.rows), room)
-	var lines []string
-	for i := from; i < to; i++ {
-		name := fmt.Sprintf("%-*s", nameColumn, a.rows[i].Name)
-		if i == a.list.at {
-			name = a.look.chosen.Render(name)
+	a.lines.at = from
+	a.lines.window(len(lines), room)
+	a.lines.at = at
+	top, end := a.lines.window(len(lines), room)
+	shown := lines[top:end]
+	if s := more(a.look, len(lines)-end); s != "" {
+		shown = append(slices.Clip(shown), s)
+	}
+	return head + "\n" + strings.Join(shown, "\n") + "\n" + foot
+}
+
+// drawn draws every row under the name of its section. It returns the line of the chosen
+// row, and the first line that should be in view with it.
+func (a *about) drawn(width int) (lines []string, at, from int) {
+	row := 0
+	for _, section := range a.sections {
+		title := len(lines)
+		lines = append(lines, a.look.strong.Render(section.Name))
+		for i, x := range section.Rows {
+			name := fmt.Sprintf("%-*s", nameColumn, x.Name)
+			if row == a.list.at {
+				name = a.look.chosen.Render(name)
+				at, from = len(lines), len(lines)
+				if i == 0 {
+					from = title
+				}
+			}
+			lines = append(lines, a.look.row(row == a.list.at, name+short(cmp.Or(oneLine(x.Brief), "Not set"), width-nameColumn-margin)))
+			row++
 		}
-		lines = append(lines, a.look.row(i == a.list.at, name+short(oneLine(a.rows[i].Answer), width-nameColumn-margin)))
 	}
-	if s := more(a.look, len(a.rows)-to); s != "" {
-		lines = append(lines, s)
-	}
-	return head + "\n" + strings.Join(lines, "\n") + "\n" + foot
+	return lines, at, from
 }

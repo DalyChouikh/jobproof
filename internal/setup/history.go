@@ -23,12 +23,12 @@ const (
 	noDate           = "unknown"
 )
 
-var kindLabels = map[career.Kind]struct{ one, many string }{
-	career.Job:         {"Job or internship", "Jobs"},
-	career.Project:     {"Project", "Projects"},
-	career.Education:   {"Studies", "Studies"},
-	career.Certificate: {"Certificate", "Certificates"},
-	career.Other:       {"Something else, such as volunteering or an award", "Other"},
+var kindLabels = map[career.Kind]struct{ one, many, unit, units string }{
+	career.Job:         {"Job or internship", "Jobs", "job", ""},
+	career.Project:     {"Project", "Projects", "project", ""},
+	career.Education:   {"Studies", "Studies", "school", ""},
+	career.Certificate: {"Certificate", "Certificates", "certificate", ""},
+	career.Other:       {"Something else, such as volunteering or an award", "Other", "other", "others"},
 }
 
 // history is the answer to the "career" question.

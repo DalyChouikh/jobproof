@@ -66,8 +66,8 @@ func TestAnyPayShowsInTheProfile(t *testing.T) {
 	s := open(t)
 	shown := func() string {
 		for _, line := range s.Summary() {
-			if line[0] == "pay" {
-				return line[1]
+			if line.ID == "pay" {
+				return line.Sentence
 			}
 		}
 		return ""

@@ -78,9 +78,9 @@ export function FilterSheet() {
   }
   const groups = groupValues.filter(group => tab === 'search' || group !== 'status')
   return (
-    <div className="filters">
+    <div className="turn">
       <Segments name="Sort" choices={orderChoices} value={order} onPick={sort} />
-      <div className="groups">
+      <div className="body">
         {groups.map(group => {
           const own = facets.filter(facet => facet.group === group)
           return (

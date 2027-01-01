@@ -2,6 +2,7 @@ package tui
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -151,6 +152,19 @@ func (p *person) do(actions ...string) {
 	}
 }
 
+// pick opens one answer in the profile.
+func (p *person) pick(name string) {
+	p.t.Helper()
+	for range 30 {
+		if strings.Contains(p.screen(), "▌ "+name) {
+			p.do("enter")
+			return
+		}
+		p.do("down")
+	}
+	p.t.Fatalf("no %q in the profile:\n%s", name, p.screen())
+}
+
 func (p *person) sees(wanted ...string) {
 	p.t.Helper()
 	s := p.screen()
@@ -207,34 +221,22 @@ func (p *person) track(jobs ...check.Pasted) {
 
 func TestFirstVisitIsTheSetup(t *testing.T) {
 	p := sitDown(t, false)
-	p.sees("Hello!", "1 of 17", "Where is your resume?")
+	p.env.Desk.Agents = []check.Agent{&fakeAgent{id: "one", name: "First AI", answer: `{"works":true}`}}
+	p.open()
+	p.sees("Hello!", "▸ Your resume 1 of 1   The job you want   About you   AI", "Where is your resume?")
 	p.do("down", "down", "enter")
-	p.sees("2 of 17", "What are you looking for?")
-	p.do("enter")
-	p.sees("Where do you live?")
-	p.do("tunis", "enter", "enter")
-	p.sees("I understood:", "You live in Tunisia. You can work without a permit in Tunisia.")
-	if p.profile().Country != "" {
-		t.Error("saved before the yes")
-	}
-	p.do("enter", "ISSAT Sousse", "enter", "enter", "2027", "down", "enter")
-	p.sees("You study at ISSAT Sousse in Tunisia, until 2027.")
-	p.do("enter")
-	p.do("enter")
-	p.sees("What is the first month you can start?")
-	p.do("february", "enter", "april", "enter", "down", "down", "down", "enter", "down", "down", "enter")
-	p.sees("You can start from February to April 2027, for 4 to 6 months.")
-	p.do("enter", "eng", "enter", "french", "enter", "enter")
-	p.sees("How well do you speak English?")
-	p.do("down", "down", "down", "enter", "down", "down", "enter")
-	p.sees("You speak English (B2) and French (B1).")
-	p.do("enter")
-	p.sees("What is your highest degree?")
-	p.do("down", "down", "enter", "space", "enter")
+	p.sees("✓ Your resume   ▸ The job you want 1 of 7", "What are you looking for?")
+	p.do("enter", "space", "enter")
 	p.sees("Where do you want to work?")
-	p.do("space", "deutschland", "enter", "enter", "enter")
+	p.do("space", "deutschland", "enter", "enter")
 	p.sees("How many days a week could you work in the office?")
 	p.do("up", "up", "enter")
+	p.sees("What is the first month you can start?")
+	p.do("february", "enter", "april", "enter", "down", "down", "down", "enter")
+	if p.profile().Start.From != "" {
+		t.Error("saved half an answer")
+	}
+	p.do("down", "down", "enter")
 	p.sees("Is there a least pay that you would accept?")
 	p.do("down", "enter")
 	p.sees("In which currency?")
@@ -243,31 +245,37 @@ func TestFirstVisitIsTheSetup(t *testing.T) {
 	p.do("a lot", "enter")
 	p.sees("Type the amount as a number", "How much per month, before tax?")
 	p.do("backspace", "backspace", "backspace", "backspace", "backspace", "1200", "enter")
-	p.sees("You want at least €1,200 a month, before tax.")
+	p.sees("Is there anything you never want?")
+	p.do("space", "Acme", "enter", "enter")
+	p.sees("✓ The job you want   ▸ About you 1 of 8", "Where do you live?")
+	p.do("tunis", "enter", "enter")
+	p.sees("What is the name of your school?")
+	p.do("ISSAT Sousse", "enter", "enter", "2027", "down", "enter")
+	p.sees("Does your degree require this internship?")
 	p.do("enter")
+	p.sees("What is your highest degree?")
+	p.do("down", "down", "enter", "eng", "enter", "french", "enter", "enter")
+	p.sees("How well do you speak English?")
+	p.do("down", "down", "down", "enter", "down", "down", "enter")
 	p.sees("Which skills")
 	p.do("golang", "enter", "k8s", "enter", "design thinking", "enter")
 	p.sees("✓ Go, Kubernetes, design thinking")
-	p.do("enter", "enter")
+	p.do("enter")
 	p.sees("Which jobs, projects and studies can you show?")
 	p.do("Backend intern, Northwind Labs", "enter", "enter")
 	p.sees("What is “Backend intern, Northwind Labs”?")
 	p.do("enter", "june 2026", "enter")
 	p.sees("And when did it end?")
 	p.do("down", "down", "down", "down", "down", "enter", "golang", "enter", "enter")
-	p.sees("Jobs: Backend intern, Northwind Labs (June 2026 to August 2026).")
-	p.do("enter")
 	p.sees("Which links do you show employers?")
-	p.do("github.com/sami-exemple", "enter", "enter", "enter")
-	p.sees("Is there anything you never want?")
-	p.do("space", "Acme", "enter", "enter")
-	p.sees("I'll warn you about unpaid jobs. When I search, I leave out jobs that name")
-	p.do("enter")
-	p.sees("All set.", "No jobs yet")
+	p.do("github.com/sami-exemple", "enter", "enter")
+	p.sees("Which AI should read the jobs?", "First AI (Big 2)  Ready")
+	p.do("enter", "enter", "enter", "enter")
+	p.sees("First AI (Big 2) works. It answered in 1 second. All set.", "No jobs yet")
 
 	u := p.profile()
 	if u.Looking != profile.Internship || u.Length != (profile.Length{Min: 4, Max: 6}) || len(u.Languages) != 2 || strings.Join(u.Places, " ") != "remote DE" || strings.Join(u.Skills, ",") != "Go,Kubernetes,design thinking" || !u.Rules.NeverUnpaid ||
-		u.Degree != "bachelor" || *u.Office != 3 || u.Pay.String() != "€1,200 a month" || len(u.Career) != 1 || strings.Join(u.Career[0].Skills(), " ") != "Go" || len(u.Links) != 1 {
+		u.Degree != "bachelor" || *u.Office != 3 || u.Pay.String() != "€1,200 a month" || len(u.Career) != 1 || strings.Join(u.Career[0].Skills(), " ") != "Go" || len(u.Links) != 1 || len(u.Languages) != 2 || u.Study.School != "ISSAT Sousse" || u.AI.Use != "one" {
 		t.Errorf("%+v", u)
 	}
 	p.open()
@@ -276,21 +284,45 @@ func TestFirstVisitIsTheSetup(t *testing.T) {
 
 func TestSetupContinuesAndGoesBack(t *testing.T) {
 	p := sitDown(t, false)
-	p.do("down", "down", "enter", "enter")
+	p.do("down", "down", "enter", "enter", "space", "enter")
 	p.open()
-	p.sees("Welcome back", "3 of 16", "Where do you live?")
+	p.sees("Welcome back", "▸ The job you want 3 of 7", "Where do you want to work?")
 	p.do("xyz")
 	p.sees("Nothing matches")
 	p.do("esc")
-	p.sees("Afghanistan")
+	p.sees("Any EU country")
 	p.do("esc")
-	p.sees("What are you looking for?")
-	p.do("esc")
+	p.sees("Which kinds of work do you want?", "[✓] Backend")
+	p.do("esc", "esc")
 	p.sees("Where is your resume?")
 	p.do("esc")
 	p.sees("Your setup isn't finished")
 	p.do("c")
-	p.sees("Where do you live?", "I need these answers")
+	p.sees("Where do you want to work?", "I need these answers")
+}
+
+func TestGoThroughTheSetupAgain(t *testing.T) {
+	p := sitDown(t, true)
+	p.env.Desk.Agents = []check.Agent{&fakeAgent{id: "one", name: "First AI"}}
+	p.open()
+	before := *p.profile()
+	p.do("p", "g")
+	p.sees("▸ Your resume 1 of 1", "Where is your resume?")
+	p.misses("Hello!")
+	p.do("down", "down", "enter")
+	p.sees("What are you looking for?", "▌ An internship")
+	for range 60 {
+		if strings.Contains(p.screen(), "Which AI should read the jobs?") {
+			break
+		}
+		p.do("enter")
+	}
+	p.sees("Which AI should read the jobs?")
+	p.do("esc")
+	p.sees("What you told me")
+	if now := p.profile(); now.Country != before.Country || !slices.Equal(now.Places, before.Places) || !slices.Equal(now.Languages, before.Languages) {
+		t.Errorf("%+v, want %+v", now, before)
+	}
 }
 
 func TestCheckALink(t *testing.T) {
@@ -422,18 +454,17 @@ func TestLongListScrolls(t *testing.T) {
 func TestChangeOneAnswer(t *testing.T) {
 	p := sitDown(t, true)
 	p.do("p")
-	p.sees("What you told me", "You live in Tunisia")
-	p.do("down", "down", "enter")
+	p.sees("What you told me", "The job you want", "Where you live       Tunisia", "About you")
+	p.pick("Where you live")
 	p.sees("Where do you live?", "▌ Tunisia")
 	p.do("france", "enter")
 	p.sees("[✓] France")
 	p.misses("[✓] Tunisia")
-	p.do("enter", "down", "enter")
-	p.sees("Where do you live?")
+	p.do("esc", "esc")
 	if c := p.profile().Country; c != "TN" {
-		t.Error("changed after a no:", c)
+		t.Error("changed without the last answer:", c)
 	}
-	p.do("enter", "enter", "enter")
+	p.do("enter", "france", "enter", "enter")
 	p.sees("Saved.", "You live in France")
 }
 

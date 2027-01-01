@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"reflect"
@@ -21,6 +22,7 @@ type fakeAgent struct {
 	answer       string
 	asked        int
 	model        string // of the last question
+	state        check.Readiness
 }
 
 func (f *fakeAgent) ID() string      { return f.id }
@@ -28,7 +30,12 @@ func (f *fakeAgent) Name() string    { return f.name }
 func (f *fakeAgent) Caution() string { return "Read this about " + f.name + " first." }
 func (f *fakeAgent) Installed() bool { return !f.missing }
 func (f *fakeAgent) Models() []check.Model {
-	return []check.Model{{ID: "big-2", Name: "Big 2"}, {ID: "small-1", Name: "Small 1"}, {ID: check.OwnChoice, Name: "Its own"}}
+	return []check.Model{{ID: "big-2", Name: "Big 2", Usual: true}, {ID: "small-1", Name: "Small 1", About: "For quick answers"}, {ID: check.OwnChoice, Name: "Its own"}}
+}
+
+func (f *fakeAgent) Look(context.Context) check.Readiness { return cmp.Or(f.state, check.Ready) }
+func (f *fakeAgent) Setup() check.Setup {
+	return check.Setup{Needs: "An account", Page: "https://ai.example.com", Open: "Open a terminal.", Install: "get " + f.id, SignIn: f.id + " login"}
 }
 func (f *fakeAgent) Ask(ctx context.Context, model, _, _ string) (*check.Answer, error) {
 	f.asked++
@@ -65,9 +72,9 @@ func TestFullCheck(t *testing.T) {
 	p.do("c", link, "enter")
 	p.sees("ASK FIRST", "Press a for the full check", "a full check with AI")
 	p.do("a")
-	p.sees("Which AI should read the jobs?", "First AI (Big 2)", "Not found: Second AI", "nothing about you", "No AI, only quick checks")
+	p.sees("Which AI should read the jobs?", "First AI (Big 2)  Ready", "Second AI  Not installed. Needs: An account", "nothing about you", "No AI, only quick checks")
 	p.do("enter")
-	p.sees("Which model should First AI use?", "Big 2", "Small 1", "Its own")
+	p.sees("Which model should First AI use?", "Big 2  Suggested", "Small 1  For quick answers", "Its own")
 	p.do("enter")
 	p.sees("When should First AI (Big 2) read a job?", "Read this about First AI first.", "Only when I ask for it")
 	p.do("esc")
@@ -164,9 +171,11 @@ func TestQuitStopsTheAI(t *testing.T) {
 
 func TestChooseTheAIInTheProfile(t *testing.T) {
 	p := withAgents(t, &fakeAgent{id: "one", name: "First AI"}, &fakeAgent{id: "two", name: "Second AI"})
-	p.do("p", "up", "up", "up", "up")
+	p.do("p", "up")
 	p.sees("AI", "Nobody, only quick checks.")
 	p.do("enter", "down", "enter", "down", "enter", "down", "enter")
+	p.sees("Shall I test Second AI (Small 1)?")
+	p.do("down", "enter")
 	p.sees("Saved.", "Second AI (Small 1) reads every job you check.")
 	if got := p.profile().AI; got.Models["two"] != "small-1" {
 		t.Errorf("%+v", got)
@@ -196,9 +205,9 @@ func TestForgettingEnglishDoesNotRefuseTheJob(t *testing.T) {
 	p.sees("ASK FIRST", "English, which isn't in your profile", "add it there")
 	p.do("end")
 	p.sees("Score", "Language  8/15", "It can't go over 65, because the language isn't settled.", "checked ask first")
-	p.do("esc", "esc", "p", "down", "down", "down", "down", "down", "down")
-	p.sees("English isn't in this list.")
-	p.do("enter", "english", "enter", "enter", "enter", "down", "down", "down", "enter", "enter")
+	p.do("esc", "esc", "p")
+	p.pick("Languages")
+	p.do("english", "enter", "enter", "enter", "down", "down", "down", "enter")
 	p.sees("You speak French (B1) and English")
 	p.do("esc", "enter", "r")
 	p.sees("CAN APPLY", "It asks for English; yours is", "Full check")
@@ -210,8 +219,8 @@ func TestForgettingEnglishDoesNotRefuseTheJob(t *testing.T) {
 func TestNoAIOnTheComputer(t *testing.T) {
 	p := withAgents(t, &fakeAgent{id: "one", name: "First AI", missing: true})
 	p.do("c", link, "enter", "a")
-	p.sees("I found no AI on this computer", "Not found: First AI")
-	p.do("enter")
+	p.sees("First AI  Not installed")
+	p.do("down", "enter")
 	p.sees("ASK FIRST", "Press a for the full check")
 }
 
@@ -219,7 +228,9 @@ func TestAnotherAnswerKeepsTheAI(t *testing.T) {
 	p := withAgents(t, &fakeAgent{id: "one", name: "First AI"})
 	want := profile.AI{Use: "one", Always: true, Models: map[string]string{"one": "small-1"}}
 	p.choose(want)
-	p.do("p", "down", "down", "enter", "france", "enter", "enter", "enter")
+	p.do("p")
+	p.pick("Where you live")
+	p.do("france", "enter", "enter")
 	if u := p.profile(); !reflect.DeepEqual(u.AI, want) || !strings.Contains(u.Country, "FR") {
 		t.Errorf("%+v in %s", u.AI, u.Country)
 	}

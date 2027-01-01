@@ -34,7 +34,7 @@ func TestSetupStartsFromTheResume(t *testing.T) {
 	p.do("enter")
 	p.sees("Which of these are your resumes?", "CV latex.pdf", "Downloads")
 	p.do("space", "enter")
-	p.sees("Here is what I found", "✓ Study", "✓ Languages", "✓ Skills", "✓ Career", "▌ Everything is right, save it")
+	p.sees("Here is what I found", "✓ School", "✓ Languages", "✓ Skills", "✓ Experience", "▌ Everything is right, save it")
 	if len(p.profile().Skills) > 0 {
 		t.Error("saved before the yes")
 	}
@@ -42,18 +42,20 @@ func TestSetupStartsFromTheResume(t *testing.T) {
 	p.sees("Jobs: Backend Engineering Intern", "Projects: Queue Watcher")
 	p.do("enter")
 	p.sees("Which jobs, projects and studies can you show?", "[✓] job: Backend Engineering Intern")
-	p.do("space", "enter", "enter")
+	p.do("space", "enter")
 	p.sees("Here is what I found")
-	p.misses("Career")
+	p.misses("Experience")
 	p.do("enter")
 	p.sees("What are you looking for?")
 	u := p.profile()
 	if len(u.Career) != 5 || u.Study == nil || len(u.Skills) != 15 || len(u.Links) != 2 {
 		t.Errorf("%+v", u)
 	}
+	p.do("enter", "space", "enter", "space", "enter", "february", "enter", "april", "enter", "enter", "enter", "enter")
+	p.sees("Is there anything you never want?")
 	p.do("enter")
 	p.sees("Where do you live?")
-	p.do("tunis", "enter", "enter", "enter")
+	p.do("tunis", "enter", "enter")
 	p.sees("Does your degree require this internship?") // the study is known
 }
 
@@ -65,8 +67,8 @@ func TestWhatIsFoundCanBeAskedOneByOne(t *testing.T) {
 	if len(p.profile().Skills) > 0 {
 		t.Error("saved without a yes")
 	}
-	p.do("enter", "tunis", "enter", "enter", "enter")
-	p.sees("What is the name of your school?", "Institut Supérieur")
+	p.do("enter", "space", "enter")
+	p.sees("Where do you want to work?")
 }
 
 func TestAFileThatCannotBeRead(t *testing.T) {

@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/DalyChouikh/jobproof/internal/check"
 )
 
 const (
@@ -28,35 +30,39 @@ subagent: false
 
 var antigravity = &Agent{
 	id: "antigravity", name: "Antigravity CLI", program: "agy",
-	caution:    "Google may use what Antigravity reads to improve its products, and people there may see it. You can turn that off in Antigravity's settings, under telemetry.",
+	caution: "Google may use what Antigravity reads to improve its products, and people there may see it. You can turn that off in Antigravity's settings, under telemetry.",
+	models:  []check.Model{{ID: check.OwnChoice, Name: "The one set in Antigravity", Usual: true}},
+	setup:   check.Setup{Needs: "A Google account, also a free one", Page: "https://antigravity.google/docs/cli/install", SignIn: "agy login"},
+	install: map[string]string{
+		"windows": "irm https://antigravity.google/cli/install.ps1 | iex",
+		"linux":   "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+	},
 	loginCheck: []string{"login", "--status"},
+	listModels: antigravityModels,
 	genuine:    isCompiled,
-	command: func(dir, _, _ string) (args, env []string, err error) {
-		agents, settings := filepath.Join(dir, ".agents", "agents"), filepath.Join(dir, "settings.json")
+	command: func(q question) (*command, error) {
+		agents, settings := filepath.Join(q.dir, ".agents", "agents"), filepath.Join(q.dir, "settings.json")
 		if err := os.MkdirAll(agents, 0o700); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		if err := os.WriteFile(filepath.Join(agents, "jobproof.md"), []byte(agentWithoutTools), 0o600); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		if err := os.WriteFile(settings, []byte(nothingAllowed), 0o600); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
-		return []string{
+		message, err := antigravityMessage(withForm(q))
+		if err != nil {
+			return nil, err
+		}
+		args := []string{
 			"--input-format", "stream-json", "--output-format", "stream-json", "--agent", "jobproof",
 			"--settings", settings, "--disable-slash-commands", "--no-server",
-		}, []string{"AGY_CLI_DISABLE_AUTO_UPDATE=true"}, nil
-	},
-	question: func(prompt, schema string) string {
-		var message struct {
-			Event   string `json:"event"`
-			Message struct {
-				Content string `json:"content"`
-			} `json:"message"`
 		}
-		message.Event, message.Message.Content = "user", withForm(prompt, schema)
-		b, _ := json.Marshal(message)
-		return string(b) + "\n"
+		return &command{
+			args: withModel(args, q.model), env: []string{"AGY_CLI_DISABLE_AUTO_UPDATE=true"}, prompt: message,
+			forget: func(ctx context.Context, out []byte) { deleteConversation(ctx, q.program, out) },
+		}, nil
 	},
 	answer: func(out []byte) ([]byte, string) {
 		for line := range bytes.Lines(out) {
@@ -73,8 +79,19 @@ var antigravity = &Agent{
 		}
 		return nil, ""
 	},
-	usage:  "Usage of agy:",
-	forget: deleteConversation,
+	usage: "Usage of agy:",
+}
+
+func antigravityMessage(text string) (string, error) {
+	var message struct {
+		Event   string `json:"event"`
+		Message struct {
+			Content string `json:"content"`
+		} `json:"message"`
+	}
+	message.Event, message.Message.Content = "user", text
+	b, err := json.Marshal(message)
+	return string(b) + "\n", err
 }
 
 // isCompiled tells the CLI from the launcher script of Antigravity's editor, which has

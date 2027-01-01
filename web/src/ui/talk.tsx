@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { Field, Talk } from '../api'
 import { call } from '../connection'
 import { useWork } from '../data'
@@ -49,11 +49,18 @@ export function useTalk(first: Talk, onEnd: (last: Talk) => void, unsent?: Unsen
   }
 }
 
-export function TalkTurn({ talk }: { talk: ReturnType<typeof useTalk> }) {
-  const { work, running, field, first, understood, trouble, find, typed, onType, answer, back, stop } = talk
+interface TalkTurnProps {
+  talk: ReturnType<typeof useTalk>
+  /** Stands above the question. */
+  children?: ReactNode
+}
+
+export function TalkTurn({ talk, children }: TalkTurnProps) {
+  const { work, running, field, first, stages, trouble, find, typed, onType, answer, back, stop } = talk
   if (work) {
     return (
       <Turn key="work">
+        {children}
         {running && (
           <Busy
             title={running.says!}
@@ -67,22 +74,18 @@ export function TalkTurn({ talk }: { talk: ReturnType<typeof useTalk> }) {
     )
   }
   return (
-    <Turn key={field!.ask}>
-      {understood && (
-        <p className="understood">
-          <span>I understood</span>
-          {understood}
-        </p>
-      )}
-      <Question
-        field={typed ? { ...field!, picked: typed } : field!}
-        trouble={trouble}
-        find={find}
-        onType={onType}
-        onAnswer={answer}
-        onBack={first ? undefined : back}
-      />
-    </Turn>
+    <Question
+      key={field!.ask}
+      field={typed ? { ...field!, picked: typed } : field!}
+      keeps={!!stages}
+      trouble={trouble}
+      find={find}
+      onType={onType}
+      onAnswer={answer}
+      onBack={first ? undefined : back}
+    >
+      {children}
+    </Question>
   )
 }
 

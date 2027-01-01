@@ -35,13 +35,10 @@ export function JobSites() {
   const { value: places } = useData('places', {})
   const addSite = useAddSite()
   return (
-    <section className="group" aria-label="Job sites">
-      <div className="fact aside">
-        <b>Job sites I look in</b>
-        <Action aria-haspopup="dialog" onClick={({ currentTarget }) => addSite(currentTarget)}>
-          Add
-        </Action>
-      </div>
+    <section className="group">
+      <Action flat icon="plus" aria-haspopup="dialog" onClick={({ currentTarget }) => addSite(currentTarget)}>
+        Add a job site
+      </Action>
       <ul className="places">
         {places?.map(place => (
           <PlaceRow key={place.name} {...place} />

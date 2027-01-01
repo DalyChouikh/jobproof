@@ -16,7 +16,8 @@ export interface EditorProps {
 
 const explained = '  '
 
-export const nameOf = ({ label }: Option) => label.split(explained)[0]!
+/** The name of an option without its explanation. */
+export const nameIn = (label: string) => label.split(explained)[0]!
 
 export function Words({ of: label }: { of: string }) {
   const [name, ...rest] = label.split(explained)
@@ -27,6 +28,14 @@ export function Words({ of: label }: { of: string }) {
     </span>
   )
 }
+
+/** Finds options that the page has already. */
+export const findIn =
+  (options: Option[]): Find =>
+  async words => ({
+    options: options.filter(({ label }) => label.toLowerCase().includes(words.trim().toLowerCase())),
+    new: false,
+  })
 
 export const toggled = (values: string[], value: string) =>
   values.includes(value) ? values.filter(other => other !== value) : [...values, value]
@@ -82,7 +91,7 @@ export const Answers = ({ options, values, onChange }: ChoicesProps) => (
       <li key={value}>
         <button type="button" aria-pressed={values.includes(value)} onClick={() => onChange([value])}>
           <Words of={label} />
-          {values.includes(value) && <Icon name="check" />}
+          <Icon name={values.includes(value) ? 'check' : 'next'} />
         </button>
       </li>
     ))}

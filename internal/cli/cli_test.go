@@ -58,20 +58,20 @@ func (r *run) data(in string, args ...string) map[string]any {
 var answers = [][2]string{
 	{"files", `{"paths":["../document/testdata/word.docx"]}`},
 	{"looking", `{"choice":"internship"}`},
-	{"home", `{"country":"Tunisia","work_in":["Tunisia"]}`},
-	{"study", `{"school":"ISSAT Sousse","country":"Tunisia","until":"2027"}`},
-	{"mandatory", `{"choice":"yes"}`},
-	{"timing", `{"from":"2027-02","to":"2027-04","min_months":4,"max_months":6}`},
-	{"languages", `{"languages":[{"name":"English","level":"B2"},{"name":"French","level":"B1"}]}`},
-	{"degree", `{"choice":"master"}`},
 	{"areas", `{"choices":["backend","ai"]}`},
 	{"places", `{"places":["Germany","France"]}`},
 	{"office", `{"choice":"3"}`},
+	{"timing", `{"from":"2027-02","to":"2027-04","min_months":4,"max_months":6}`},
 	{"pay", `{"least":1000,"currency":"EUR","per":"month"}`},
+	{"never", `{"unpaid":true,"words":["on-site sales"]}`},
+	{"home", `{"country":"Tunisia","work_in":["Tunisia"]}`},
+	{"study", `{"school":"ISSAT Sousse","country":"Tunisia","until":"2027"}`},
+	{"mandatory", `{"choice":"yes"}`},
+	{"degree", `{"choice":"master"}`},
+	{"languages", `{"languages":[{"name":"English","level":"B2"},{"name":"French","level":"B1"}]}`},
 	{"skills", `{"skills":["Go","Docker"]}`},
 	{"career", `{"entries":[{"kind":"project","title":"Queue Watcher","from":"2026-01","to":"now","lines":["A command-line tool in Go"]}]}`},
 	{"links", `{"links":["https://github.com/sami-exemple"]}`},
-	{"never", `{"unpaid":true,"words":["on-site sales"]}`},
 }
 
 func (r *run) setup() {
@@ -211,14 +211,28 @@ type fakeAgent struct {
 	answer string
 	err    error
 	asked  int
+
+	missing, signedOut bool
 }
 
 func (f *fakeAgent) ID() string      { return f.id }
 func (f *fakeAgent) Name() string    { return strings.ToUpper(f.id) }
 func (f *fakeAgent) Caution() string { return "" }
-func (f *fakeAgent) Installed() bool { return true }
+func (f *fakeAgent) Installed() bool { return !f.missing }
 func (f *fakeAgent) Models() []check.Model {
-	return []check.Model{{ID: "big-2", Name: "Big 2"}, {ID: "small-1", Name: "Small 1"}}
+	return []check.Model{{ID: "big-2", Name: "Big 2", Usual: true}, {ID: "small-1", Name: "Small 1"}}
+}
+
+func (f *fakeAgent) Look(context.Context) check.Readiness { return f.state() }
+func (f *fakeAgent) Setup() check.Setup {
+	return check.Setup{Needs: "An account", Install: "get it", SignIn: "sign in"}
+}
+
+func (f *fakeAgent) state() check.Readiness {
+	if f.signedOut {
+		return check.SignedOut
+	}
+	return check.Ready
 }
 func (f *fakeAgent) Ask(_ context.Context, model, _, _ string) (*check.Answer, error) {
 	f.asked++
@@ -319,8 +333,8 @@ func TestSettings(t *testing.T) {
 	r := start(t)
 	r.setup()
 	r.app.Files = filepath.Join(t.TempDir(), "usual")
-	r.app.Agents = []check.Agent{&fakeAgent{id: "one"}, &fakeAgent{id: "two"}}
-	has(t, r.do("", 0, "settings"), "ONE (Big 2)", "Models: Big 2, Small 1", r.app.Files, "A text of your own: none")
+	r.app.Agents = []check.Agent{&fakeAgent{id: "gone", missing: true}, &fakeAgent{id: "one", signedOut: true}, &fakeAgent{id: "two"}}
+	has(t, r.do("", 0, "settings"), "ONE (Big 2). Not signed in: run sign in", "Models: Big 2, Small 1", "More that you can install:", "GONE. Needs: An account", r.app.Files, "A text of your own: none")
 	has(t, r.do("", 0, "settings", "--ai", "two", "--model", "small 1"), "✓ two", "TWO (Small 1)")
 	mine := filepath.Join(t.TempDir(), "mine")
 	got := r.data(strings.Repeat("I count the buses every day. ", 10), "settings", "--folder", mine, "--sample", "-")
@@ -331,8 +345,12 @@ func TestSettings(t *testing.T) {
 	if got["folder"] != r.app.Files || got["has_sample"] != false || got["ais"].([]any)[1].(map[string]any)["in_use"] != false {
 		t.Errorf("%v", got)
 	}
+	first, more := got["ais"].([]any)[0].(map[string]any), got["more"].([]any)[0].(map[string]any)
+	if first["state"] != "signed_out" || more["id"] != "gone" || more["needs"] != "An account" || len(more["steps"].([]any)) != 3 {
+		t.Errorf("%v", got)
+	}
 	has(t, r.do("too short", 1, "settings", "--sample", "-"), "too short to show how you write")
-	has(t, r.do("", 1, "settings", "--ai", "three"), "use one of: one, two")
+	has(t, r.do("", 1, "settings", "--ai", "three"), "use one of: gone, one, two")
 	has(t, r.do("", 2, "settings", "folder"), "--folder <path>")
 	has(t, r.do("", 2, "check", "https://acme.example.com/jobs/1", "--model", "Small 1"), "--model goes with --ai")
 }

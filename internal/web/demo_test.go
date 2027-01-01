@@ -156,8 +156,36 @@ func (*standIn) Name() string    { return "Invented AI" }
 func (*standIn) Installed() bool { return true }
 func (*standIn) Caution() string { return "It uses your own account." }
 func (*standIn) Models() []check.Model {
-	return []check.Model{{ID: "big-2", Name: "Big 2"}, {ID: "small-1", Name: "Small 1"}}
+	return []check.Model{{ID: "big-2", Name: "Big 2", About: "For hard questions", Usual: true}, {ID: "small-1", Name: "Small 1", About: "For quick answers"}}
 }
+func (*standIn) Setup() check.Setup { return signedOut{}.Setup() }
+func (a *standIn) Look(ctx context.Context) check.Readiness {
+	select {
+	case <-time.After(a.wait / 2):
+	case <-ctx.Done():
+	}
+	return check.Ready
+}
+
+type signedOut struct{ check.Agent }
+
+func (signedOut) ID() string                           { return "signed-out" }
+func (signedOut) Name() string                         { return "Second AI" }
+func (signedOut) Installed() bool                      { return true }
+func (signedOut) Caution() string                      { return "" }
+func (signedOut) Look(context.Context) check.Readiness { return check.SignedOut }
+func (signedOut) Models() []check.Model {
+	return []check.Model{{ID: check.OwnChoice, Name: "The one that it suggests", Usual: true}}
+}
+func (signedOut) Setup() check.Setup {
+	return check.Setup{Needs: "An account", Page: "https://ai.example.com", Open: "Open a terminal.", Install: "curl -fsSL https://ai.example.com/install.sh | sh", SignIn: "second login"}
+}
+
+type notHere struct{ signedOut }
+
+func (notHere) ID() string      { return "not-here" }
+func (notHere) Name() string    { return "Third AI" }
+func (notHere) Installed() bool { return false }
 
 const boast = "I know Terraform well."
 
@@ -198,7 +226,7 @@ func (a *standIn) Ask(ctx context.Context, _, prompt, _ string) (*check.Answer, 
 		panic("two AIs work at the same time")
 	}
 	defer a.works.Add(-1)
-	answer := `{"languages":[{"name":"English","need":"required","quote":"You write and speak English with ease"}]}`
+	answer := `{"works":true,"languages":[{"name":"English","need":"required","quote":"You write and speak English with ease"}]}`
 	if strings.HasPrefix(prompt, "Write a first draft") {
 		answer = draft(prompt)
 	}
@@ -216,7 +244,7 @@ func newcomer(t *testing.T, wait time.Duration) Env {
 	dir := t.TempDir()
 	r := source.New("test")
 	r.Now, r.Client.Transport = today, sites(wait)
-	desk := &application.Desk{Dir: dir, Files: filepath.Join(dir, "files"), Now: today, Agents: []check.Agent{&standIn{wait: 10 * wait}}}
+	desk := &application.Desk{Dir: dir, Files: filepath.Join(dir, "files"), Now: today, Agents: []check.Agent{&standIn{wait: 10 * wait}, signedOut{}, notHere{}}}
 	return Env{Dir: dir, Version: "1.2.3", Now: today, Reader: r, Desk: desk, Show: func(link string) error {
 		t.Log("opens " + link)
 		return nil
@@ -230,7 +258,7 @@ func invented(t *testing.T, wait time.Duration, open ...string) Env {
 	dir := env.Dir
 	u := &profile.Profile{
 		Looking: profile.Internship, Country: "TN", WorkIn: []string{"TN"}, Places: []string{"DE", "FR", "ES"}, Areas: []string{"backend", "cloud", "fullstack"}, Degree: "master",
-		Study: &profile.Study{School: "Tailspin University", Country: "TN", Until: "2027-09"}, Start: profile.Start{From: "2027-03", To: "2027-03"}, Length: profile.Length{Min: 4, Max: 6},
+		Study: &profile.Study{School: "Tailspin University", Country: "TN", Until: "2027"}, Start: profile.Start{From: "2027-03", To: "2027-03"}, Length: profile.Length{Min: 4, Max: 6},
 		Languages: []profile.Language{{Name: "English", Level: "C1"}, {Name: "French", Level: "C1"}},
 		Skills:    []string{"Go", "Java", "SQL", "Docker", "Kubernetes", "Linux", "TypeScript"}, Rules: profile.DefaultRules(),
 		Resumes: []profile.Resume{{Name: "CV Backend.pdf", Area: "backend", Skills: []string{"Go", "Docker"}}}, Contact: profile.Contact{Name: "Sami Ben Ali", Reach: "sami@example.com"},

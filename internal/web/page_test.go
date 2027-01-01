@@ -418,8 +418,9 @@ func TestChecksAJob(t *testing.T) {
 	w.press("Full check with AI")
 	w.expect(".sheet h3", "Full check with AI")
 	w.press("Invented AI")
+	w.press("Big 2")
 	w.press("Small 1")
-	w.press("Only when")
+	w.press("Check this job")
 	w.reads("Invented AI (Small 1) read the ad, and the rules decided again.")
 	w.expect(".result", "Full check by Invented AI (Small 1)")
 	w.press("Check again")
@@ -451,7 +452,8 @@ func TestChecksAJob(t *testing.T) {
 	w.expect(".shelf", "Go Intern")
 	w.expect(".shelf", "Platform Intern")
 	w.press("Profile")
-	w.expect(told, "Invented AI (Small 1) reads a job when you ask for it.")
+	w.press("AI")
+	w.expect(part, "Small 1")
 }
 
 func TestAddsTheSiteOfAJob(t *testing.T) {
@@ -475,7 +477,7 @@ func TestAddsTheSiteOfAJob(t *testing.T) {
 	}
 }
 
-const told = "[aria-label='What you told me']"
+const part = ".part" // of the profile
 
 func (w *window) giveResume() {
 	w.t.Helper()
@@ -490,7 +492,9 @@ func (w *window) giveResume() {
 func TestBeginsWithTheResume(t *testing.T) {
 	t.Parallel()
 	w := openWith(t, size{1280, 800, false}, newcomer(t, 0))
-	w.expect(".asking .greeting", "Hello!")
+	w.expect(".asking h1", "Can I really apply?")
+	w.press("Start")
+	w.expect(".asking [aria-current=step]", "Your resume")
 	w.giveResume()
 	w.expect(".asking h2", "Here is what I found")
 	w.expect(".asking .list", "You speak Arabic (native), English (C1), French (B2) and German (A2).")
@@ -498,32 +502,47 @@ func TestBeginsWithTheResume(t *testing.T) {
 	w.press("Skills")
 	w.key("Zig")
 	w.shortcut(kb.Enter)
-	w.expect(".sheet .chosen", "Zig")
+	w.expect(".sheet .tally", "16 chosen")
 	w.press("Continue")
-	w.expect(".sheet .understood", "16 skills")
-	w.press("Yes, save it")
 	w.expect(".notes", "Saved.")
 	if w.is("document.querySelector('.asking .list').innerText.includes('Skills')") {
 		t.Error("the skills still wait for a yes")
 	}
 
-	w.press("Something is missing or wrong")
+	w.press("Let an AI read it too")
 	w.press("Yes, Invented AI")
 	w.press("Yes, go on")
 	w.reads("Invented AI (Big 2) read it too.")
-	w.press("Everything is right, save it")
+	w.press("Save")
 	w.expect(".asking .field", "What are you looking for?")
+	w.expect(".asking [aria-current=step]", "The job you want")
 	w.press("An internship")
 	w.press("Later")
 	w.expect(".notes", "Your answers are saved.")
 	w.expect(".empty", "Your profile comes first")
 	w.press("Answer the questions")
-	w.expect(".asking .greeting", "Welcome back.")
+	w.expect(".asking .field", "Which kinds of work do you want?")
 	w.key(kb.Escape)
 	w.press("Profile")
-	w.expect(told, "An internship")
-	w.press("Answer them")
-	w.expect(".asking .way", "of")
+	w.expect(part, "An internship")
+	w.press("Go on")
+	w.expect(".asking .field", "Which kinds of work do you want?")
+}
+
+func TestGoesThroughTheSetupAgain(t *testing.T) {
+	t.Parallel()
+	w := openWindow(t, size{1280, 800, false})
+	w.press("Profile")
+	w.press("Go through the setup again")
+	w.expect(".asking .ends", "Your answers are filled in already.")
+	w.press("Start")
+	w.expect(".asking .field", "Which resume should I use?")
+	w.press("Keep CV Backend.pdf")
+	w.expect(".asking .field", "What are you looking for?")
+	w.press("A first job")
+	w.expect(".asking .field", "Which kinds of work do you want?")
+	w.press("Close")
+	w.expect(part, "A first job")
 }
 
 func TestFindsJobsAfterTheLastQuestion(t *testing.T) {
@@ -531,7 +550,9 @@ func TestFindsJobsAfterTheLastQuestion(t *testing.T) {
 	w := openWith(t, size{1280, 800, false}, invented(t, 0, "never"))
 	w.press("Unpaid jobs")
 	w.press("Continue")
-	w.press("Yes, save it")
+	w.expect(".asking h3", "Should an AI read ads too?")
+	w.press("Continue")
+	w.expect(".asking .recap", "Unpaid jobs")
 	w.expect(".asking h2", "I know what to look for now")
 	w.press("Find jobs")
 	w.do(chromedp.WaitVisible(chromedp.CSS(".lead")))
@@ -574,7 +595,7 @@ func TestReadsOldResumesAgain(t *testing.T) {
 	w.press("Read them again")
 	w.press("Yes")
 	w.expect(".asking h2", "Here is what I found")
-	w.press("None of it. Keep what I have")
+	w.press("Keep what I have")
 	w.expect(".notes", "Nothing has changed.")
 }
 
@@ -582,15 +603,17 @@ func TestChangesTheProfile(t *testing.T) {
 	t.Parallel()
 	w := openWindow(t, size{1280, 800, false})
 	w.press("Profile")
-	w.press("Contact")
+	w.press("About you")
+	w.press("Name and contact")
 	w.press("What is your name?")
 	w.key(kb.End + " Junior")
 	w.press("Continue")
 	w.expect(".sheet", "How can they reach you?")
 	w.press("Continue")
 	w.expect(".notes", "Saved.")
-	w.expect(told, "Sami Ben Ali Junior")
+	w.expect(part, "Sami Ben Ali Junior")
 
+	w.press("Job sites")
 	w.press("Look in Arbeitnow")
 	w.do(chromedp.WaitVisible(chromedp.CSS("[aria-label='Look in Arbeitnow'][aria-checked=false]")))
 	w.settle()
@@ -600,7 +623,7 @@ func TestChangesTheProfile(t *testing.T) {
 		window.fetch = async (...request) => (await waits, fetch(...request))
 		document.querySelector("[aria-label='Look in Arbeitnow']").click()
 	}`), chromedp.WaitVisible(chromedp.CSS("[aria-label='Look in Arbeitnow'][aria-checked=true]")), chromedp.Evaluate[chromedp.Void]("goOn()"))
-	w.press("Add")
+	w.press("Add a job site")
 	w.send(newJob)
 	w.reads("What is this site?")
 	w.press("A job board")
@@ -608,6 +631,30 @@ func TestChangesTheProfile(t *testing.T) {
 	w.press("Remove " + newHost)
 	w.press("Undo")
 	w.expect("[aria-label='Job sites']", newHost)
+}
+
+func TestPicksAnAI(t *testing.T) {
+	t.Parallel()
+	w := openWindow(t, size{1280, 800, false})
+	w.press("Profile")
+	w.press("AI")
+	w.expect(part, "Not signed in")
+	w.press("Invented AI")
+	w.press("Big 2")
+	w.press("Small 1")
+	w.press("After every check")
+	w.press("Test it")
+	w.expect(part, "Invented AI (Small 1) works.")
+	w.press("Second AI")
+	w.expect(part, "Sign in to Second AI")
+	w.press("Back")
+	w.press("Third AI")
+	w.expect(part, "Set up Third AI")
+	w.press("Look again")
+	w.expect(".part .trouble", "I can’t find Third AI on this computer yet.")
+	w.press("Back")
+	w.press("No AI, only quick checks")
+	w.do(chromedp.WaitNotPresent(chromedp.CSS(".chosen")))
 }
 
 const (
@@ -804,6 +851,15 @@ func TestSaysThatItStopped(t *testing.T) {
 	w.expect("h1", "jobproof has stopped")
 }
 
+// openPart opens a part of the profile. On a phone the list of them is one step back.
+func (w *window) openPart(name string) {
+	w.t.Helper()
+	if w.is("!document.querySelector('.sections')") {
+		w.press("Profile")
+	}
+	w.press(name)
+}
+
 // checkRules finds what breaks a rule of the design on the screen, in light and in dark.
 func (w *window) checkRules(screen string, touch bool) {
 	w.t.Helper()
@@ -889,6 +945,8 @@ func TestDesignRulesOfTheSetup(t *testing.T) {
 				t.Helper()
 				w.checkRules(screen, s.touch)
 			}
+			check("welcome")
+			w.press("Start")
 			check("first question")
 			w.press("I'll show you the file")
 			check("choose a file")
@@ -897,27 +955,48 @@ func TestDesignRulesOfTheSetup(t *testing.T) {
 			check("what it found")
 			w.press("Skills")
 			check("a long list")
-			w.key(kb.Escape)
-			w.press("Something is missing or wrong")
+			w.do(chromedp.Evaluate[chromedp.Void]("document.querySelector('.sheet .long').scrollTo(0, 200)"))
+			check("the middle of a long list")
+			w.press("Close")
+			w.press("Let an AI read it too")
 			check("may an AI read it")
 			w.press("No, keep")
-			w.press("Everything is right, save it")
+			w.press("Save")
+			check("a few answers")
 			w.press("An internship")
-			check("where do you live")
-			w.press("Albania")
+			check("several answers")
+			w.press("Backend")
 			w.press("Continue")
-			check("is that right")
+			check("a search for answers")
 			w.press("Later")
 			w.press("Close")
 			w.press("Profile")
 			check("profile with open questions")
-			w.press("Folder")
+			w.openPart("Resumes and letters")
+			check("resumes and letters")
+			w.press("Saved in")
 			check("which folder")
 			w.press("Another folder")
 			check("folders")
 			w.key(kb.Escape)
-			w.press("Add")
+			w.openPart("Job sites")
+			check("job sites")
+			w.press("Add a job site")
 			check("which site")
+		})
+	}
+}
+
+func TestDesignRulesOfTheEndOfTheSetup(t *testing.T) {
+	for _, s := range []size{{320, 568, true}, {1280, 800, false}} {
+		t.Run(s.String(), func(t *testing.T) {
+			t.Parallel()
+			w := openWith(t, s, invented(t, 0, "never"))
+			w.press("Unpaid jobs")
+			w.press("Continue")
+			w.checkRules("should an AI read", s.touch)
+			w.press("Continue")
+			w.checkRules("ready", s.touch)
 		})
 	}
 }
@@ -958,6 +1037,27 @@ func TestDesignRulesOfTheTexts(t *testing.T) {
 			w.press("Invented AI")
 			w.expect(".made h2", "Software engineering student")
 			check("the top of a resume")
+		})
+	}
+}
+
+func TestDesignRulesOfTheProfile(t *testing.T) {
+	for _, s := range []size{{320, 568, true}, {744, 1133, true}, {1280, 800, false}} {
+		t.Run(s.String(), func(t *testing.T) {
+			t.Parallel()
+			w := openWindow(t, s)
+			w.press("Profile")
+			for _, part := range []string{"About you", "This app", "AI"} {
+				w.openPart(part)
+				w.checkRules(part, s.touch)
+			}
+			w.press("Invented AI")
+			w.checkRules("the chosen AI", s.touch)
+			w.press("Big 2")
+			w.checkRules("its models", s.touch)
+			w.press("Back")
+			w.press("Third AI")
+			w.checkRules("how to add an AI", s.touch)
 		})
 	}
 }
@@ -1007,6 +1107,8 @@ func TestDesignRules(t *testing.T) {
 			w.press("Full check with AI")
 			check("which AI")
 			w.press("Invented AI")
+			check("an AI is chosen")
+			w.press("Big 2")
 			check("which model")
 			w.key(kb.Escape)
 			w.key(kb.Escape)

@@ -8,17 +8,19 @@ import { aboutJobs } from './lists'
 
 function StatusSheet({ now, onPick }: { now?: Status; onPick: (status: Status) => void }) {
   return (
-    <ul className="options glides">
-      <Glide />
-      {statusValues.map(status => (
-        <li key={status}>
-          <button type="button" aria-pressed={status === now} onClick={() => onPick(status)}>
-            <span className="words">{status}</span>
-            {status === now && <Icon name="check" />}
-          </button>
-        </li>
-      ))}
-    </ul>
+    <div className="body">
+      <ul className="options glides">
+        <Glide />
+        {statusValues.map(status => (
+          <li key={status}>
+            <button type="button" aria-pressed={status === now} onClick={() => onPick(status)}>
+              <span className="words">{status}</span>
+              {status === now && <Icon name="check" />}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 

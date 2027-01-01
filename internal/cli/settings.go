@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -36,6 +37,7 @@ func (a *App) settings(args []string) error {
 	if err != nil {
 		return err
 	}
+	programs := check.Look(context.Background(), a.Agents, p.AI.Models)
 	if *ai != "" || *model != "" {
 		saved, err := a.changedAI(p.AI, *ai, *model)
 		if err != nil {
@@ -77,13 +79,12 @@ func (a *App) settings(args []string) error {
 	if err != nil {
 		return err
 	}
-	return a.showSettings(p, where)
+	return a.showSettings(p, programs, where)
 }
 
 func (a *App) changedAI(saved profile.AI, id, model string) (profile.AI, error) {
 	if id == none {
-		saved.Use, saved.Always = "", false
-		return saved, nil
+		return check.UseNone(saved), nil
 	}
 	if id == "" {
 		id = saved.Use
@@ -96,42 +97,49 @@ func (a *App) changedAI(saved profile.AI, id, model string) (profile.AI, error) 
 	if model == "" {
 		return saved, nil
 	}
-	if len(by.Models()) == 0 {
-		return saved, fmt.Errorf("choose the model of %s inside the program itself", by.Name())
-	}
 	return check.Remember(saved, check.With(by.Agent, model)), nil
 }
 
-func (a *App) showSettings(p *profile.Profile, folder string) error {
-	installed := check.Installed(a.Agents, p.AI.Models)
+func (a *App) showSettings(p *profile.Profile, programs []check.Program, folder string) error {
 	if a.json {
-		ais := []map[string]any{}
-		for _, x := range installed {
-			models := []string{}
-			for _, m := range x.Models() {
-				models = append(models, m.Name)
+		ais, more := []map[string]any{}, []map[string]any{}
+		for _, x := range programs {
+			if x.State == check.Missing {
+				more = append(more, map[string]any{"id": x.ID(), "name": x.Name(), "needs": x.Setup().Needs, "steps": x.Setup().Steps(x.State)})
+				continue
 			}
-			ais = append(ais, map[string]any{"id": x.ID(), "name": x.Name(), "model": x.Model.Name, "models": models, "in_use": x.ID() == p.AI.Use})
+			ai := check.With(x.Agent, p.AI.Models[x.ID()])
+			ais = append(ais, map[string]any{
+				"id": ai.ID(), "name": ai.Name(), "state": x.State, "model": ai.Model.Name, "models": modelNames(ai), "in_use": ai.ID() == p.AI.Use,
+			})
 		}
-		return a.write(map[string]any{"ais": ais, "folder": folder, "has_sample": p.Sample != ""})
+		return a.write(map[string]any{"ais": ais, "more": more, "folder": folder, "has_sample": p.Sample != ""})
 	}
 	fmt.Fprint(a.Out, "\nAI programs on this computer:\n")
-	for _, x := range installed {
-		sign := " "
-		if x.ID() == p.AI.Use {
+	here := 0
+	for _, x := range programs {
+		if x.State == check.Missing {
+			continue
+		}
+		here++
+		ai, sign, state := check.With(x.Agent, p.AI.Models[x.ID()]), " ", ""
+		if ai.ID() == p.AI.Use {
 			sign = a.paint(colors["can_apply"], "✓")
 		}
-		fmt.Fprintf(a.Out, "  %s %-12s %s\n", sign, x.ID(), x.Label())
-		if len(x.Models()) > 0 {
-			var names []string
-			for _, m := range x.Models() {
-				names = append(names, m.Name)
-			}
-			fmt.Fprintf(a.Out, "      %s\n", a.paint(dim, "Models: "+strings.Join(names, ", ")))
+		if x.State == check.SignedOut {
+			state = ". " + x.State.String() + ": run " + x.Setup().SignIn
 		}
+		fmt.Fprintf(a.Out, "  %s %-12s %s%s\n", sign, ai.ID(), ai.Label(), state)
+		fmt.Fprintf(a.Out, "      %s\n", a.paint(dim, "Models: "+strings.Join(modelNames(ai), ", ")))
 	}
-	if len(installed) == 0 {
+	if here == 0 {
 		fmt.Fprint(a.Out, "  none\n")
+	}
+	if here < len(programs) {
+		fmt.Fprint(a.Out, "\nMore that you can install:\n")
+		for _, x := range programs[here:] {
+			fmt.Fprintf(a.Out, "    %-12s %s. Needs: %s. %s\n", x.ID(), x.Name(), x.Setup().Needs, a.paint(dim, x.Setup().Page))
+		}
 	}
 	sample := "none. With one, a first draft sounds more like you"
 	if p.Sample != "" {
@@ -139,4 +147,12 @@ func (a *App) showSettings(p *profile.Profile, folder string) error {
 	}
 	fmt.Fprintf(a.Out, "\nLetters and resumes go to: %s\nA text of your own: %s\n\n%s\n", folder, sample, a.paint(dim, "To change one of them: jobproof help settings"))
 	return nil
+}
+
+func modelNames(ai check.AI) []string {
+	var names []string
+	for _, m := range ai.Models() {
+		names = append(names, m.Name)
+	}
+	return names
 }

@@ -6,7 +6,7 @@ import { useActions } from '../page'
 import { Question } from '../ui/fields'
 import { Busy, Turn, useTrouble } from '../ui/turn'
 
-export const siteTitle = 'Search a site'
+export const siteTitle = 'Add a job site'
 
 const askSite = (link: string): Field => ({
   ask: 'Which site?',
@@ -51,9 +51,12 @@ function SiteSheet({ started }: { started?: Promise<WorkID> }) {
 
   if (asks || work?.state === 'stopped') {
     return (
-      <Turn key="ask">
-        <Question field={askSite(work?.link ?? typed)} trouble={trouble} onAnswer={([link]) => start(link!.trim())} />
-      </Turn>
+      <Question
+        key="ask"
+        field={askSite(work?.link ?? typed)}
+        trouble={trouble}
+        onAnswer={([link]) => start(link!.trim())}
+      />
     )
   }
   if (!work || work.state === 'running') {
@@ -73,8 +76,8 @@ function SiteSheet({ started }: { started?: Promise<WorkID> }) {
     else if (value === 'never') void finish(() => call('neverAsk', { link: link! }))
     else void finish(() => call('addSite', { work: work.id, kind: value }))
   }
-  return (
-    <Turn key="result">
+  const told = (
+    <>
       <p>{trial?.says ?? problem}</p>
       {trial && trial.read.length > 0 && (
         <ul className="facts">
@@ -87,8 +90,14 @@ function SiteSheet({ started }: { started?: Promise<WorkID> }) {
         </ul>
       )}
       {trial?.caution && <p className="soft">{trial.caution}</p>}
-      {next && <Question field={next} trouble={trouble} onAnswer={([value]) => answer(value!)} />}
-    </Turn>
+    </>
+  )
+  return next ? (
+    <Question key="result" field={next} trouble={trouble} onAnswer={([value]) => answer(value!)}>
+      {told}
+    </Question>
+  ) : (
+    <Turn key="result">{told}</Turn>
   )
 }
 

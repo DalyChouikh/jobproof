@@ -111,7 +111,7 @@ func (j *job) press(msg tea.KeyPressMsg) tea.Cmd {
 		if j.canRead() {
 			if j.ai.Use == "" {
 				j.choosingAI = true
-				return open(newChooser(j.env, j.look, j.ai))
+				return open(newChooser(j.env, j.look, j.ai, "Saved. You can change it in your profile."))
 			}
 			return j.read()
 		}

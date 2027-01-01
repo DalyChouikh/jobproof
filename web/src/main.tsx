@@ -27,8 +27,8 @@ const Message = ({ title, text }: { title: string; text: string }) => (
 
 try {
   await enter()
-  const { look, opens } = await call('start', {})
-  if (opens && !isOpen(routeNow())) go({ ...routeNow(), setup: opens })
+  const { look, opens, setupBegun } = await call('start', {})
+  if (opens && !isOpen(routeNow())) go({ ...routeNow(), setup: setupBegun ? opens : 'welcome' })
   root.render(
     <StrictMode>
       <PageProvider look={look}>
