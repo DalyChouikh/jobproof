@@ -45,8 +45,8 @@ func main() {
 				return err
 			}
 			return tui.Run(tui.Env{
-				Dir: dir, Now: app.Now, Reader: app.Reader, Agents: app.Agents, Show: browser.Show, Copy: clipboard.WriteAll,
-				Desk: &application.Desk{Dir: dir, Files: files, Spare: spare, Printer: app.Printer, Now: app.Now},
+				Dir: dir, Now: app.Now, Reader: app.Reader, Show: browser.Show, Copy: clipboard.WriteAll,
+				Desk: &application.Desk{Dir: dir, Files: files, Spare: spare, Printer: app.Printer, Agents: app.Agents, Now: app.Now},
 			})
 		}
 	}

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/DalyChouikh/jobproof/internal/ask"
 	"github.com/DalyChouikh/jobproof/internal/document"
 	"github.com/DalyChouikh/jobproof/internal/facts"
 	"github.com/DalyChouikh/jobproof/internal/order"
@@ -30,6 +31,8 @@ const (
 	shortestAd     = 80
 	longestTitle   = 120
 	pastedAdSource = "pasted text"
+	seenOpen       = "open"
+	notSure        = "unsure"
 )
 
 var remote = regexp.MustCompile(`(?i)\bremote\b`)
@@ -111,6 +114,40 @@ func (c *Checker) Link(ctx context.Context, link string) (*Outcome, error) {
 type Pasted struct {
 	Link, Text, Title, Company, Location string
 	SeenOpen                             bool
+}
+
+// Details asks what the text alone doesn't tell for sure.
+func (p *Pasted) Details() []ask.Question {
+	line := func(f ask.Field, value *string) ask.Question {
+		return ask.Question{
+			Field: func() *ask.Field {
+				f := f
+				f.Picked = []string{*value}
+				return &f
+			},
+			Take: func(v []string) error {
+				*value = v[0]
+				return nil
+			},
+		}
+	}
+	if first, _, _ := strings.Cut(strings.TrimSpace(p.Text), "\n"); p.Title == "" && len([]rune(first)) <= longestTitle {
+		p.Title = strings.Join(strings.Fields(first), " ")
+	}
+	return []ask.Question{
+		line(ask.Field{Ask: "What is the job title?"}, &p.Title),
+		line(ask.Field{Ask: "Which company is it?", Example: "Northwind Labs"}, &p.Company),
+		line(ask.Field{Ask: "Where is it?", Hint: "Leave it empty if you don't know.", Example: "Hamburg, Germany", Optional: true}, &p.Location),
+		{
+			Field: func() *ask.Field {
+				return &ask.Field{Ask: "Does it still take applications?", Options: []ask.Option{{Value: seenOpen, Label: "Yes, I saw it open"}, {Value: notSure, Label: "I'm not sure"}}}
+			},
+			Take: func(v []string) error {
+				p.SeenOpen = v[0] == seenOpen
+				return nil
+			},
+		},
+	}
 }
 
 // Text checks an ad that the user or their agent copied, with the fixed rules only.

@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/DalyChouikh/jobproof/internal/ask"
 	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/terms"
 )
@@ -28,17 +29,11 @@ const (
 	File   Kind = "file"
 )
 
-// Option has a Label that may go on after two spaces, with words that only explain it.
-type Option struct {
-	Value string `json:"value"`
-	Label string `json:"label"`
-}
-
 type Question struct {
 	ID      string            `json:"id"`
 	Ask     string            `json:"ask"`
 	Kind    Kind              `json:"kind"`
-	Options []Option          `json:"options,omitempty"`
+	Options []ask.Option      `json:"options,omitempty"`
 	Example string            `json:"example,omitempty"`
 	Fields  map[string]string `json:"fields,omitempty"`
 
@@ -67,13 +62,13 @@ func (q *Question) start(p *profile.Profile) answer {
 func internship(p *profile.Profile) bool { return p.Looking == profile.Internship }
 
 func Questions() []*Question {
-	var areas []Option
+	var areas []ask.Option
 	for _, a := range terms.Areas {
-		areas = append(areas, Option{a.ID, a.Label})
+		areas = append(areas, ask.Option{Value: a.ID, Label: a.Label})
 	}
-	var degrees []Option
+	var degrees []ask.Option
 	for _, d := range terms.Degrees {
-		degrees = append(degrees, Option{d.ID, d.Label})
+		degrees = append(degrees, ask.Option{Value: d.ID, Label: d.Label})
 	}
 	return []*Question{
 		{
@@ -84,7 +79,7 @@ func Questions() []*Question {
 		},
 		{
 			ID: "looking", Ask: "What are you looking for?", Kind: Choice,
-			Options: []Option{{profile.Internship, "An internship"}, {profile.FirstJob, "A first job"}, {profile.Job, "A job, with experience"}, {profile.Freelance, "Freelance work"}},
+			Options: []ask.Option{{Value: profile.Internship, Label: "An internship"}, {Value: profile.FirstJob, Label: "A first job"}, {Value: profile.Job, Label: "A job, with experience"}, {Value: profile.Freelance, Label: "Freelance work"}},
 			fromWords: func(s string) []string {
 				for _, w := range []struct{ re, v string }{{`intern|stage|praktik|pfe`, profile.Internship}, {`freelanc|contract`, profile.Freelance}, {`first|junior|graduate`, profile.FirstJob}, {`job|work`, profile.Job}} {
 					if regexp.MustCompile(`(?i)` + w.re).MatchString(s) {
@@ -109,7 +104,7 @@ func Questions() []*Question {
 		},
 		{
 			ID: "mandatory", Ask: "Does your degree require this internship?", Kind: Choice, applies: internship,
-			Options:    []Option{{"yes", "Yes, it's mandatory"}, {"no", "No, it's my choice"}, {"unsure", "I'm not sure"}},
+			Options:    []ask.Option{{Value: "yes", Label: "Yes, it's mandatory"}, {Value: "no", Label: "No, it's my choice"}, {Value: "unsure", Label: "I'm not sure"}},
 			saveChoice: func(p *profile.Profile, a *choice) { p.Mandatory = a.Choice },
 		},
 		{
@@ -126,7 +121,7 @@ func Questions() []*Question {
 		},
 		{
 			ID: "degree", Ask: "What is your highest degree? Count the one you study for.", Kind: Choice,
-			Options:    append(degrees, Option{noDegree, "None of these"}),
+			Options:    append(degrees, ask.Option{Value: noDegree, Label: "None of these"}),
 			saveChoice: func(p *profile.Profile, a *choice) { p.Degree = a.Choice },
 		},
 		{

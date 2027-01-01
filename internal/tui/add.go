@@ -9,8 +9,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/DalyChouikh/jobproof/internal/ask"
+	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/search"
-	"github.com/DalyChouikh/jobproof/internal/setup"
 	"github.com/DalyChouikh/jobproof/internal/source"
 )
 
@@ -57,10 +58,10 @@ func newAdding(env Env, l *look) *adding {
 func newOffer(env Env, l *look, site, link string) *adding {
 	a := newAdding(env, l)
 	a.site, a.link = site, link
-	a.prompt = newPrompt(l, &setup.Field{
+	a.prompt = newPrompt(l, &ask.Field{
 		Ask:  "Look for jobs on " + site + " too?",
 		Hint: "This job is from there, and I don't search it yet. I try it first and show you what I find.",
-		Options: []setup.Option{
+		Options: []ask.Option{
 			{Value: tryIt, Label: "Yes, try it"},
 			{Value: notNow, Label: "Not now"},
 			{Value: neverAsk, Label: "No, and don't ask again about this site"},
@@ -78,7 +79,7 @@ func newTrial(env Env, l *look, link string) *adding {
 
 func (a *adding) askLink(typed string) {
 	a.site, a.trouble, a.trial = "", "", nil
-	a.prompt = newPrompt(a.look, &setup.Field{Ask: "Which site?", Hint: "Paste the link of its list of jobs, of a search you made there, or of one job.", Example: exampleOf, Picked: []string{typed}})
+	a.prompt = newPrompt(a.look, &ask.Field{Ask: "Which site?", Hint: "Paste the link of its list of jobs, of a search you made there, or of one job.", Example: exampleOf, Picked: []string{typed}})
 }
 
 func (a *adding) start() tea.Cmd {
@@ -147,22 +148,22 @@ func (a *adding) stop() {
 func (a *adding) show(tried triedMsg) {
 	if tried.err != nil {
 		a.trouble = sentence(tried.err.Error())
-		options := []setup.Option{{Value: anotherLink, Label: "Try another link of the site"}, {Value: notNow, Label: "Leave it"}}
+		options := []ask.Option{{Value: check.OtherLink, Label: "Try another link of the site"}, {Value: notNow, Label: "Leave it"}}
 		if a.site != "" {
-			options = append(options, setup.Option{Value: neverAsk, Label: "Leave it, and don't ask again about this site"})
+			options = append(options, ask.Option{Value: neverAsk, Label: "Leave it, and don't ask again about this site"})
 		}
-		a.prompt = newPrompt(a.look, &setup.Field{Ask: "I can't look for jobs there. What now?", Options: options})
+		a.prompt = newPrompt(a.look, &ask.Field{Ask: "I can't look for jobs there. What now?", Options: options})
 		return
 	}
 	a.trial = tried.trial
 	site := a.trial.Site
-	f := &setup.Field{Ask: "What is this site?", Options: []setup.Option{
+	f := &ask.Field{Ask: "What is this site?", Options: []ask.Option{
 		{Value: aBoard, Label: "A job board, with jobs of many companies"},
 		{Value: aCompany, Label: "The website of one company"},
 		{Value: notNow, Label: "Don't add it"},
 	}, Picked: []string{string(site.Kind)}}
 	if site.Way == source.BySystem {
-		f = &setup.Field{Ask: "Look for jobs at " + site.Name + " too?", Options: []setup.Option{{Value: aCompany, Label: "Yes, add it"}, {Value: notNow, Label: "Don't add it"}}}
+		f = &ask.Field{Ask: "Look for jobs at " + site.Name + " too?", Options: []ask.Option{{Value: aCompany, Label: "Yes, add it"}, {Value: notNow, Label: "Don't add it"}}}
 	}
 	a.prompt = newPrompt(a.look, f)
 }

@@ -4,8 +4,8 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/DalyChouikh/jobproof/internal/ask"
 	"github.com/DalyChouikh/jobproof/internal/order"
-	"github.com/DalyChouikh/jobproof/internal/setup"
 )
 
 type orderMsg struct{ by order.By }
@@ -17,11 +17,11 @@ type ordering struct {
 }
 
 func newOrdering(env Env, l *look, now order.By) ordering {
-	var options []setup.Option
+	var options []ask.Option
 	for _, by := range order.All {
-		options = append(options, setup.Option{Value: string(by), Label: by.Label()})
+		options = append(options, ask.Option{Value: string(by), Label: by.Label()})
 	}
-	return ordering{newPrompt(l, &setup.Field{
+	return ordering{newPrompt(l, &ask.Field{
 		Ask: "How do you want to sort jobs?", Hint: "I remember it. “Can't apply” always comes last.", Options: options, Picked: []string{string(now)},
 	}), env}
 }

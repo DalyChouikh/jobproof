@@ -4,6 +4,7 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/DalyChouikh/jobproof/internal/ask"
 	"github.com/DalyChouikh/jobproof/internal/setup"
 )
 
@@ -16,10 +17,10 @@ type again struct {
 }
 
 func newAgain(env Env, l *look, s *setup.Session) *again {
-	return &again{env, l, s, newPrompt(l, &setup.Field{
+	return &again{env, l, s, newPrompt(l, &ask.Field{
 		Ask:     "Shall I read your resume files again?",
 		Hint:    "This jobproof finds more in them: the place, the tools and the links of each job and project, your certificates, your headline and your summary. A resume for a job needs that. You see everything before I save it.",
-		Options: []setup.Option{{Value: yes, Label: "Yes, show me what you find"}, {Value: no, Label: "No, keep what I have"}},
+		Options: []ask.Option{{Value: ask.Yes, Label: "Yes, show me what you find"}, {Value: ask.No, Label: "No, keep what I have"}},
 	})}
 }
 
@@ -35,7 +36,7 @@ func (a *again) update(msg tea.Msg) tea.Cmd {
 	switch {
 	case !picked:
 		return nil
-	case values[0] == no:
+	case values[0] == ask.No:
 		if err := a.session.KeepReading(); err != nil {
 			return fail(err)
 		}

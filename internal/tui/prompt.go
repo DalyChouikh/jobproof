@@ -9,7 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/DalyChouikh/jobproof/internal/setup"
+	"github.com/DalyChouikh/jobproof/internal/ask"
 )
 
 const (
@@ -20,15 +20,15 @@ const (
 // prompt asks for one field: a list to pick from, or a line to type.
 type prompt struct {
 	look   *look
-	field  *setup.Field
+	field  *ask.Field
 	input  textinput.Model
 	list   scroll
 	picked []string
-	rows   []setup.Option
+	rows   []ask.Option
 	error  string
 }
 
-func newPrompt(l *look, f *setup.Field) *prompt {
+func newPrompt(l *look, f *ask.Field) *prompt {
 	p := &prompt{look: l, field: f, input: l.input(), picked: slices.Clone(f.Picked)}
 	switch {
 	case f.Typed():
@@ -50,14 +50,14 @@ func newPrompt(l *look, f *setup.Field) *prompt {
 		p.input.Placeholder = "Type to search"
 		p.search()
 		if len(f.Picked) > 0 {
-			p.list.at = max(0, slices.IndexFunc(p.rows, func(o setup.Option) bool { return o.Value == f.Picked[0] }))
+			p.list.at = max(0, slices.IndexFunc(p.rows, func(o ask.Option) bool { return o.Value == f.Picked[0] }))
 		}
 	}
 	return p
 }
 
-func pickedFirst(options []setup.Option, picked []string) []setup.Option {
-	var first, rest []setup.Option
+func pickedFirst(options []ask.Option, picked []string) []ask.Option {
+	var first, rest []ask.Option
 	for _, o := range options {
 		if slices.Contains(picked, o.Value) {
 			first = append(first, o)
@@ -167,7 +167,7 @@ func (p *prompt) toggle() {
 	if p.list.at < len(p.rows) {
 		value = p.rows[p.list.at].Value
 	} else {
-		p.field.Options = append([]setup.Option{{Value: value, Label: value}}, p.field.Options...)
+		p.field.Options = append([]ask.Option{{Value: value, Label: value}}, p.field.Options...)
 	}
 	if i := slices.Index(p.picked, value); i >= 0 {
 		p.picked = slices.Delete(p.picked, i, i+1)
@@ -209,8 +209,8 @@ func (p *prompt) keys() []key.Binding {
 
 func (p *prompt) view(width, height int) string {
 	top := []string{p.look.title.Width(width).Render(p.field.Ask)}
-	if p.field.Hint != "" {
-		top = append(top, p.look.hint(p.field.Hint, width))
+	if hint := strings.TrimSpace(p.field.Hint + " " + dragging(p.field)); hint != "" {
+		top = append(top, p.look.hint(hint, width))
 	}
 	top = append(top, "")
 	p.input.SetWidth(max(1, width-lipgloss.Width(p.input.Prompt)-1))
@@ -237,6 +237,18 @@ func (p *prompt) view(width, height int) string {
 		parts = append(parts, foot)
 	}
 	return strings.Join(parts, "\n")
+}
+
+func dragging(f *ask.Field) string {
+	switch {
+	case f.Input == ask.File && len(f.Options) > 0:
+		return "Not here? Type or drop its path."
+	case f.Input == ask.File:
+		return "You can drag the file into this window."
+	case f.Input == ask.Folder:
+		return "You can drag the folder into this window."
+	}
+	return ""
 }
 
 func (p *prompt) summary() string {

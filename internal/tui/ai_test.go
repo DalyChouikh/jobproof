@@ -45,7 +45,7 @@ func (f *fakeAgent) Ask(ctx context.Context, model, _, _ string) (*check.Answer,
 func withAgents(t *testing.T, agents ...check.Agent) *person {
 	t.Helper()
 	p := sitDown(t, true)
-	p.env.Agents = agents
+	p.env.Desk.Agents = agents
 	p.open()
 	return p
 }
@@ -69,7 +69,7 @@ func TestFullCheck(t *testing.T) {
 	p.do("enter")
 	p.sees("Which model should First AI use?", "Big 2", "Small 1", "Its own")
 	p.do("enter")
-	p.sees("When should First AI (Big 2) read a job?", "Read this about First AI first.", "Only when I press a")
+	p.sees("When should First AI (Big 2) read a job?", "Read this about First AI first.", "Only when I ask for it")
 	p.do("esc")
 	p.sees("Which model should First AI use?")
 	p.do("enter")
