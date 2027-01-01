@@ -211,18 +211,22 @@ func (c *Checker) Again(j *store.Job) (Assessment, bool) {
 func (c *Checker) Keep(p *posting.Posting) (*Outcome, error) { return c.quick(p) }
 
 // Skip remembers that the user doesn't want this job, so that no search shows it again.
-func (c *Checker) Skip(p *posting.Posting) error {
+func (c *Checker) Skip(p *posting.Posting) (*store.Change, error) {
 	o, err := c.quick(p)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	st, err := store.Open(c.dir, c.now)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer st.Close()
-	_, err = st.SetStatus(o.Job.ID, store.Skipped, "")
-	return err
+	change, err := st.SetStatus(o.Job.ID, store.Skipped, "")
+	if err != nil {
+		return nil, err
+	}
+	change.New = o.New
+	return change, nil
 }
 
 // Preview shows a job that isn't in the tracker the way a tracked one is shown.

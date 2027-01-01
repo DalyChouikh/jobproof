@@ -357,7 +357,7 @@ func hide(env Env, a check.Assessment) tea.Cmd {
 	return func() tea.Msg {
 		c, err := env.checker()
 		if err == nil {
-			err = c.Skip(a.Posting)
+			_, err = c.Skip(a.Posting)
 		}
 		if err != nil {
 			return fail(err)()

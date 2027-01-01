@@ -138,7 +138,7 @@ func TestKnownAndClosedJobsAreLeftOut(t *testing.T) {
 	if _, err := c.Keep(first.Jobs[0].Posting); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.Skip(first.Jobs[1].Posting); err != nil {
+	if _, err := c.Skip(first.Jobs[1].Posting); err != nil {
 		t.Fatal(err)
 	}
 	if r := d.search(); len(r.Jobs) != 1 || r.Known != 2 || r.Closed != 1 {
