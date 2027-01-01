@@ -1,0 +1,100 @@
+.text h4 {
+  padding-top: 24px;
+}
+
+.subject {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding-top: 24px;
+}
+
+.subject input {
+  flex: 1 1 240px;
+  width: 0;
+  min-height: var(--control);
+  padding-block: 8px;
+  font-weight: 600;
+}
+
+/* Both layers must break their lines at the same places. */
+.editor {
+  display: grid;
+  margin: 16px -8px;
+  font-size: 17px;
+  line-height: 28px;
+}
+
+.editor :is(div, textarea) {
+  grid-area: 1 / 1;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  padding: 8px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: none;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.editor div {
+  color: transparent;
+  pointer-events: none;
+}
+
+.editor textarea:is(:hover, :focus) {
+  background: var(--fill);
+}
+
+.editor u {
+  text-decoration: underline 2px dotted var(--soft);
+  text-underline-offset: 6px;
+  text-decoration-skip-ink: none;
+}
+
+.editor u[data-fix] {
+  text-decoration: underline 2px var(--accent);
+}
+
+.text .ends {
+  flex-wrap: wrap;
+}
+
+.text .ends > * {
+  flex-basis: auto;
+}
+
+.text :is(.margin, .beneath) .about {
+  padding: 8px 8px 16px;
+}
+
+.beneath {
+  padding-top: 24px;
+}
+
+.text .page .verdict {
+  padding-top: 24px;
+}
+
+.remark {
+  display: grid;
+  justify-items: start;
+  padding-bottom: 8px;
+}
+
+.remark .check {
+  align-items: flex-start;
+}
+
+.remark > :not(.check) {
+  margin-inline-start: 44px;
+}
+
+.remark .bare {
+  height: var(--segment);
+  padding: 0 8px;
+  margin-inline-start: 36px;
+  color: var(--accent);
+}

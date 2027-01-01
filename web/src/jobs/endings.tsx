@@ -68,6 +68,17 @@ export function Endings(): null {
     })
   }
 
+  const prepared = (work: Work) => {
+    const { job, make, text, title, problem, said } = work
+    if (route.job === job && route.make === make) return
+    const waits = make === 'resume' || make === 'files' || !!problem
+    say({
+      text: problem ? `${title}: ${problem}` : said!,
+      actions: [{ label: 'Open', act: () => go({ tab: route.tab, job, text, make: waits ? make : undefined }) }],
+      stays: true,
+    })
+  }
+
   const readResumes = ({ problem, said }: Work) => {
     if (route.setup === 'findings') return
     say({
@@ -83,6 +94,7 @@ export function Endings(): null {
     if (work.kind === 'check') checked(work)
     else if (work.kind === 'read') read(work)
     else if (work.kind === 'try') tried(work)
+    else if (work.kind === 'prepare') prepared(work)
   })
   useEffect(() => {
     for (const work of works) {

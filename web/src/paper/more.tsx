@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Dated, Job } from '../api'
 import { useAskNote } from '../jobs/note'
+import { Needs } from '../prepare/needs'
 import { OutLink } from '../ui/link'
 import { Action } from '../ui/parts'
 import type { Proofs } from './proofs'
@@ -75,6 +76,7 @@ const Score = ({ job }: { job: Job }) => (
 
 export function partsOf(job: Job, proofs: Proofs): Part[] {
   const parts: (Part | false | undefined)[] = [
+    { id: 'needs', title: 'For your application', jump: true, body: <Needs job={job} /> },
     job.warnings.length > 0 && {
       id: 'warnings',
       title: 'Watch out',
@@ -94,20 +96,6 @@ export function partsOf(job: Job, proofs: Proofs): Part[] {
             ))}
           </ul>
         </>
-      ),
-    },
-    job.resumeToSend && {
-      id: 'resume',
-      title: 'Resume to send',
-      jump: true,
-      body: (
-        <ul className="facts">
-          <li>
-            <b>{job.resumeToSend.name}</b>
-            {job.resumeToSend.why && <span>{job.resumeToSend.why}</span>}
-            {job.resumeToSend.path && <span>{job.resumeToSend.path}</span>}
-          </li>
-        </ul>
       ),
     },
     (job.goodToKnow.length > 0 || job.pay) && {

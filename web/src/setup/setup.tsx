@@ -1,17 +1,17 @@
 import { motion } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Talk } from '../api'
 import { call } from '../connection'
 import { refresh } from '../data'
 import { useFind } from '../jobs/search'
-import { useActions, useView } from '../page'
+import { useActions } from '../page'
 import { go, routeNow, type Route } from '../route'
-import { useFocusBack } from '../ui/focus'
-import { useKeys } from '../ui/keys'
 import { Mark } from '../ui/marks'
+import { useOnce } from '../ui/once'
 import { Action, GlassAction } from '../ui/parts'
+import { Screen } from '../ui/screen'
 import { TalkTurn, useTalk } from '../ui/talk'
-import { Turn } from '../ui/turn'
+import { Trouble, Turn } from '../ui/turn'
 import { Findings } from './findings'
 
 const answersStay = 'Your answers are saved. I ask the rest when you come back.'
@@ -53,17 +53,12 @@ interface AskProps extends Omit<QuestionsProps, 'first'> {
 
 /** Gets a new row of questions each time, because an old one may be over. */
 function Ask({ method, greets, onEnd }: AskProps) {
-  const { attempt } = useActions()
-  const [first, setFirst] = useState<Talk>()
-  useEffect(() => {
-    let here = true
-    void attempt(call(method, {})).then(talk => here && setFirst(talk))
-    return () => void (here = false)
-  }, [method, attempt])
+  const { value: first, problem } = useOnce(() => call(method, {}))
   const over = first && !first.field
   useEffect(() => {
     if (over) onEnd(first)
   }, [over])
+  if (problem) return <Trouble text={problem.message} />
   return first?.field ? <Questions first={first} greets={greets} onEnd={onEnd} /> : null
 }
 
@@ -87,14 +82,11 @@ function Ready({ about, onFind, onClose }: { about?: string; onFind: () => void;
 
 /** Everything that jobproof asks before it can check a job, and what it found in the user's files. */
 export function Setup({ route: { tab, setup: part } }: { route: Route }) {
-  const { sheet } = useView()
   const { attempt, say } = useActions()
   const { find } = useFind()
   const [moved, setMoved] = useState(false)
   const [ready, setReady] = useState<Talk>()
   const [later, setLater] = useState(answersStay)
-  const view = useRef<HTMLElement>(null)
-  const scroller = useRef<HTMLDivElement>(null)
 
   const close = (text?: string) => {
     go({ tab: routeNow().tab })
@@ -111,61 +103,44 @@ export function Setup({ route: { tab, setup: part } }: { route: Route }) {
     else if (start) close(said)
   }
   const postpone = () => close(ready || part === 'again' ? undefined : later)
-
-  useKeys(({ key }) => {
-    if (key === 'Escape' && !sheet) postpone()
-  })
-  useEffect(() => {
-    setLater(answersStay)
-    scroller.current?.scrollTo(0, 0)
-  }, [part])
-  useEffect(() => {
-    document.title = 'Your profile – jobproof'
-    scroller.current?.focus({ preventScroll: true })
-    return () => void (document.title = 'jobproof')
-  }, [])
-  useFocusBack(view, () => document.querySelector<HTMLElement>('.tabs [aria-current]'))
+  useEffect(() => setLater(answersStay), [part])
   return (
-    <motion.main
-      ref={view}
-      className="paper setup"
-      aria-label="Your profile"
-      initial={{ opacity: 0, y: 32 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: 32, pointerEvents: 'none', transition: { duration: 0.15 } }}
-    >
-      <div className="scroll" ref={scroller} tabIndex={-1}>
-        <div className="fade" />
-        <div className="page">
-          {ready ? (
-            <Ready
-              about={ready.said}
-              onClose={() => close()}
-              onFind={() => {
-                go({ tab: 'search' })
-                refresh()
-                void find()
-              }}
-            />
-          ) : part === 'findings' ? (
-            <Findings onLater={setLater} onEnd={said => void goOn(said)} />
-          ) : part === 'again' ? (
-            <Ask key="again" greets method="readAgain" onEnd={({ said }) => void goOn(said)} />
-          ) : (
-            <Ask
-              key="questions"
-              method="interview"
-              greets={!moved}
-              onEnd={last => (last.found ? show('findings') : setReady(last))}
-            />
-          )}
-        </div>
-      </div>
-      <div className="bar">
+    <Screen
+      title="Your profile"
+      className="asking"
+      step={part}
+      onClose={postpone}
+      returnTo={() => document.querySelector<HTMLElement>('.tabs [aria-current]')}
+      bar={
         <GlassAction icon="back" onClick={postpone}>
           {ready ? 'Close' : 'Later'}
         </GlassAction>
+      }
+    >
+      <div className="page">
+        {ready ? (
+          <Ready
+            about={ready.said}
+            onClose={() => close()}
+            onFind={() => {
+              go({ tab: 'search' })
+              refresh()
+              void find()
+            }}
+          />
+        ) : part === 'findings' ? (
+          <Findings onLater={setLater} onEnd={said => void goOn(said)} />
+        ) : part === 'again' ? (
+          <Ask key="again" greets method="readAgain" onEnd={({ said }) => void goOn(said)} />
+        ) : (
+          <Ask
+            key="questions"
+            method="interview"
+            greets={!moved}
+            onEnd={last => (last.found ? show('findings') : setReady(last))}
+          />
+        )}
       </div>
-    </motion.main>
+    </Screen>
   )
 }

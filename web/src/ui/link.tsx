@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { call } from '../connection'
 import { useActions } from '../page'
 
@@ -7,7 +8,7 @@ export function useVisit() {
   return (link: string) => void attempt(call('visit', { link }))
 }
 
-export function OutLink({ to }: { to: string }) {
+export function OutLink({ to, children }: { to: string; children?: ReactNode }) {
   const visit = useVisit()
   return (
     <a
@@ -18,7 +19,7 @@ export function OutLink({ to }: { to: string }) {
         visit(to)
       }}
     >
-      {to.replace(/^https?:\/\/(www\.)?/, '')}
+      {children ?? to.replace(/^https?:\/\/(www\.)?/, '')}
     </a>
   )
 }

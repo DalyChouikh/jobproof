@@ -28,9 +28,10 @@ const (
 	Reading        Kind = "read"
 	ReadingResumes Kind = "resumes"
 	Trying         Kind = "try"
+	Preparing      Kind = "prepare"
 )
 
-var kinds = []Kind{Searching, Checking, Reading, ReadingResumes, Trying}
+var kinds = []Kind{Searching, Checking, Reading, ReadingResumes, Trying, Preparing}
 
 const mostFinished = 20
 
@@ -46,7 +47,11 @@ type Work struct {
 	Job     int64      `json:"job,omitzero"`
 	Title   string     `json:"title,omitzero"`
 	Sites   []Site     `json:"sites"`
+	Make    Making     `json:"make,omitzero"`
+	Text    int64      `json:"text,omitzero"`
 	By      string     `json:"by,omitzero"`
+	Says    string     `json:"says,omitzero"`
+	Hint    string     `json:"hint,omitzero"`
 	Waits   bool       `json:"waits"`
 	Said    string     `json:"said,omitzero"`
 	NewSite string     `json:"newSite,omitzero"`

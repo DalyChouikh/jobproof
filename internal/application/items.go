@@ -77,6 +77,21 @@ func (c *Case) saved(p *Piece) Item {
 	return x
 }
 
+// Clean is the state of a text without anything to fix, and ThenSend what comes next.
+const (
+	Clean    = "Nothing to fix"
+	ThenSend = "Read it once more, then send it yourself."
+)
+
+// MayAsk names what the ad wants and the user doesn't have, before a text goes out that an
+// AI or the user wrote.
+func MayAsk(b *writing.Brief) string {
+	if len(b.Gaps) == 0 || b.Order.Kind.Ready() {
+		return ""
+	}
+	return "The ad also names " + strings.Join(b.Gaps, ", ") + ", which you don't have. They may ask about it."
+}
+
 // Left says how much there is to fix.
 func Left(found []writing.Finding) string {
 	switch n := writing.ToFix(found); n {

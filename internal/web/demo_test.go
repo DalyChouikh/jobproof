@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -17,11 +18,13 @@ import (
 	"time"
 
 	"github.com/DalyChouikh/jobproof/internal/application"
+	"github.com/DalyChouikh/jobproof/internal/career"
 	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/setup"
 	"github.com/DalyChouikh/jobproof/internal/source"
 	"github.com/DalyChouikh/jobproof/internal/source/sourcetest"
+	"github.com/DalyChouikh/jobproof/internal/writing"
 )
 
 var (
@@ -156,14 +159,52 @@ func (*standIn) Models() []check.Model {
 	return []check.Model{{ID: "big-2", Name: "Big 2"}, {ID: "small-1", Name: "Small 1"}}
 }
 
-func (a *standIn) Ask(ctx context.Context, _, _, _ string) (*check.Answer, error) {
+const boast = "I know Terraform well."
+
+var factLine = regexp.MustCompile(`(?m)^(F\d+|W1)(?: \(.*?\))?: (.+)$`)
+
+// draft says what the facts say, and boasts once.
+func draft(prompt string) string {
+	ids := map[string]string{}
+	for _, fact := range factLine.FindAllStringSubmatch(prompt, -1) {
+		ids[fact[2]] = fact[1]
+	}
+	var d writing.Draft
+	say := func(paragraph int, text, from string) {
+		d.Sentences = append(d.Sentences, writing.Sentence{Text: text, Paragraph: paragraph, From: []string{from}})
+	}
+	for text, id := range ids {
+		if id == "W1" {
+			say(1, text, id)
+		}
+	}
+	built := ids["Built an API in Go for 12 warehouses"]
+	if strings.Contains(prompt, "the headline and the summary") {
+		say(1, "Software engineering student, Go and Docker", built)
+		say(2, "Built an API in Go for 12 warehouses at Northwind Traders.", built)
+	} else {
+		say(2, "Last summer I worked at Northwind Traders, where I built an API in Go for 12 warehouses.", built)
+		say(2, boast, built)
+	}
+	b, err := json.Marshal(d)
+	if err != nil {
+		panic(err)
+	}
+	return string(b)
+}
+
+func (a *standIn) Ask(ctx context.Context, _, prompt, _ string) (*check.Answer, error) {
 	if a.works.Add(1) > 1 {
 		panic("two AIs work at the same time")
 	}
 	defer a.works.Add(-1)
+	answer := `{"languages":[{"name":"English","need":"required","quote":"You write and speak English with ease"}]}`
+	if strings.HasPrefix(prompt, "Write a first draft") {
+		answer = draft(prompt)
+	}
 	select {
 	case <-time.After(a.wait):
-		return &check.Answer{Text: []byte(`{"languages":[{"name":"English","need":"required","quote":"You write and speak English with ease"}]}`)}, a.err
+		return &check.Answer{Text: []byte(answer)}, a.err
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
@@ -192,7 +233,12 @@ func invented(t *testing.T, wait time.Duration, open ...string) Env {
 		Study: &profile.Study{School: "Tailspin University", Country: "TN", Until: "2027-09"}, Start: profile.Start{From: "2027-03", To: "2027-03"}, Length: profile.Length{Min: 4, Max: 6},
 		Languages: []profile.Language{{Name: "English", Level: "C1"}, {Name: "French", Level: "C1"}},
 		Skills:    []string{"Go", "Java", "SQL", "Docker", "Kubernetes", "Linux", "TypeScript"}, Rules: profile.DefaultRules(),
-		Resumes: []profile.Resume{{Name: "CV Backend.pdf", Area: "backend", Skills: []string{"Go", "Docker"}}},
+		Resumes: []profile.Resume{{Name: "CV Backend.pdf", Area: "backend", Skills: []string{"Go", "Docker"}}}, Contact: profile.Contact{Name: "Sami Ben Ali", Reach: "sami@example.com"},
+		Career: []career.Entry{
+			{Kind: career.Job, Title: "Backend intern, Northwind Traders", From: "2026-06", To: "2026-08", Lines: []string{"Built an API in Go for 12 warehouses", "Packed it with Docker, and wrote the tests that run before each release"}},
+			{Kind: career.Project, Title: "Next bus", From: "2025-10", To: "2026-02", Lines: []string{"Wrote a page in TypeScript that shows when the next bus leaves", "Counted how late 40 buses were with SQL"}},
+			{Kind: career.Education, Title: "Software engineering, Tailspin University", From: "2022-09", To: "2027-09"},
+		},
 	}
 	if err := u.Save(dir); err != nil {
 		t.Fatal(err)

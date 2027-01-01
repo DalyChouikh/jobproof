@@ -295,14 +295,19 @@
   color: var(--soft);
 }
 
-.told {
+.told,
+.whole {
   gap: 4px;
+}
+
+.told > span,
+.whole > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .told > span {
   display: -webkit-box;
-  white-space: normal;
-  overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }

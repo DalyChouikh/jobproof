@@ -283,8 +283,8 @@ func (d *draft) content(width int) string {
 		parts = append(parts, d.look.strong.Render("Look at this before it goes out")+"\n"+d.findings(width))
 	}
 	if b, err := d.file.Brief(p.Order); err == nil {
-		if len(b.Gaps) > 0 && !d.piece.Order.Kind.Ready() {
-			parts = append(parts, d.look.strong.Render("Be ready for this")+"\n"+lipgloss.NewStyle().Width(width).Render("The ad also names "+strings.Join(b.Gaps, ", ")+", which you don't have. They may ask about it."))
+		if they := application.MayAsk(b); they != "" {
+			parts = append(parts, d.look.strong.Render("Be ready for this")+"\n"+lipgloss.NewStyle().Width(width).Render(they))
 		}
 		if tips := d.tips(b.Tips, width); tips != "" {
 			parts = append(parts, d.look.strong.Render("What the guides say")+"\n"+tips)
@@ -294,7 +294,7 @@ func (d *draft) content(width int) string {
 }
 
 func (d *draft) state() string {
-	line := d.look.good.Render("✓") + " Nothing to fix. Read it once more, then send it yourself."
+	line := d.look.good.Render("✓") + " " + application.Clean + ". " + application.ThenSend
 	if n := writing.ToFix(d.found); n > 0 {
 		line = d.look.bad.Render("!") + " " + application.Left(d.found) + ", listed below the text"
 	}

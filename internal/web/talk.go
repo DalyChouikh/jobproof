@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/DalyChouikh/jobproof/internal/ask"
+	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/sentence"
 	"github.com/DalyChouikh/jobproof/internal/setup"
 )
@@ -13,7 +14,8 @@ import (
 const mostTalks = 20
 
 type (
-	// Talk is a row of questions, asked one by one. It's over when it has no field.
+	// Talk is a row of questions, asked one by one. It's over when it has no field, and no
+	// work that the next one waits for.
 	Talk struct {
 		ID         int64      `json:"id"`
 		Field      *ask.Field `json:"field"`
@@ -25,6 +27,10 @@ type (
 		At         int        `json:"at,omitzero"`
 		Of         int        `json:"of,omitzero"`
 		Found      bool       `json:"found"` // something waits for a yes
+		Work       int64      `json:"work,omitzero"`
+		Top        *Top       `json:"top,omitempty"`
+		Files      *Files     `json:"files,omitempty"`
+		Text       int64      `json:"text,omitzero"` // that was written
 	}
 	TalkID struct {
 		ID int64 `json:"id"`
@@ -54,6 +60,7 @@ type questions interface {
 type openTalk struct {
 	questions
 	goodbye func() string
+	after   func() // lets every window follow
 }
 
 func says(text string) func() string { return func() string { return text } }
@@ -62,41 +69,82 @@ func says(text string) func() string { return func() string { return text } }
 type talks struct {
 	mu   sync.Mutex
 	last int64
-	open map[int64]*openTalk
+	all  map[int64]*openTalk
 }
 
-func (t *talks) begin(q questions, goodbye func() string) Talk {
+func (t *talks) begin(q questions, goodbye func() string, after func()) Talk {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.open == nil {
-		t.open = map[int64]*openTalk{}
+	if m, ok := q.(*making); ok {
+		m.goOn()
+	}
+	return t.open(&openTalk{q, goodbye, after})
+}
+
+// open is called with the lock held.
+func (t *talks) open(x *openTalk) Talk {
+	if t.all == nil {
+		t.all = map[int64]*openTalk{}
 	}
 	t.last++
-	delete(t.open, t.last-mostTalks)
-	t.open[t.last] = &openTalk{q, goodbye}
+	delete(t.all, t.last-mostTalks)
+	t.all[t.last] = x
 	return t.now(t.last)
 }
+
+// resume goes on where something would be lost otherwise. The questions get a new number,
+// so that a window that had them before doesn't answer another one by mistake.
+func (t *talks) resume(about preparing, now *profile.Profile) (Talk, bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for id, x := range t.all {
+		if m, ok := x.questions.(*making); ok && m.about == about && m.waits(now) {
+			delete(t.all, id)
+			return t.open(x), true
+		}
+	}
+	return Talk{}, false
+}
+
+var errOver = errors.New("these questions are over: start again")
 
 // in does something in a talk that isn't over.
 func (t *talks) in(id int64, do func(questions) error) (Talk, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	x := t.open[id]
+	x := t.all[id]
 	if x == nil || x.Field() == nil {
-		return Talk{}, errors.New("these questions are over: start again")
+		return Talk{}, errOver
 	}
 	err := do(x.questions)
 	out := t.now(id)
 	if err != nil {
 		out.Problem = sentence.Of(err.Error())
 	}
+	if out.Field == nil && out.Work == 0 {
+		x.after()
+	}
 	return out, nil
+}
+
+// finish takes in what a work made, and then tells about it.
+func (t *talks) finish(m *making, take func() error, tell func()) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	err := m.finish(take)
+	if err == nil {
+		tell()
+	}
+	return err
 }
 
 // now is called with the lock held.
 func (t *talks) now(id int64) Talk {
-	x := t.open[id]
+	x := t.all[id]
 	out := Talk{ID: id, Field: x.Field()}
+	if m, ok := x.questions.(*making); ok {
+		m.tell(&out)
+	}
 	i, asksAll := x.questions.(*setup.Interview)
 	if out.Field == nil {
 		out.Said, out.Found = x.goodbye(), asksAll && i.Found()
@@ -110,13 +158,18 @@ func (t *talks) now(id int64) Talk {
 	return out
 }
 
-// answer lets every window follow when the last one may have changed the profile.
-func (s *server) answer(_ context.Context, in Answer) (Talk, error) {
-	out, err := s.talks.in(in.ID, func(q questions) error { return q.Take(in.Values) })
-	if err == nil && out.Field == nil {
-		s.changed()
+// talk tells where the questions are after a work.
+func (s *server) talk(_ context.Context, in TalkID) (Talk, error) {
+	s.talks.mu.Lock()
+	defer s.talks.mu.Unlock()
+	if s.talks.all[in.ID] == nil {
+		return Talk{}, errOver
 	}
-	return out, err
+	return s.talks.now(in.ID), nil
+}
+
+func (s *server) answer(_ context.Context, in Answer) (Talk, error) {
+	return s.talks.in(in.ID, func(q questions) error { return q.Take(in.Values) })
 }
 
 func (s *server) back(_ context.Context, in TalkID) (Talk, error) {

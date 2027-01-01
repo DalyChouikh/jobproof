@@ -1,26 +1,26 @@
-.setup .scroll {
+.asking .scroll {
   padding-bottom: 96px;
 }
 
-.setup .page {
+.asking .page {
   max-width: 640px;
   margin: 72px auto 0;
 }
 
-.setup :is(.turn, .findings) {
+.asking :is(.turn, .findings) {
   display: grid;
   gap: 24px;
 }
 
-.setup .about {
+.asking .about {
   gap: 8px;
 }
 
-.setup .field {
+.asking .field {
   gap: 16px;
 }
 
-.setup .about label,
+.asking .about label,
 .understood {
   font-size: 22px;
   line-height: 28px;
@@ -53,6 +53,12 @@
   line-height: 24px;
 }
 
+.made {
+  display: grid;
+  gap: 16px;
+  padding-bottom: 32px;
+}
+
 .way {
   display: flex;
   gap: 16px;
@@ -78,7 +84,7 @@
 }
 
 @media (max-width: 743px) {
-  .setup .page {
+  .asking .page {
     margin: 0;
   }
 }

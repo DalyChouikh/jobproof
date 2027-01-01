@@ -25,7 +25,8 @@ window.watcher = (() => {
     awaited++
     try {
       const answer = await fetch(path, options)
-      await answer.clone().arrayBuffer()
+      const said = await answer.clone().text()
+      if (!answer.ok) console.error(`Refused ${path} ${options.body}: ${said}`)
       return answer
     } finally {
       awaited--

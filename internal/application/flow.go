@@ -36,6 +36,7 @@ type Top struct {
 type Files struct {
 	*Made
 	Title string
+	About string
 	Tips  []writing.Tip
 }
 

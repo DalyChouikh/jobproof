@@ -1,6 +1,7 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import type { Matches, Option } from '../api'
 import { Icon } from './icon'
+import { takeKey } from './keys'
 import { nameOf, pickedFirst, toggled, Words, type EditorProps, type Find } from './options'
 import { Glide, Tick } from './parts'
 
@@ -58,19 +59,13 @@ export function Picker({ id, field, values, onChange, find }: EditorProps & { fi
     setAt(next)
     list.current?.children[next + 1]?.scrollIntoView({ block: 'nearest' })
   }
-  const press = (event: KeyboardEvent) => {
-    const keys: Record<string, (() => void) | false> = {
+  const press = (event: KeyboardEvent) =>
+    takeKey(event, {
       ArrowDown: rows.length > 0 && (() => move(1)),
       ArrowUp: rows.length > 0 && (() => move(-1)),
       Enter: at >= 0 ? () => take(rows[at]!) : !!words.trim() && (() => void takeFirst()),
       Escape: !!words && (() => void search('')),
-    }
-    const act = keys[event.key]
-    if (!act) return
-    event.preventDefault()
-    event.stopPropagation()
-    act()
-  }
+    })
 
   const chosen = all.filter(({ value }) => values.includes(value)).map(nameOf)
   return (

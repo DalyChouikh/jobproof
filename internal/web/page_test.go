@@ -8,6 +8,7 @@ import (
 	"iter"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -27,7 +28,8 @@ import (
 //go:embed testdata/watcher.js
 var watcher string
 
-const failedCall = "Failed to load resource"
+// failedCall is what the browser says about a refused call, and the watcher adds which one.
+var failedCall = regexp.MustCompile("^(Failed to load resource|Refused /api/)")
 
 const longestStep = time.Minute // on a slow computer
 
@@ -87,7 +89,7 @@ func (w *window) listen(said iter.Seq2[chromedp.ConsoleMessage, error]) {
 		if err != nil {
 			return
 		}
-		if w.mayFail.Load() && strings.Contains(message.Text, failedCall) {
+		if w.mayFail.Load() && failedCall.MatchString(message.Text) {
 			continue
 		}
 		if message.IsException() || message.Type == "error" {
@@ -221,6 +223,7 @@ func TestFromTheSearchToTheStatus(t *testing.T) {
 	w.press("Applied")
 	w.expect(".notes", "Platform Engineering Intern: Applied")
 	w.expect(".paper .bar", "Applied")
+	w.mayFail.Store(true)
 	w.press("Undo")
 	w.key(kb.Escape)
 	w.do(chromedp.WaitNotPresent(chromedp.CSS(".paper")))
@@ -235,7 +238,6 @@ func TestFromTheSearchToTheStatus(t *testing.T) {
 	w.press("My jobs")
 	w.expect(".shelf", "Skipped")
 	w.press("Go Developer Intern")
-	w.mayFail.Store(true)
 	w.press("Undo")
 	w.do(chromedp.WaitNotPresent(chromedp.CSS(".paper")))
 	w.expect(".empty", "No saved jobs yet")
@@ -399,10 +401,10 @@ func (w *window) giveResume() {
 func TestBeginsWithTheResume(t *testing.T) {
 	t.Parallel()
 	w := openWith(t, size{1280, 800, false}, newcomer(t, 0))
-	w.expect(".setup .greeting", "Hello!")
+	w.expect(".asking .greeting", "Hello!")
 	w.giveResume()
-	w.expect(".setup h2", "Here is what I found")
-	w.expect(".setup .list", "You speak Arabic (native), English (C1), French (B2) and German (A2).")
+	w.expect(".asking h2", "Here is what I found")
+	w.expect(".asking .list", "You speak Arabic (native), English (C1), French (B2) and German (A2).")
 
 	w.press("Skills")
 	w.key("Zig")
@@ -412,7 +414,7 @@ func TestBeginsWithTheResume(t *testing.T) {
 	w.expect(".sheet .understood", "16 skills")
 	w.press("Yes, save it")
 	w.expect(".notes", "Saved.")
-	if w.is("document.querySelector('.setup .list').innerText.includes('Skills')") {
+	if w.is("document.querySelector('.asking .list').innerText.includes('Skills')") {
 		t.Error("the skills still wait for a yes")
 	}
 
@@ -421,18 +423,18 @@ func TestBeginsWithTheResume(t *testing.T) {
 	w.press("Yes, go on")
 	w.reads("Invented AI (Big 2) read it too.")
 	w.press("Everything is right, save it")
-	w.expect(".setup .field", "What are you looking for?")
+	w.expect(".asking .field", "What are you looking for?")
 	w.press("An internship")
 	w.press("Later")
 	w.expect(".notes", "Your answers are saved.")
 	w.expect(".empty", "Your profile comes first")
 	w.press("Answer the questions")
-	w.expect(".setup .greeting", "Welcome back.")
+	w.expect(".asking .greeting", "Welcome back.")
 	w.key(kb.Escape)
 	w.press("Profile")
 	w.expect(told, "An internship")
 	w.press("Answer them")
-	w.expect(".setup .way", "of")
+	w.expect(".asking .way", "of")
 }
 
 func TestFindsJobsAfterTheLastQuestion(t *testing.T) {
@@ -441,7 +443,7 @@ func TestFindsJobsAfterTheLastQuestion(t *testing.T) {
 	w.press("Unpaid jobs")
 	w.press("Continue")
 	w.press("Yes, save it")
-	w.expect(".setup h2", "I know what to look for now")
+	w.expect(".asking h2", "I know what to look for now")
 	w.press("Find jobs")
 	w.do(chromedp.WaitVisible(chromedp.CSS(".lead")))
 }
@@ -463,7 +465,7 @@ func TestReadsOldResumesAgain(t *testing.T) {
 	w.expect("[aria-label=Open]", "I can find more in your resume files now.")
 	w.press("Read them again")
 	w.press("Yes")
-	w.expect(".setup h2", "Here is what I found")
+	w.expect(".asking h2", "Here is what I found")
 	w.press("None of it. Keep what I have")
 	w.expect(".notes", "Nothing has changed.")
 }
@@ -474,13 +476,12 @@ func TestChangesTheProfile(t *testing.T) {
 	w.press("Profile")
 	w.press("Contact")
 	w.press("What is your name?")
-	w.key("Sami Ben Ali")
+	w.key(kb.End + " Junior")
 	w.press("Continue")
-	w.key("sami@example.com")
-	w.shortcut(kb.Enter)
+	w.expect(".sheet", "How can they reach you?")
 	w.press("Continue")
 	w.expect(".notes", "Saved.")
-	w.expect(told, "Sami Ben Ali")
+	w.expect(told, "Sami Ben Ali Junior")
 
 	w.press("Look in Arbeitnow")
 	w.do(chromedp.WaitVisible(chromedp.CSS("[aria-label='Look in Arbeitnow'][aria-checked=false]")))
@@ -492,6 +493,133 @@ func TestChangesTheProfile(t *testing.T) {
 	w.press("Remove " + newHost)
 	w.press("Undo")
 	w.expect("[aria-label='Job sites']", newHost)
+}
+
+const (
+	editor   = ".editor textarea"
+	question = ".asking .about label"
+)
+
+func (w *window) openJob() {
+	w.t.Helper()
+	w.press("Check a job")
+	w.send(newJob)
+	w.expect(".paper h2", "Go Intern")
+}
+
+// letAIWrite goes through the questions for a letter, and leaves all but the reason as they are.
+func (w *window) letAIWrite() {
+	w.t.Helper()
+	w.expect(question, "Why do you want this job?")
+	w.key("I like tools that other people build on.")
+	w.press("Continue")
+	w.expect(question, "What do you want to talk about?")
+	w.press("Continue")
+	w.expect(question, "What should they know")
+	w.press("Continue")
+	w.expect(question, "Who reads it?")
+	w.press("I don't know a name")
+	w.expect(question, "Who writes the first draft?")
+	w.press("Invented AI")
+	w.expect(".text h2", "Cover letter")
+}
+
+func TestWritesALetter(t *testing.T) {
+	t.Parallel()
+	env := invented(t, 0)
+	opened := make(chan string, 1)
+	env.Show = func(path string) error {
+		opened <- filepath.Base(path)
+		return nil
+	}
+	w := openWith(t, size{1280, 800, false}, env)
+	w.openJob()
+	w.press("Cover letter")
+	w.key("Half a reason")
+	w.key(kb.Escape)
+	w.expect(".paper h2", "Go Intern")
+	w.press("Cover letter")
+	w.expect(question, "Why do you want this job?")
+	if !w.is(`document.querySelector(".asking textarea").value === "Half a reason"`) {
+		t.Error("forgets what wasn't sent yet")
+	}
+	w.do(chromedp.Evaluate[chromedp.Void](`document.querySelector(".asking textarea").select()`))
+	w.letAIWrite()
+
+	w.expect(".text .margin h3", "1 thing to fix")
+	w.expect(".editor u", "Terraform")
+	w.press("Terraform")
+	if !w.is(`getSelection().toString() === "Terraform"`) {
+		t.Error("doesn't show the words of a remark")
+	}
+	w.press("That’s true")
+	w.expect(".text .margin h3", "Nothing to fix")
+	w.do(chromedp.Focus(chromedp.CSS(editor)))
+	w.key("I am passionate about buses. ")
+	w.expect(".text .margin", "It's a set phrase")
+	w.press("Copy the text")
+	w.reads("Copied the text.")
+	w.press("Copy the subject")
+	w.reads("Copied the subject.")
+
+	w.press("Word and PDF")
+	w.expect(".made h2", "Your letter is ready.")
+	w.press("Change it in Word")
+	if file := <-opened; file != "Sami Ben Ali - Cover letter - Wingtip.docx" {
+		t.Errorf("opens %q", file)
+	}
+	w.press("Done")
+	w.expect(".text .margin", "As a file: Sami Ben Ali - Cover letter - Wingtip.docx")
+	w.expect(".editor", "passionate about")
+
+	w.press("Start again")
+	w.expect(question, "Why do you want this job?")
+	w.press("Back")
+	w.expect(".text h2", "Cover letter")
+	w.press("Remove")
+	w.expect(".sheet", "Remove this text?")
+	w.key(kb.Escape)
+	w.expect(".text h2", "Cover letter")
+	w.press("Remove")
+	w.press("Yes, remove it")
+	w.reads("Removed")
+	w.expect(".paper h2", "Go Intern")
+	w.press("Cover letter")
+	w.expect(question, "Why do you want this job?")
+	w.do(chromedp.Evaluate[chromedp.Void]("history.back()"))
+	w.settle()
+	if w.is(`!!document.querySelector(".asking")`) {
+		t.Error("the browser's own back button doesn't lead to the job")
+	}
+}
+
+func TestMakesAResume(t *testing.T) {
+	t.Parallel()
+	w := openWith(t, size{390, 844, true}, invented(t, time.Second))
+	w.findJobs()
+	w.press("DevOps Intern")
+	w.press("Save and prepare")
+	w.press("Resume to send")
+	w.expect(question, "Make a resume for this job?")
+	w.press("Yes, from the lines")
+	w.expect(question, "What goes in?")
+	w.press("Continue")
+	w.expect(question, "Which skills do you show?")
+	w.press("Continue")
+	w.press("Two pages at most")
+	w.expect(question, "What stands on top?")
+	w.press("Invented AI")
+	w.expect(".busy", "Invented AI")
+	w.press("Back")
+	w.key(kb.Escape)
+	w.expect("h1", "10 jobs")
+	w.reads("are ready to look at.")
+	w.press("Open")
+	w.expect(".made h2", "Software engineering student, Go and Docker")
+	w.press("Yes, use it")
+	w.expect(".made h2", "Your resume for this job is ready.")
+	w.press("Done")
+	w.expect("[data-need=resume]", "Made ")
 }
 
 func TestStopsWithItsWindow(t *testing.T) {
@@ -567,6 +695,46 @@ func TestDesignRulesOfTheSetup(t *testing.T) {
 			w.key(kb.Escape)
 			w.press("Add")
 			check("which site")
+		})
+	}
+}
+
+func TestDesignRulesOfTheTexts(t *testing.T) {
+	for _, s := range []size{{320, 568, true}, {744, 1133, true}, {1280, 800, false}} {
+		t.Run(s.String(), func(t *testing.T) {
+			t.Parallel()
+			w := openWindow(t, s)
+			check := func(screen string) {
+				t.Helper()
+				w.checkRules(screen, s.touch)
+			}
+			w.openJob()
+			w.press("More texts")
+			check("what the application needs")
+			w.press("Cover letter")
+			check("a question for the letter")
+			w.letAIWrite()
+			check("a draft")
+			w.press("Terraform")
+			check("a remark")
+			w.press("Remove")
+			check("remove a text")
+			w.key(kb.Escape)
+			w.press("Word and PDF")
+			w.expect(".made h2", "Your letter is ready.")
+			check("the files of a letter")
+			w.press("Done")
+			w.key(kb.Escape)
+			check("a written text")
+			w.press("Resume to send")
+			w.press("Yes, from the lines")
+			check("what goes into a resume")
+			w.press("Continue")
+			w.press("Continue")
+			w.press("Two pages at most")
+			w.press("Invented AI")
+			w.expect(".made h2", "Software engineering student")
+			check("the top of a resume")
 		})
 	}
 }

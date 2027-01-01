@@ -241,7 +241,7 @@ func (f *flow) files(made *application.Files, width int) string {
 	if made.PDF != "" {
 		name += ", and the same as PDF"
 	}
-	lines := []string{f.look.item(f.look.good.Render("✓"), made.Title, width), f.look.item(" ", name, width), f.look.dim.Render(f.look.item(" ", "in "+filepath.Dir(made.Word), width))}
+	lines := []string{f.look.item(f.look.good.Render("✓"), made.Title+" "+made.About, width), f.look.item(" ", name, width), f.look.dim.Render(f.look.item(" ", "in "+filepath.Dir(made.Word), width))}
 	for _, n := range made.Remarks() {
 		lines = append(lines, f.look.item(f.look.unsure.Render("!"), n, width))
 	}

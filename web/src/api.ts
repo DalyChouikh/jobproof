@@ -6,7 +6,7 @@ export type By = (typeof byValues)[number]
 export const inputValues = ['', 'box', 'pages', 'file', 'folder'] as const
 export type Input = (typeof inputValues)[number]
 
-export const kindValues = ['search', 'check', 'read', 'resumes', 'try'] as const
+export const kindValues = ['search', 'check', 'read', 'resumes', 'try', 'prepare'] as const
 export type Kind = (typeof kindValues)[number]
 
 export const levelValues = ['can_apply', 'ask_first', 'cant_apply'] as const
@@ -14,6 +14,9 @@ export type Level = (typeof levelValues)[number]
 
 export const linekindValues = ['text', 'item', 'heading'] as const
 export type LineKind = (typeof linekindValues)[number]
+
+export const makingValues = ['resume', 'files', 'letter', 'answer', 'application', 'question', 'follow-up', 'thanks', 'new-date', 'withdraw', 'decline', 'email'] as const
+export type Making = (typeof makingValues)[number]
 
 export const materialValues = ['liquid', 'frosted', 'solid'] as const
 export type Material = (typeof materialValues)[number]
@@ -90,15 +93,25 @@ export interface Field {
   input?: Input
 }
 
+export interface Files {
+  title: string
+  about: string
+  names: string[]
+  folder: string
+  remarks: string[]
+  tips: Tip[]
+}
+
 export interface Finding {
-  id: string
-  name: string
-  text: string
-  missing: boolean
+  fix: boolean
+  words?: string
+  why: string
+  guide?: string
+  link?: string
 }
 
 export interface Findings {
-  lines: Finding[]
+  lines: FoundLine[]
   choice: Field | null
   later: string
 }
@@ -115,6 +128,13 @@ export interface Found {
   order: By
   sites: Site[]
   oldestAnswer: string
+}
+
+export interface FoundLine {
+  id: string
+  name: string
+  text: string
+  missing: boolean
 }
 
 export interface Job {
@@ -201,6 +221,16 @@ export interface Mine {
   order: By
 }
 
+export interface Need {
+  make: Making
+  text?: number
+  name: string
+  note: string
+  why?: string
+  ready: boolean
+  now: boolean
+}
+
 export interface NewNote {
   ids: number[]
   text: string
@@ -209,6 +239,13 @@ export interface NewNote {
 export interface NewSite {
   work: number
   kind: string
+}
+
+export interface NewText {
+  job: number
+  text: number
+  subject?: string
+  body: string
 }
 
 export interface None {
@@ -277,6 +314,11 @@ export interface Program {
   version: string
 }
 
+export interface Proof {
+  sentence: string
+  from: string[]
+}
+
 export interface ReadJob {
   title: string
   company: string
@@ -286,6 +328,15 @@ export interface ReadJob {
 export interface Reader {
   name: string
   always: boolean
+}
+
+export interface Remark {
+  fix: boolean
+  words?: string
+  why: string
+  guide?: string
+  link?: string
+  canConfirm: boolean
 }
 
 export interface Resume {
@@ -345,10 +396,43 @@ export interface Talk {
   at?: number
   of?: number
   found: boolean
+  work?: number
+  top?: Top
+  files?: Files
+  text?: number
 }
 
 export interface TalkID {
   id: number
+}
+
+export interface Text {
+  id: number
+  kind: Making
+  name: string
+  question?: string
+  subject?: string
+  text: string
+  by?: string
+  state: string
+  next?: string
+  toFix: number
+  found: Remark[]
+  file?: string
+  mayAsk?: string
+  tips: Tip[]
+  proofs: Proof[]
+}
+
+export interface TextID {
+  job: number
+  text: number
+}
+
+export interface Tip {
+  say: string
+  guide: string
+  link: string
 }
 
 export interface Told {
@@ -362,10 +446,23 @@ export interface ToldID {
   id: string
 }
 
+export interface Top {
+  headline: string
+  summary: string
+  by?: string
+  found: Finding[]
+}
+
 export interface Trial {
   says: string
   read: ReadJob[]
   caution?: string
+}
+
+export interface TrueWords {
+  job: number
+  text: number
+  words: string
 }
 
 export interface Typed {
@@ -379,6 +476,13 @@ export interface UndoID {
 
 export interface Visit {
   link: string
+  window: string
+}
+
+export interface Wanted {
+  job: number
+  text: number
+  make: Making
   window: string
 }
 
@@ -396,7 +500,11 @@ export interface Work {
   job?: number
   title?: string
   sites: Site[]
+  make?: Making
+  text?: number
   by?: string
+  says?: string
+  hint?: string
   waits: boolean
   said?: string
   newSite?: string
@@ -432,6 +540,7 @@ export interface Methods {
   read: [JobRef, WorkID]
   answer: [Answer, Talk]
   back: [TalkID, Talk]
+  talk: [TalkID, Talk]
   matching: [Typed, Matches]
   interview: [None, Talk]
   findings: [None, Findings]
@@ -449,4 +558,11 @@ export interface Methods {
   trySite: [SiteVisit, WorkID]
   addSite: [NewSite, Said]
   neverAsk: [Link, Said]
+  needs: [JobID, Need[]]
+  prepare: [Wanted, Talk]
+  prepareLead: [Link, JobID]
+  text: [TextID, Text]
+  saveText: [NewText, Text]
+  confirmWords: [TrueWords, Text]
+  askToRemove: [TextID, Talk]
 }

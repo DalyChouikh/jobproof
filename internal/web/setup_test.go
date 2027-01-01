@@ -63,7 +63,7 @@ func (v *visitor) giveResume() (path string) {
 
 func (v *visitor) opens() setup.Opening { return get[Start](v, "start", None{}).Opens }
 
-func namesOf(lines []Finding) []string {
+func namesOf(lines []FoundLine) []string {
 	var out []string
 	for _, l := range lines {
 		out = append(out, l.Name)

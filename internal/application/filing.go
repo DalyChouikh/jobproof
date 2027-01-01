@@ -38,7 +38,7 @@ func (x *filing) make(over bool) {
 			}, nil
 		}
 		return func() error {
-			x.show(&Files{Made: made, Title: "Your letter is ready. Send it yourself, together with your resume."}, x.opens)
+			x.show(&Files{Made: made, Title: "Your letter is ready.", About: "Send it yourself, together with your resume."}, x.opens)
 			return nil
 		}, err
 	})

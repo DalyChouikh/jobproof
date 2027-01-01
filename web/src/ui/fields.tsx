@@ -61,13 +61,18 @@ interface FormProps {
   done: string
   trouble?: string
   find?: Find
+  onType?: (answers: string[][]) => void
   onDone: (answers: string[][]) => void
   onBack?: () => void
 }
 
 /** Several questions at once. */
-export function Form({ fields, done, trouble, find, onDone, onBack }: FormProps) {
+export function Form({ fields, done, trouble, find, onType, onDone, onBack }: FormProps) {
   const [answers, setAnswers] = useState(() => fields.map(({ picked }) => picked ?? []))
+  const change = (next: string[][]) => {
+    setAnswers(next)
+    onType?.(next)
+  }
   return (
     <Turn onSend={() => onDone(answers)}>
       {fields.map((field, index) => (
@@ -76,7 +81,7 @@ export function Form({ fields, done, trouble, find, onDone, onBack }: FormProps)
           field={field}
           find={find}
           values={answers[index]!}
-          onChange={values => setAnswers(answers.with(index, values))}
+          onChange={values => change(answers.with(index, values))}
         />
       ))}
       <Trouble text={trouble} />
@@ -94,12 +99,13 @@ interface QuestionProps {
   field: Field
   trouble?: string
   find?: Find
+  onType?: (values: string[]) => void
   onAnswer: (values: string[]) => void
   onBack?: () => void
 }
 
 /** One question. When the answer is one of a few, choosing it is enough. */
-export function Question({ field, trouble, find, onAnswer, onBack }: QuestionProps) {
+export function Question({ field, trouble, find, onType, onAnswer, onBack }: QuestionProps) {
   if (!isEnough(field)) {
     return (
       <Form
@@ -107,6 +113,7 @@ export function Question({ field, trouble, find, onAnswer, onBack }: QuestionPro
         done="Continue"
         trouble={trouble}
         find={find}
+        onType={([values]) => onType?.(values!)}
         onDone={([values]) => onAnswer(values!)}
         onBack={onBack}
       />
