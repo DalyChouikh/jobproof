@@ -48,9 +48,9 @@ window.watcher = (() => {
     }
   }
 
-  /** Waits until the user can read the text. */
-  async function reads(text) {
-    while (!document.body.innerText.includes(text)) await frame()
+  /** Waits until the user can read the text in this place. */
+  async function reads(text, place) {
+    while (!document.querySelector(place)?.innerText.includes(text)) await frame()
     await still()
   }
 
@@ -59,7 +59,7 @@ window.watcher = (() => {
 
   /** Where to press a button, or why that isn't possible. */
   async function find(name) {
-    const buttons = [...front().querySelectorAll('button, label, a')].filter(shown)
+    const buttons = [...front().querySelectorAll('button, label, a, [role=option]')].filter(shown)
     const button = buttons.find(one => nameOf(one) === name) ?? buttons.find(one => nameOf(one).startsWith(name))
     if (!button) return { problem: `no button ${name}, only ${buttons.map(nameOf).join(' | ')}` }
     button.scrollIntoView({ block: 'center' })
@@ -121,7 +121,7 @@ window.watcher = (() => {
       const ratio = contrast(colour(style.stroke), behind(element))
       if (ratio < signContrast) yield `contrast ${ratio.toFixed(1)}`
     }
-    if (element.matches('button, label:has(input), textarea, input:not([type=checkbox], [type=radio])') && !element.matches('.cite')) {
+    if (element.matches('button, label:has(input), [role=option], textarea, input:not([type=checkbox], [type=radio])') && !element.matches('.cite')) {
       const { width, height } = boxOf(element)
       if (width < smallest || height < smallest) yield `target ${Math.round(width)} × ${Math.round(height)}`
       if (!nameOf(element)) yield 'no name'

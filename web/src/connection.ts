@@ -1,4 +1,4 @@
-import type { Event, Methods, Problem } from './api'
+import type { Event, Methods, Path, Problem } from './api'
 
 const keyName = 'jobproof-key'
 const keyHeader = 'Jobproof-Key'
@@ -22,7 +22,13 @@ export async function call<M extends keyof Methods>(
   input: Methods[M][0],
   options?: RequestInit,
 ): Promise<Methods[M][1]> {
-  const answer = await reach(`/api/${method}`, { method: 'POST', body: JSON.stringify(input), ...options })
+  return read(await reach(`/api/${method}`, { method: 'POST', body: JSON.stringify(input), ...options }))
+}
+
+export const sendFile = async (file: File): Promise<Path> =>
+  read(await reach(`/api/file?name=${encodeURIComponent(file.name)}`, { method: 'POST', body: file }))
+
+async function read<T>(answer: Response): Promise<T> {
   if (answer.status === 401) throw new Gone()
   if (!answer.ok) throw new Refused(((await answer.json()) as Problem).error)
   return answer.json()

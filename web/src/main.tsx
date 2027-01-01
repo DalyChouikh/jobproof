@@ -5,13 +5,14 @@ import { App } from './app'
 import { call, enter, Gone, listen } from './connection'
 import { hearWorks, refresh } from './data'
 import { PageProvider } from './page'
+import { go, isOpen, routeNow } from './route'
 import './style/index.css'
 
 const root = createRoot(document.getElementById('root')!)
 
-function hear({ works, jobs }: Event): void {
+function hear({ works, changed }: Event): void {
   hearWorks(works)
-  if (jobs) refresh('found', 'lead', 'jobs', 'job')
+  if (changed) refresh()
   else if (works.some(work => work.kind === 'search' && work.state === 'done')) refresh('found')
 }
 
@@ -26,7 +27,8 @@ const Message = ({ title, text }: { title: string; text: string }) => (
 
 try {
   await enter()
-  const { look } = await call('start', {})
+  const { look, opens } = await call('start', {})
+  if (opens && !isOpen(routeNow())) go({ ...routeNow(), setup: opens })
   root.render(
     <StrictMode>
       <PageProvider look={look}>

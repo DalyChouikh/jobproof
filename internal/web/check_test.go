@@ -93,7 +93,7 @@ func TestChooseAnAIThenRead(t *testing.T) {
 	id := v.check(newJob).Job
 	v.refused("read", JobRef{ID: id}, "Choose first")
 
-	talk := get[Talk](v.visitor, "askAI", None{})
+	talk := get[Talk](v.visitor, "change", ToldID{"ai"})
 	if !talk.First || !slices.Equal(optionsOf(talk.Field), []string{"stand-in", "nobody"}) {
 		t.Fatalf("%+v", talk.Field)
 	}

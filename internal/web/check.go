@@ -68,7 +68,7 @@ func (s *server) check(_ context.Context, in Visit) (WorkID, error) {
 // checked follows every check, whatever it was that the user gave.
 func (s *server) checked(o *check.Outcome, window string) {
 	s.leaveOut([]string{o.Job.URL})
-	s.work.jobsChanged()
+	s.work.dataChanged()
 	s.readIfAlways(o.Assessment, o.Job, window)
 }
 
@@ -157,7 +157,7 @@ func (s *server) keep(link string) (*store.Job, error) {
 		return nil, err
 	}
 	s.leaveOut([]string{link})
-	s.work.jobsChanged()
+	s.work.dataChanged()
 	return o.Job, nil
 }
 
@@ -192,7 +192,7 @@ func (s *server) startReading(job *store.Job, ai profile.AI, window string) int6
 			_, err = c.Read(ctx, job.ID, by)
 		}
 		if err == nil {
-			s.work.jobsChanged()
+			s.work.dataChanged()
 		}
 		return err
 	})

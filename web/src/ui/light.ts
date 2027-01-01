@@ -1,7 +1,7 @@
 const reach = 128
 const away = -1e4
 const lit = '.glass, .button, .lead'
-const moving = '.glides :is(button, a, label):not(:disabled, .button)'
+const moving = '.glides :is(button, a, label, [role="option"]):not(:disabled, .button)'
 
 interface Point {
   x: number

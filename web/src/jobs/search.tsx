@@ -2,6 +2,7 @@ import type { Found, Start } from '../api'
 import { call } from '../connection'
 import { useData, useWork } from '../data'
 import { useActions, useView } from '../page'
+import { go } from '../route'
 import { Action } from '../ui/parts'
 import { Lead } from './lead'
 import { useFilter, useList } from './lists'
@@ -64,8 +65,12 @@ export function Search() {
     return (
       <Empty
         title="Your profile comes first"
-        text="I compare each ad with what you tell me about yourself. Run jobproof in your terminal to answer the questions, then come back."
-      />
+        text="I compare each ad with what you tell me about yourself. It takes a few minutes, and your resume answers most of it."
+      >
+        <Action primary onClick={() => go({ tab: 'search', setup: 'questions' })}>
+          Answer the questions
+        </Action>
+      </Empty>
     )
   }
   const [first] = shelves

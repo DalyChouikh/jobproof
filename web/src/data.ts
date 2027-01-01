@@ -2,7 +2,7 @@ import { useCallback, useSyncExternalStore } from 'react'
 import type { Methods, Work } from './api'
 import { call } from './connection'
 
-type Read = 'start' | 'found' | 'jobs' | 'job' | 'lead'
+type Read = 'start' | 'found' | 'jobs' | 'job' | 'lead' | 'told' | 'places' | 'findings' | 'unread'
 
 export interface Data<T> {
   value?: T
@@ -62,9 +62,10 @@ export function useData<M extends Read>(name: M, input: Methods[M][0]): Data<Met
   return useSyncExternalStore(watch, () => entryOf(name, input).data) as Data<Methods[M][1]>
 }
 
+/** Without a name it's for everything. */
 export function refresh(...names: Read[]): void {
   for (const [key, entry] of entries) {
-    if (!names.includes(entry.name)) continue
+    if (names.length && !names.includes(entry.name)) continue
     if (entry.watchers.size) entry.load()
     else entries.delete(key)
   }

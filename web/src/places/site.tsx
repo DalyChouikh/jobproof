@@ -3,7 +3,8 @@ import type { Field, Said, Work, WorkID } from '../api'
 import { call, windowId } from '../connection'
 import { useWork } from '../data'
 import { useActions } from '../page'
-import { Busy, Question, Turn, useTrouble } from '../ui/fields'
+import { Question } from '../ui/fields'
+import { Busy, Turn, useTrouble } from '../ui/turn'
 
 export const siteTitle = 'Search a site'
 
@@ -16,8 +17,9 @@ const askSite = (link: string): Field => ({
 
 const trySite = (link: string, offered: boolean) => call('trySite', { link, offered, window: windowId })
 
-function SiteSheet({ started }: { started: Promise<WorkID> }) {
-  const [asks, setAsks] = useState(false)
+/** Without work that was started, it asks for the site first. */
+function SiteSheet({ started }: { started?: Promise<WorkID> }) {
+  const [asks, setAsks] = useState(!started)
   const [trying, setTrying] = useState<number>()
   const [typed, setTyped] = useState('')
   const { trouble, attempt } = useTrouble()
@@ -29,7 +31,9 @@ function SiteSheet({ started }: { started: Promise<WorkID> }) {
     setTrying(trial?.id)
     setAsks(!trial)
   }
-  useEffect(() => void follow(() => started), [])
+  useEffect(() => {
+    if (started) void follow(() => started)
+  }, [])
   const start = (link: string) => {
     setTyped(link)
     void follow(() => trySite(link, false))
@@ -92,6 +96,11 @@ function SiteSheet({ started }: { started: Promise<WorkID> }) {
 export function useSiteSheet() {
   const { openSheet } = useActions()
   return (link: string, offered = false) => openSheet(siteTitle, <SiteSheet started={trySite(link, offered)} />)
+}
+
+export function useAddSite() {
+  const { openSheet } = useActions()
+  return (button: Element) => openSheet(siteTitle, <SiteSheet />, button)
 }
 
 export function useShowTrial() {

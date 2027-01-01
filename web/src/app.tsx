@@ -11,12 +11,14 @@ import { describe, Search, summary, useFind } from './jobs/search'
 import { useAskStatus } from './jobs/status'
 import { useActions, useView } from './page'
 import { Paper } from './paper/paper'
-import { AISettings } from './profile/ai'
-import { LookSettings, usualGlass } from './profile/look'
+import { usualGlass } from './profile/look'
+import { Profile } from './profile/profile'
 import { go, isOpen, useRoute, type Tab } from './route'
+import { Setup } from './setup/setup'
 import { Icon, type IconName } from './ui/icon'
 import { useKeys } from './ui/keys'
 import { followPointer } from './ui/light'
+import { keepFilesOut } from './ui/files'
 import { Notes } from './ui/notes'
 import { watchPace } from './ui/pace'
 import { Action, Bending, calm, Glass, GlassAction, Glide, quick, useNarrow } from './ui/parts'
@@ -66,7 +68,7 @@ function Title() {
   const texts: Record<Tab, [string, string]> = {
     search: found ? [jobsIn(count), `${describe(start)}. ${summary(found)}`] : ['Search', describe(start)],
     mine: ['My jobs', count ? `${jobs.length < count ? `${jobs.length} of ` : ''}${count} saved` : ''],
-    profile: ['Profile', ''],
+    profile: ['Profile', 'What you told me. Everything stays on this computer.'],
   }
   const [title, line] = texts[tab]
   return (
@@ -110,12 +112,7 @@ function ListTools({ glass }: { glass?: boolean }) {
 const screens: Record<Tab, () => React.ReactNode> = {
   search: Search,
   mine: Mine,
-  profile: () => (
-    <div className="columns">
-      <AISettings />
-      <LookSettings />
-    </div>
-  ),
+  profile: Profile,
 }
 
 function PicksBar() {
@@ -204,6 +201,7 @@ export function App() {
   const glass = look.glass ?? usualGlass
 
   useEffect(() => followPointer(app.current!), [])
+  useEffect(keepFilesOut, [])
   useEffect(() => {
     const { dataset } = document.documentElement
     dataset.glass = glass
@@ -228,7 +226,9 @@ export function App() {
         <LayoutGroup>
           <div ref={app} className="app">
             <Home />
-            <AnimatePresence>{isOpen(route) && <Paper key="paper" route={route} />}</AnimatePresence>
+            <AnimatePresence>
+              {route.setup ? <Setup key="setup" route={route} /> : isOpen(route) && <Paper key="paper" route={route} />}
+            </AnimatePresence>
             <Dock />
             <Notes />
             <Endings />

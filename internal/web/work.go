@@ -23,13 +23,14 @@ const (
 type Kind string
 
 const (
-	Searching Kind = "search"
-	Checking  Kind = "check"
-	Reading   Kind = "read"
-	Trying    Kind = "try"
+	Searching      Kind = "search"
+	Checking       Kind = "check"
+	Reading        Kind = "read"
+	ReadingResumes Kind = "resumes"
+	Trying         Kind = "try"
 )
 
-var kinds = []Kind{Searching, Checking, Reading, Trying}
+var kinds = []Kind{Searching, Checking, Reading, ReadingResumes, Trying}
 
 const mostFinished = 20
 
@@ -47,6 +48,7 @@ type Work struct {
 	Sites   []Site     `json:"sites"`
 	By      string     `json:"by,omitzero"`
 	Waits   bool       `json:"waits"`
+	Said    string     `json:"said,omitzero"`
 	NewSite string     `json:"newSite,omitzero"`
 	Trial   *Trial     `json:"trial,omitempty"`
 	Next    *ask.Field `json:"next,omitempty"`
@@ -64,12 +66,12 @@ type workshop struct {
 	mu      sync.Mutex
 	version int64
 	works   []*Work
-	jobs    int64         // the version in which the user's jobs changed last
+	data    int64         // the version in which the jobs or the profile changed last
 	changed chan struct{} // closed when there is a new version
 }
 
 func newWorkshop(ctx context.Context, l *life) *workshop {
-	return &workshop{ctx: ctx, life: l, changed: make(chan struct{})}
+	return &workshop{ctx: ctx, life: l, version: 1, changed: make(chan struct{})}
 }
 
 // start runs do, which gets a way to change the work while it's running.
@@ -124,11 +126,11 @@ func (s *workshop) news() {
 	s.changed = make(chan struct{})
 }
 
-func (s *workshop) jobsChanged() {
+func (s *workshop) dataChanged() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.news()
-	s.jobs = s.version
+	s.data = s.version
 }
 
 // running returns the work of a kind that isn't done, about a job if there is one, or 0.
@@ -172,17 +174,18 @@ func (s *workshop) quit() {
 
 // Event is what a window hears about.
 type Event struct {
-	Works []Work `json:"works"`
-	Jobs  bool   `json:"jobs"` // the user's jobs aren't what they were
+	Works   []Work `json:"works"`
+	Changed bool   `json:"changed"` // the jobs or the profile aren't what they were
 }
 
-func (e Event) empty() bool { return len(e.Works) == 0 && !e.Jobs }
+func (e Event) empty() bool { return len(e.Works) == 0 && !e.Changed }
 
 // since returns what is new after a version, and a channel that closes at the next news.
+// A window that hears for the first time has version 0.
 func (s *workshop) since(version int64) (Event, int64, <-chan struct{}) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	e := Event{Jobs: version > 0 && s.jobs > version}
+	e := Event{Changed: version > 0 && s.data > version}
 	for _, w := range s.works {
 		if w.version > version {
 			e.Works = append(e.Works, *w)

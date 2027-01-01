@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -23,7 +24,10 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/source/sourcetest"
 )
 
-var demo = flag.Duration("demo", 0, "serve the page with invented jobs for this long, to look at it")
+var (
+	demo    = flag.Duration("demo", 0, "serve the page with invented jobs for this long, to look at it")
+	demoNew = flag.Bool("newcomer", false, "the demo begins without a profile")
+)
 
 func today() time.Time { return time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC) }
 
@@ -165,9 +169,24 @@ func (a *standIn) Ask(ctx context.Context, _, _, _ string) (*check.Answer, error
 	}
 }
 
-func invented(t *testing.T, wait time.Duration) Env {
+// newcomer starts jobproof for the first time.
+func newcomer(t *testing.T, wait time.Duration) Env {
 	t.Helper()
 	dir := t.TempDir()
+	r := source.New("test")
+	r.Now, r.Client.Transport = today, sites(wait)
+	desk := &application.Desk{Dir: dir, Files: filepath.Join(dir, "files"), Now: today, Agents: []check.Agent{&standIn{wait: 10 * wait}}}
+	return Env{Dir: dir, Version: "1.2.3", Now: today, Reader: r, Desk: desk, Show: func(link string) error {
+		t.Log("opens " + link)
+		return nil
+	}}
+}
+
+// invented has answered every question, apart from the open ones.
+func invented(t *testing.T, wait time.Duration, open ...string) Env {
+	t.Helper()
+	env := newcomer(t, wait)
+	dir := env.Dir
 	u := &profile.Profile{
 		Looking: profile.Internship, Country: "TN", WorkIn: []string{"TN"}, Places: []string{"DE", "FR", "ES"}, Areas: []string{"backend", "cloud", "fullstack"}, Degree: "master",
 		Study: &profile.Study{School: "Tailspin University", Country: "TN", Until: "2027-09"}, Start: profile.Start{From: "2027-03", To: "2027-03"}, Length: profile.Length{Min: 4, Max: 6},
@@ -180,7 +199,9 @@ func invented(t *testing.T, wait time.Duration) Env {
 	}
 	var done []string
 	for _, q := range setup.Questions() {
-		done = append(done, q.ID)
+		if !slices.Contains(open, q.ID) {
+			done = append(done, q.ID)
+		}
 	}
 	b, err := json.Marshal(map[string]any{"done": done})
 	if err == nil {
@@ -189,12 +210,7 @@ func invented(t *testing.T, wait time.Duration) Env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := source.New("test")
-	r.Now, r.Client.Transport = today, sites(wait)
-	return Env{Dir: dir, Version: "1.2.3", Now: today, Reader: r, Desk: &application.Desk{Dir: dir, Now: today, Agents: []check.Agent{&standIn{wait: 10 * wait}}}, Show: func(link string) error {
-		t.Log("opens " + link)
-		return nil
-	}}
+	return env
 }
 
 func TestDemo(t *testing.T) {
@@ -205,7 +221,11 @@ func TestDemo(t *testing.T) {
 	defer stop()
 	ctx, cancel := context.WithTimeout(ctx, *demo)
 	defer cancel()
-	env := invented(t, 300*time.Millisecond)
+	const wait = 300 * time.Millisecond
+	env := invented(t, wait)
+	if *demoNew {
+		env = newcomer(t, wait)
+	}
 	if err := Run(ctx, env, func(link string) { fmt.Println(link, env.Dir) }); err != nil {
 		t.Fatal(err)
 	}

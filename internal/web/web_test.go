@@ -245,9 +245,9 @@ func TestWorkGoesOnWithoutItsWindow(t *testing.T) {
 	s.start(Work{}, endless)
 	s.quit()
 	_, version, _ = s.since(0)
-	s.jobsChanged()
+	s.dataChanged()
 	news, _, _ = s.since(version)
-	if !news.Jobs || len(news.Works) != 0 {
+	if !news.Changed || len(news.Works) != 0 {
 		t.Errorf("%+v", news)
 	}
 	all, _, _ := s.since(0)
@@ -272,5 +272,9 @@ func TestEventsReachTheWindow(t *testing.T) {
 	defer hangUp()
 	if e := next(); !e.empty() {
 		t.Errorf("%+v", e)
+	}
+	get[Said](r.visitor, "turnPlace", PlaceTurn{PlaceName{"EURES"}, false})
+	if e := next(); !e.Changed {
+		t.Errorf("the first change is lost: %+v", e)
 	}
 }

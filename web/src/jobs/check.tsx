@@ -5,9 +5,10 @@ import { useData, useWork } from '../data'
 import { useActions, useView } from '../page'
 import { useSiteSheet } from '../places/site'
 import { go, useRoute } from '../route'
-import { Busy, Form, Question, Trouble, Turn, useTrouble } from '../ui/fields'
+import { Form, Question } from '../ui/fields'
 import { useVisit } from '../ui/link'
 import { Action, GlassAction } from '../ui/parts'
+import { Busy, Trouble, Turn, useTrouble } from '../ui/turn'
 
 export const checkTitle = 'Check a job'
 
@@ -166,12 +167,13 @@ const looksLikeAJob = (text: string) => /^https?:\/\/\S+$/.test(text) || text.sp
 /** A job that is pasted anywhere on the page can be checked at once. */
 export function PastedJobs(): null {
   const { sheet } = useView()
+  const { setup } = useRoute()
   const { value: start } = useData('start', {})
   const { ask } = useCheckSheet()
   const take = useEffectEvent((event: ClipboardEvent) => {
     const text = event.clipboardData?.getData('text/plain').trim() ?? ''
     const inField = event.target instanceof Element && event.target.matches('input, textarea')
-    if (!inField && !sheet && start?.setupDone && looksLikeAJob(text)) ask(undefined, text)
+    if (!inField && !sheet && !setup && start?.setupDone && looksLikeAJob(text)) ask(undefined, text)
   })
   useEffect(() => {
     const listen = (event: ClipboardEvent) => take(event)

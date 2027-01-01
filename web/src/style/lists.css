@@ -278,6 +278,47 @@
   align-items: start;
 }
 
+.stack {
+  display: grid;
+  gap: 24px;
+}
+
+.group .list {
+  margin-inline: 0;
+}
+
+.group .face {
+  padding-inline: 8px;
+}
+
+.face > .icon {
+  color: var(--soft);
+}
+
+.told {
+  gap: 4px;
+}
+
+.told > span {
+  display: -webkit-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.places li {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  min-height: 56px;
+  padding: 4px 8px;
+}
+
+.places [role='switch'] {
+  margin-inline-start: 8px;
+}
+
 .fact {
   display: grid;
   gap: 8px;

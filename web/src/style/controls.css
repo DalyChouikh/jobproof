@@ -201,14 +201,73 @@ mark[data-on] {
   gap: 4px;
 }
 
-.field label,
-.about b {
+.about label {
   font-weight: 600;
 }
 
 .about p,
 .soft {
   color: var(--soft);
+}
+
+.path {
+  overflow-wrap: anywhere;
+}
+
+.chosen {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.drop {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--fill);
+}
+
+.drop[data-over] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+[role='switch'] {
+  display: grid;
+  flex: none;
+  align-items: center;
+  width: 48px;
+  height: var(--segment);
+  border-radius: 24px;
+}
+
+[role='switch']::before {
+  content: '';
+  grid-area: 1 / 1;
+  height: 28px;
+  border-radius: 16px;
+  background: var(--soft);
+  transition: background 0.2s;
+}
+
+[role='switch'] i {
+  grid-area: 1 / 1;
+  width: 24px;
+  height: 24px;
+  margin-inline-start: 2px;
+  border-radius: 50%;
+  background: var(--content);
+  transition: translate 0.25s var(--out);
+}
+
+[role='switch'][aria-checked='true']::before {
+  background: var(--accent);
+}
+
+[role='switch'][aria-checked='true'] i {
+  translate: 20px 0;
 }
 
 :is(input:not([type='checkbox'], [type='radio']), textarea) {
@@ -241,6 +300,10 @@ textarea {
   max-width: 440px;
 }
 
+.field .finder {
+  max-width: none;
+}
+
 .finder .icon:first-child {
   position: absolute;
   left: 12px;
@@ -261,7 +324,7 @@ textarea {
 
 .trouble {
   padding-inline-start: 12px;
-  border-inline-start: 4px solid var(--marker);
+  border-inline-start: 4px solid var(--ink);
 }
 
 .busy {
@@ -285,8 +348,16 @@ textarea {
   background: color-mix(in srgb, var(--content) 72%, transparent);
 }
 
+@media (max-width: 743px) {
+  .drop {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  mark[data-on] {
+  mark[data-on],
+  [role='switch'] i {
     transition: none;
   }
 

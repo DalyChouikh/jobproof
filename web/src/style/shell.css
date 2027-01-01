@@ -253,7 +253,9 @@
   margin-inline: -12px;
 }
 
-.options li > * {
+.options li > *,
+.options [role='option'] {
+  position: relative;
   display: flex;
   gap: 12px;
   align-items: center;
@@ -263,8 +265,42 @@
   border-radius: 16px;
 }
 
+.options.answers {
+  display: grid;
+  gap: 4px;
+  margin-inline: 0;
+}
+
+.answers button {
+  padding-inline: 16px;
+  background: var(--fill);
+}
+
 .options .words {
   flex: 1;
+}
+
+.options [role='option'] > * {
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+}
+
+.options [role='option'] > .tick {
+  width: 24px;
+  border-radius: 50%;
+}
+
+.options [data-at] {
+  background: var(--fill);
+}
+
+.options.long {
+  max-height: 320px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 
 .options input {

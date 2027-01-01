@@ -3,9 +3,12 @@ package web
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/DalyChouikh/jobproof/internal/search"
+	"github.com/DalyChouikh/jobproof/internal/sentence"
+	"github.com/DalyChouikh/jobproof/internal/source"
 )
 
 type (
@@ -29,6 +32,21 @@ type (
 	}
 	Said struct {
 		Text string `json:"text"`
+	}
+	// Place is a job site that a search looks in, or leaves out.
+	Place struct {
+		Name  string `json:"name"`
+		Link  string `json:"link,omitzero"`
+		About string `json:"about"`
+		Own   bool   `json:"own"` // added by the user
+		On    bool   `json:"on"`
+	}
+	PlaceName struct {
+		Name string `json:"name"`
+	}
+	PlaceTurn struct {
+		PlaceName
+		On bool `json:"on"`
 	}
 )
 
@@ -66,6 +84,43 @@ func (s *server) neverAsk(_ context.Context, in Link) (Said, error) {
 	return s.changePlaces(func(x *search.Sources) (string, error) { return x.Leave(site) })
 }
 
+func (s *server) places(context.Context, None) ([]Place, error) {
+	sources, err := search.LoadSources(s.env.Dir)
+	if err != nil {
+		return nil, err
+	}
+	var out []Place
+	for _, p := range sources.Places() {
+		p.About = sentence.Capital(p.About)
+		out = append(out, Place(p))
+	}
+	return out, nil
+}
+
+func (s *server) turnPlace(_ context.Context, in PlaceTurn) (Said, error) {
+	return s.changePlaces(func(x *search.Sources) (string, error) { return x.Turn(in.Name, in.On) })
+}
+
+func (s *server) dropPlace(_ context.Context, in PlaceName) (Said, error) {
+	return s.changePlaces(func(x *search.Sources) (string, error) {
+		if i := slices.IndexFunc(x.Sites, func(y source.Site) bool { return y.Name == in.Name }); i >= 0 {
+			s.dropped = x.Sites[i]
+		}
+		return x.Drop(in.Name)
+	})
+}
+
+// keepPlace takes the last dropPlace back.
+func (s *server) keepPlace(context.Context, None) (Said, error) {
+	if s.dropped.Name == "" {
+		return Said{}, errors.New("this can't be taken back any more")
+	}
+	return s.changePlaces(func(x *search.Sources) (string, error) {
+		name, err := x.Add(s.dropped)
+		return "I look in " + name + " again.", err
+	})
+}
+
 func (s *server) changePlaces(how func(*search.Sources) (said string, err error)) (Said, error) {
 	places, err := search.LoadSources(s.env.Dir)
 	if err != nil {
@@ -75,5 +130,6 @@ func (s *server) changePlaces(how func(*search.Sources) (said string, err error)
 	if err != nil {
 		return Said{}, err
 	}
+	s.changed()
 	return Said{said}, nil
 }
