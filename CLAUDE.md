@@ -30,6 +30,18 @@ Subjects are `type: what changed`, in the imperative, because the release change
 - Every screen works from the keyboard alone, shows its keys, fits 80 columns, and stays readable without colour (`NO_COLOR`).
 - `--json` output and piped input never open an interactive screen. Agents depend on both.
 
+## The page (`jobproof web`)
+
+- It can do everything that the terminal app can, with the same rules and the same files. A feature is finished when both have it.
+- The source is in `web/` and the built page in `internal/web/page/`. Build it and commit both together, because `go install` runs no npm.
+- `web/src/api.ts` is made from the Go types: `go test ./internal/web -update`.
+- **Glass is for controls, paper is for content.** Glass never lies on glass.
+- Sizes come from `web/src/style/tokens.css`: space in steps of 4, a few text sizes, one accent. Blue is for what the user can do, and yellow only marks the sentence that proves something.
+- Verdicts are the pen marks plus words, never a coloured badge.
+- Motion answers the user: it is a spring, it can be interrupted, and with reduced motion it is a fade.
+- It works from 320 px wide, by touch, and from the keyboard alone. `TestDesignRules` measures this in a real browser, so a rule that changes is changed there too.
+- It listens only on this computer and answers only to the key of its own window.
+
 ## Promises to users
 
 - Code decides the verdict. An AI only reads the posting, and each claim needs an exact quote that code finds in the text.
@@ -45,6 +57,7 @@ Subjects are `type: what changed`, in the imperative, because the release change
 go vet ./...
 go test ./...
 go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+cd web && npm run check && npm run build   # when the page changed
 ```
 
 Add a dependency at its latest release, and only with a clean `govulncheck`. Charm modules can pull in an old `golang.org/x/net`; keep that one current.
