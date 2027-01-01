@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"regexp"
@@ -17,9 +18,9 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/browser"
 	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/cli"
-	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/source"
 	"github.com/DalyChouikh/jobproof/internal/tui"
+	"github.com/DalyChouikh/jobproof/internal/web"
 )
 
 // version is set by the release build.
@@ -38,16 +39,24 @@ func main() {
 	if b := browser.Find(); b != nil {
 		app.Reader.Browser, app.Printer = b, b
 	}
+	app.Page = func(ctx context.Context, window bool, tell func(link string)) error {
+		desk, err := app.Desk()
+		if err != nil {
+			return err
+		}
+		env := web.Env{Dir: desk.Dir, Version: version, Now: app.Now, Reader: app.Reader, Desk: desk, Show: browser.Show}
+		if window {
+			env.Window = browser.Window
+		}
+		return web.Run(ctx, env, tell)
+	}
 	if interactive() {
 		app.Screen = func() error {
-			dir, err := profile.Dir()
+			desk, err := app.Desk()
 			if err != nil {
 				return err
 			}
-			return tui.Run(tui.Env{
-				Dir: dir, Now: app.Now, Reader: app.Reader, Show: browser.Show, Copy: clipboard.WriteAll,
-				Desk: &application.Desk{Dir: dir, Files: files, Spare: spare, Printer: app.Printer, Agents: app.Agents, Now: app.Now},
-			})
+			return tui.Run(tui.Env{Dir: desk.Dir, Now: app.Now, Reader: app.Reader, Show: browser.Show, Copy: clipboard.WriteAll, Desk: desk})
 		}
 	}
 	os.Exit(app.Run(os.Args[1:]))

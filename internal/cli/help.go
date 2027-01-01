@@ -117,6 +117,10 @@ Statuses: To apply, Applied, Screening, Interview, Technical test, Offer, Accept
   --folder <path>        where letters and resumes go, or "usual"
   --sample <file> | -    a text you wrote yourself, such as an old letter. Your AI reads it to
                          write the way you do, and takes no fact from it. "none" forgets it`,
+	"web": `jobproof web           open jobproof as a page on this computer
+  --link               print the link, and open no window
+
+Nothing of yours leaves the computer, and no other website can open the page.`,
 	"import": `jobproof import <file>     bring in a Career hub backup or a jobproof export (JSON)`,
 	"export": `jobproof export [--csv]    write every job to standard output`,
 	"skill": `jobproof skill install [--project]    for all your folders, or only for this one

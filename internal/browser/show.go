@@ -16,6 +16,10 @@ func Show(link string) error {
 	default:
 		cmd = exec.Command("xdg-open", link)
 	}
+	return leaveOpen(cmd)
+}
+
+func leaveOpen(cmd *exec.Cmd) error {
 	if err := cmd.Start(); err != nil {
 		return err
 	}

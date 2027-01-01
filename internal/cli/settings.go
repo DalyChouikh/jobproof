@@ -28,7 +28,7 @@ func (a *App) settings(args []string) error {
 	if len(rest) > 0 {
 		return usageError{errors.New("say what to change, such as --folder <path>. Run \"jobproof help settings\"")}
 	}
-	d, err := a.desk()
+	d, err := a.Desk()
 	if err != nil {
 		return err
 	}

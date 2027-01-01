@@ -11,11 +11,11 @@ import (
 	"os"
 	"regexp"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/DalyChouikh/jobproof/internal/application"
 	"github.com/DalyChouikh/jobproof/internal/check"
+	"github.com/DalyChouikh/jobproof/internal/sentence"
 	"github.com/DalyChouikh/jobproof/internal/source"
 )
 
@@ -35,6 +35,7 @@ type App struct {
 	Spare    string              // when that folder can't be written
 	Printer  application.Printer // nil when nothing here can make a PDF
 	Screen   func() error        // opens the full-screen app; nil outside a terminal
+	Page     Page                // shows jobproof in the browser
 	json     bool
 }
 
@@ -54,7 +55,7 @@ func (a *App) Run(args []string) int {
 	if a.json {
 		_ = a.write(map[string]any{"error": err.Error()})
 	} else {
-		fmt.Fprintln(a.Err, asSentence(err.Error()))
+		fmt.Fprintln(a.Err, sentence.Of(err.Error()))
 	}
 	if errors.As(err, &usageError{}) {
 		return 2
@@ -112,6 +113,8 @@ func (a *App) command(name string) func([]string) error {
 		return a.export
 	case "skill":
 		return a.skill
+	case "web":
+		return a.web
 	case "version", "--version", "-v":
 		return a.version
 	case "help", "--help", "-h":
@@ -163,15 +166,4 @@ func (a *App) input(name string) ([]byte, error) {
 		return nil, fmt.Errorf("I can't open %s", name)
 	}
 	return b, nil
-}
-
-func asSentence(s string) string {
-	if s == "" {
-		return s
-	}
-	if !strings.HasSuffix(s, ".") && !strings.HasSuffix(s, "?") && !strings.HasSuffix(s, "\"") {
-		s += "."
-	}
-	r := []rune(s)
-	return strings.ToUpper(string(r[0])) + string(r[1:])
 }

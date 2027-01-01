@@ -249,7 +249,7 @@ func (h *hunt) sites(width int) string {
 			sign, text = h.look.chosen.Render(h.wait.View()), r.Slow
 		case r.Missing() != "":
 			sign = h.look.unsure.Render("!")
-			text += ". " + sentence(r.Missing())
+			text += ". " + said(r.Missing())
 		}
 		out = append(out, fmt.Sprintf("%s %-*s%s", sign, siteColumn, r.Name, h.look.dim.Render(short(text, width-siteColumn-margin))))
 	}

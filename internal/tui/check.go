@@ -181,7 +181,7 @@ func (c *checking) finish(msg checkedMsg) tea.Cmd {
 		return replace(j)
 	}
 	if why, ways := check.WaysOn(msg.err, c.isNew(c.link), c.env.Show != nil); ways != nil {
-		c.trouble, c.prompt = sentence(why), newPrompt(c.look, ways)
+		c.trouble, c.prompt = said(why), newPrompt(c.look, ways)
 		return nil
 	}
 	if c.pasting {

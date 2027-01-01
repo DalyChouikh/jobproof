@@ -48,7 +48,7 @@ func (b *box) update(msg tea.Msg) (values []string, done bool) {
 		if m.String() == b.next() {
 			value := strings.TrimSpace(b.area.Value())
 			if err := b.field.Check([]string{value}); err != nil {
-				b.error = sentence(err.Error())
+				b.error = said(err.Error())
 				return nil, false
 			}
 			return []string{value}, true
