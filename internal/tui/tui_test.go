@@ -384,8 +384,8 @@ func TestPastingAnAdInTheListChecksIt(t *testing.T) {
 func TestListFilters(t *testing.T) {
 	p := sitDown(t, true)
 	p.track(
-		check.Pasted{Text: ad, Company: "Tailspin", SeenOpen: true},
-		check.Pasted{Text: strings.Replace(ad, "Data", "Backend", 1) + " Start: October 2027.", Company: "Contoso", SeenOpen: true},
+		check.Pasted{Text: ad, Company: "Tailspin", Location: "Berlin, Germany", SeenOpen: true},
+		check.Pasted{Text: strings.Replace(ad, "Data", "Backend", 1) + " Start: October 2027.", Company: "Contoso", Location: "Lyon", SeenOpen: true},
 	)
 	p.sees("All 2")
 	p.do("tab", "tab", "tab")
@@ -394,8 +394,14 @@ func TestListFilters(t *testing.T) {
 	p.do("esc", "/", "tails")
 	p.sees("Tailspin", "All 1")
 	p.misses("Contoso")
-	p.do("esc", "f", "down", "down", "enter")
-	p.sees("Status: Applied", "No job fits")
+	p.do("esc", "f")
+	p.sees("Country: France (1)", "Country: Germany (1)")
+	p.misses("Status: To apply") // both have it
+	p.do("down", "space", "enter")
+	p.sees("Germany", "Tailspin", "All 1")
+	p.misses("Contoso")
+	p.do("tab", "tab", "tab")
+	p.sees("No job fits")
 	p.do("esc")
 	p.sees("All 2")
 }

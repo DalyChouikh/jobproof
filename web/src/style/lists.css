@@ -69,32 +69,136 @@
   color: inherit;
 }
 
-.shelves {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 48px;
+.heads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
 }
 
-.lead + .shelves {
+.heads .segments {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.heads .segments button {
+  padding-inline: 16px;
+}
+
+.heads .segments span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+}
+
+.heads .mark {
+  width: 20px;
+  height: 20px;
+}
+
+.heads small {
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.heads small,
+.chip span {
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.heads .finder {
+  flex: 0 1 280px;
+}
+
+.quick {
+  display: flex;
+  gap: 8px;
+  align-items: center;
   padding-top: 16px;
 }
 
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: var(--segment);
+  padding: 0 12px;
+  border-radius: 24px;
+  background: var(--fill);
+  white-space: nowrap;
+}
+
+.chip[aria-pressed='true'] {
+  background: var(--deep);
+  color: var(--on-deep);
+  font-weight: 600;
+}
+
+.chip[aria-pressed='true'] span {
+  color: inherit;
+}
+
+.missing {
+  display: grid;
+  gap: 8px;
+  padding-top: 40px;
+}
+
+.waiting {
+  display: grid;
+  gap: 24px;
+  padding-top: 8px;
+  animation: arrive 0.4s 0.2s both;
+}
+
+.waiting i {
+  height: 40px;
+  border-radius: 12px;
+  background: var(--fill);
+  opacity: 0.6;
+}
+
 .shelf {
-  padding-top: 32px;
+  padding-top: 24px;
+  scroll-margin-top: calc(var(--control) + 32px);
 }
 
-.shelf > header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: calc(var(--control) + 8px);
-  padding-bottom: 8px;
+.shelf .lead {
+  margin-bottom: 16px;
 }
 
-.shelf h3 {
+.pager {
   display: flex;
-  gap: 12px;
+  gap: 4px;
   align-items: center;
+  justify-content: center;
+  padding-top: 16px;
+}
+
+.pager > span {
+  min-width: 24px;
+  color: var(--soft);
+  text-align: center;
+}
+
+.pager .round {
+  font-variant-numeric: tabular-nums;
+}
+
+.pager [aria-current] {
+  background: var(--deep);
+  color: var(--on-deep);
+  font-weight: 600;
 }
 
 .list {
@@ -155,6 +259,51 @@
   font-variant-numeric: tabular-nums;
 }
 
+.shelf .face {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) 104px 40px;
+  gap: 0 24px;
+  padding-inline-end: 64px;
+}
+
+.shelf .face:has(> .mark, > .tick) {
+  grid-template-columns: 24px minmax(0, 5fr) minmax(0, 4fr) 104px 40px;
+}
+
+.shelf .swipes .face {
+  padding-inline-end: 12px;
+}
+
+.shelf .words:not(:has(+ .why)) {
+  grid-column: span 2;
+}
+
+.why,
+.age {
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.why {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.age {
+  grid-column: -3;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.points {
+  grid-column: -2;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
 .swiped {
   position: absolute;
   display: flex;
@@ -196,10 +345,6 @@
 @media (hover: hover) {
   .row:hover .dots {
     opacity: 1;
-  }
-
-  .row:hover:has(.dots) .numbers {
-    opacity: 0;
   }
 }
 
@@ -358,20 +503,75 @@
   }
 }
 
-@media (max-width: 1199px) {
-  .shelves {
-    gap: 0 24px;
-  }
-}
-
 @media (max-width: 743px) {
   .sheetless {
     padding-top: calc(var(--control) + 24px);
   }
 
-  .shelves,
   .columns {
     grid-template-columns: 1fr;
+  }
+
+  .heads {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .heads .segments button {
+    padding-inline: 8px;
+  }
+
+  .heads .segments span {
+    display: grid;
+    gap: 0;
+  }
+
+  .heads .mark {
+    display: none;
+  }
+
+  .heads .finder {
+    flex: none;
+    max-width: none;
+  }
+
+  .shelf .face {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    padding-inline-end: 12px;
+  }
+
+  .shelf .face:has(> .mark, > .tick) {
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+  }
+
+  .quick {
+    margin-inline: calc(-1 * var(--side));
+    padding-inline: var(--side);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .quick .chips {
+    flex-wrap: nowrap;
+  }
+
+  .quick > *,
+  .quick li {
+    flex: none;
+  }
+
+  .shelf .words:not(:has(+ .why)) {
+    grid-column: auto;
+  }
+
+  .shelf :is(.why, .age) {
+    display: none;
+  }
+
+  .lead h2 {
+    font-size: 22px;
+    line-height: 28px;
   }
 
   .lead {

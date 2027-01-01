@@ -7,7 +7,7 @@ import { Endings } from './jobs/endings'
 import { FilterSheet, useFilterCount } from './jobs/filter'
 import { jobsIn, keyOf, useList } from './jobs/lists'
 import { Mine } from './jobs/mine'
-import { describe, Search, summary, useFind } from './jobs/search'
+import { foundWhen, Search, useFind } from './jobs/search'
 import { useAskStatus } from './jobs/status'
 import { useActions, useView } from './page'
 import { Paper } from './paper/paper'
@@ -64,19 +64,14 @@ function Title() {
   const { tab } = useRoute()
   const { picks } = useView()
   const { all, jobs } = useList()
-  const { value: start } = useData('start', {})
   const { value: found } = useData('found', {})
   const count = all?.length ?? 0
-  const texts: Record<Tab, [string, string]> = {
-    search: found ? [jobsIn(count), `${describe(start)}. ${summary(found)}`] : ['Search', describe(start)],
-    mine: ['My jobs', count ? `${jobs.length < count ? `${jobs.length} of ` : ''}${count} saved` : ''],
-    profile: ['Profile', 'What you told me. Everything stays on this computer.'],
-  }
-  const [title, line] = texts[tab]
+  const shown = `${jobs.length < count ? `${jobs.length} of ` : ''}${jobsIn(count)}`
+  const titles: Record<Tab, string> = { search: found ? shown : 'Search', mine: 'My jobs', profile: 'Profile' }
   return (
     <div>
-      <h1>{picks ? `${picks.length} selected` : title}</h1>
-      <p>{line}</p>
+      <h1>{picks ? `${picks.length} selected` : titles[tab]}</h1>
+      {tab === 'search' && found && <p>{foundWhen(found)}</p>}
     </div>
   )
 }

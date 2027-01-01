@@ -18,6 +18,7 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/score"
 	"github.com/DalyChouikh/jobproof/internal/search"
 	"github.com/DalyChouikh/jobproof/internal/sentence"
+	"github.com/DalyChouikh/jobproof/internal/sift"
 	"github.com/DalyChouikh/jobproof/internal/store"
 	"github.com/DalyChouikh/jobproof/internal/verdict"
 	"github.com/DalyChouikh/jobproof/internal/when"
@@ -40,10 +41,12 @@ type (
 		Reason   *verdict.Row  `json:"reason,omitempty"`
 		Catch    string        `json:"catch,omitzero"`
 		Status   Status        `json:"status,omitzero"`
+		Tags     []sift.Tag    `json:"tags"`
 	}
 	Mine struct {
-		Jobs  []Listed `json:"jobs"`
-		Order order.By `json:"order"`
+		Jobs   []Listed     `json:"jobs"`
+		Order  order.By     `json:"order"`
+		Facets []sift.Facet `json:"facets"`
 	}
 	Order struct {
 		Order order.By `json:"order"`
@@ -53,6 +56,14 @@ type (
 func leadLine(a check.Assessment, age string) Listed {
 	p := a.Posting
 	return Listed{Link: p.URL, Title: p.Title, Company: p.Company, Location: p.Location, Source: p.Source, Age: age, Verdict: a.Verdict.Verdict, Score: a.Score.Total, Reason: reasonOf(a.Verdict), Catch: sentence.Of(a.Verdict.Catch)}
+}
+
+func facetsOf(jobs []Listed) []sift.Facet {
+	tags := make([][]sift.Tag, len(jobs))
+	for i, j := range jobs {
+		tags[i] = j.Tags
+	}
+	return sift.Facets(tags)
 }
 
 // reasonOf returns what stands in the way, or else the first sentence that proves something.
@@ -90,8 +101,9 @@ func (s *server) jobs(context.Context, None) (Mine, error) {
 	out := Mine{Jobs: make([]Listed, len(all)), Order: check.OrderOf(p.Rules)}
 	check.SortJobs(all, out.Order, p.Rules.Since(now))
 	for i, j := range all {
-		out.Jobs[i] = Listed{ID: j.ID, Link: j.URL, Title: j.Title, Company: j.Company, Location: j.Location, Source: j.Source, Age: when.Age(j.PostedOn, now), Verdict: verdict.Level(j.Verdict), Score: j.Score, Status: Status(j.Status)}
+		out.Jobs[i] = Listed{ID: j.ID, Link: j.URL, Title: j.Title, Company: j.Company, Location: j.Location, Source: j.Source, Age: when.Age(j.PostedOn, now), Verdict: verdict.Level(j.Verdict), Score: j.Score, Status: Status(j.Status), Tags: check.TagsOf(j, now)}
 	}
+	out.Facets = facetsOf(out.Jobs)
 	return out, nil
 }
 

@@ -53,11 +53,13 @@ function useJob(route: Route): { job?: Job; problem?: Error } {
 }
 
 function useNeighbours(key: string): { before?: Listed; after?: Listed } {
-  const { jobs } = useList()
-  const last = useRef(0)
+  const { shelf } = useList()
+  const last = useRef<{ shelf?: string; at: number }>({ at: 0 })
+  const jobs = shelf?.jobs ?? []
   const found = jobs.findIndex(job => keyOf(job) === key)
-  if (found >= 0) last.current = found
-  const at = last.current
+  if (found >= 0) last.current = { shelf: shelf?.name, at: found }
+  if (!shelf || last.current.shelf !== shelf.name) return {}
+  const { at } = last.current
   return { before: jobs[at - 1], after: jobs[found < 0 ? at : at + 1] }
 }
 

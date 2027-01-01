@@ -121,6 +121,8 @@ func (h *hunt) update(msg tea.Msg) tea.Cmd {
 			h.stop()
 		}
 		h.result = nil
+	case siftedMsg:
+		h.list.narrow(msg.picked)
 	case orderMsg:
 		if h.result != nil {
 			h.result.Sort(msg.by)
@@ -151,6 +153,10 @@ func (h *hunt) stop() {
 }
 
 func (h *hunt) press(name string) tea.Cmd {
+	if name == "esc" && h.list.filtered() && h.running == nil {
+		h.list.reset()
+		return nil
+	}
 	if name == "esc" || name == "q" {
 		if h.running != nil {
 			h.stop()
@@ -165,6 +171,9 @@ func (h *hunt) press(name string) tea.Cmd {
 	}
 	if name == "r" {
 		return h.run()
+	}
+	if name == "f" && h.result != nil && len(h.result.Jobs) > 0 {
+		return openSifting(&h.list)
 	}
 	x, ok := h.chosen()
 	if !ok {
@@ -201,7 +210,7 @@ func (h *hunt) show() {
 	lines := make([]jobLine, len(h.result.Jobs))
 	for i, a := range h.result.Jobs {
 		p := a.Posting
-		lines[i] = jobLine{p.URL, p.Title, joined(p.Company, a.Verdict.Catch, p.Location, h.result.Age(p, h.env.Now())), p.Source, a.Verdict.Verdict, a.Score.Total}
+		lines[i] = jobLine{p.URL, p.Title, joined(p.Company, a.Verdict.Catch, p.Location, h.result.Age(p, h.env.Now())), p.Source, a.Verdict.Verdict, a.Score.Total, a.Tags(h.env.Now())}
 	}
 	h.list.set(lines)
 }
@@ -211,13 +220,16 @@ func (h *hunt) keys() []key.Binding {
 	if h.running != nil {
 		return []key.Binding{siteKey(), bind("esc", "stop", "esc")}
 	}
+	if h.list.filtered() {
+		back = bind("esc", "show all", "esc")
+	}
 	again, sites := bind("r", "search again", "r"), siteKey()
 	if _, ok := h.chosen(); !ok {
-		return []key.Binding{bind("tab", "verdict", "tab"), again, sites, back}
+		return []key.Binding{bind("tab", "verdict", "tab"), siftKey(), again, sites, back}
 	}
 	page := bind("o", "open its page", "o")
 	page.SetEnabled(h.env.Show != nil)
-	return []key.Binding{bind("↑↓", "move", "up", "down"), bind("enter", "read", "enter"), bind("x", "not for me", "x"), page, bind("tab", "verdict", "tab"), orderKey(), again, sites, back}
+	return []key.Binding{bind("↑↓", "move", "up", "down"), bind("enter", "read", "enter"), bind("x", "not for me", "x"), page, bind("tab", "verdict", "tab"), siftKey(), orderKey(), again, sites, back}
 }
 
 func (h *hunt) view(width, height int) string {
@@ -236,6 +248,9 @@ func (h *hunt) view(width, height int) string {
 		head += s + "\n"
 	}
 	if len(h.list.shown) == 0 {
+		if len(h.list.picked) > 0 {
+			return head + "\n" + h.look.dim.Render("No job fits. Press esc to see them all.")
+		}
 		return head + "\n" + h.look.dim.Render("None with this verdict. Press tab for the others.")
 	}
 	return head + "\n" + h.list.view(width, height-lipgloss.Height(head))
@@ -261,6 +276,9 @@ func (h *hunt) sites(width int) string {
 }
 
 func (h *hunt) counts() string {
+	if s := h.list.narrowed(); s != "" {
+		return joined(s, h.result.Order.Label())
+	}
 	parts := []string{h.about}
 	if n := h.result.Known; n > 0 {
 		parts = append(parts, fmt.Sprintf("%d already in your jobs", n))

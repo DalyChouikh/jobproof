@@ -103,15 +103,13 @@ export const Row = memo(function Row({ job, mixed, picked, onOpen, onPick, onSta
         <span className="words">
           <b>{job.title}</b>
           <span>{whereOf(job)}</span>
-          {!mixed && first && <span>{first}</span>}
         </span>
-        <span className="numbers">
-          <b>
-            {job.verdict ? job.score : '–'}
-            <i className="hidden"> of 100. {job.verdict ? verdicts[job.verdict].short : 'Not checked'}.</i>
-          </b>
-          <span>{job.age?.split(',')[0]}</span>
-        </span>
+        {first && <span className="why">{first}</span>}
+        <span className="age">{job.age?.split(',')[0]}</span>
+        <b className="points">
+          {job.verdict ? job.score : '–'}
+          <i className="hidden"> of 100. {job.verdict ? verdicts[job.verdict].short : 'Not checked'}.</i>
+        </b>
       </motion.button>
       {!swipes && !choosing && (
         <button
