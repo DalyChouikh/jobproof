@@ -76,7 +76,7 @@ Is that right? Say yes, or type it again:
 jobproof web
 ```
 
-This opens jobproof as a page in a window of its own, if you have Chrome or Edge, or else in your usual browser. It does everything that the terminal app does, from your resume to the finished letter, with the same rules and the same files. You can use both, and switch whenever you like.
+This opens jobproof as a page in a window of its own, if you have Chrome or Edge, or else in your usual browser. The first time, it reads your resume if you let it, asks what job you want, and shows how far you are. Your profile has every answer, and "Go through the setup again" starts from the beginning with your answers filled in. It does everything that the terminal app does, from your resume to the finished letter, with the same rules and the same files. You can use both, and switch whenever you like.
 
 A job shows the answer, its score and every check together, beside the ad on a sheet of paper. Click a check, and the sentence that proves it is marked in yellow. When you change a letter, it's checked while you type. The page works with a mouse, by touch and with the keyboard alone, in light and dark, and in a narrow window.
 
@@ -100,7 +100,7 @@ All of them let programs read their jobs. EURES wants ten seconds between two qu
 
 **Only some of them.** Press `f` to see only the jobs in some countries, from some sites, remote or on site, posted in the last days, or above a score. It works in your own list too, where you can also pick a status. Press `esc` to see all jobs again.
 
-**Work you don't want.** Press `p`, open "Never" and pick a kind of work, such as security. A search then leaves out every job whose title names it. A title that lists three kinds or more stays, because it says what the company does. You can also type a company or a word there.
+**Work you don't want.** Press `p`, open "Never show me" and pick a kind of work, such as security. A search then leaves out every job whose title names it. A title that lists three kinds or more stays, because it says what the company does. You can also type a company or a word there.
 
 **Add your own places.** Paste a job from a site it doesn't search yet, and after the verdict jobproof asks if it should look there too. Or press `w` to see every job site, switch some off, and add one with `a`, by the link of its list of jobs. A search you made on that site works too, with its filters. On a very big board that's the best way, because jobproof reads at most 60 ads per site in one search. Some boards list their jobs by number only. There, give it the link of a page that shows the jobs you look for.
 
@@ -158,9 +158,11 @@ jobproof keeps only what it can show you:
 
 ## The full check, with your own AI
 
-Without an AI, jobproof reads the ad with fixed rules. That's quick, but sentences are hard for simple rules. If you already use Claude Code, Codex, OpenCode or the Antigravity CLI, it can read the ad too: press `a` on a job in the app, or add `--ai` to `jobproof check`.
+Without an AI, jobproof reads the ad with fixed rules. That's quick, but sentences are hard for simple rules. If you have Claude Code, Codex, the GitHub Copilot CLI, OpenCode or the Antigravity CLI, it can read the ad too: press `a` on a job in the app, or add `--ai` to `jobproof check`.
 
-You always see which AI and which model works for you, and later which one read an ad or wrote a first draft. Claude Code starts with Opus 5.6 and Codex with GPT-6.3 Astra. Pick another model in your profile (`p`), or with `jobproof settings --model`. OpenCode and Antigravity use the model you picked there.
+Open "AI" in your profile to choose. jobproof looks which of them are on your computer and signed in, and asks each one for the models that your account has. "Test it" sends a short question, so you know that your choice works. For one that you don't have yet, you see what it needs and the line that installs it. You run that line yourself.
+
+You always see which AI and which model works for you, and later which one read an ad or wrote a first draft. Claude Code starts with Opus 5.6 and Codex with GPT-6.3 Astra, and the others with the model you picked there. `jobproof settings --model` picks another one too.
 
 The verdict still comes from code, and the AI is checked:
 
@@ -173,6 +175,8 @@ jobproof starts the program on your computer, in an empty folder, with its web s
 **If you use Claude Code with a Pro or Max plan:** Anthropic [asks programs made by others to use an API key](https://code.claude.com/docs/en/legal-and-compliance). Its rules don't clearly say if such a program may start the Claude Code on your own computer. The app tells you this before you choose.
 
 **If you use OpenCode:** the text goes to the model you picked there. Some of its free models [may use what they read](https://github.com/anomalyco/opencode/blob/dev/services/site/src/docs/content/console/models.mdx#privacy) to improve themselves, so look that up before you send a resume.
+
+**If you use the GitHub Copilot CLI:** GitHub [may use what it reads](https://github.blog/news-insights/company-news/updates-to-github-copilot-interaction-data-usage-policy/) to train its models, unless you turn that off in your GitHub settings. Each question counts toward your plan.
 
 **If you use the Antigravity CLI:** Google's [terms](https://antigravity.google/terms) allow other programs to start it. They also say that Google may use what it reads and that people may review it, unless you turn off telemetry in its settings. Antigravity saves every conversation on your computer, so jobproof deletes its own right after.
 
@@ -246,7 +250,7 @@ jobproof itself connects only to the job page you give it, to the job system beh
 - It reads ads in English, German, French and Spanish.
 - The search knows the places listed above and the ones you add, not every job on the internet, and only software, data, AI and IT jobs.
 - The page opens with a command, and has no icon of its own in the start menu yet. A phone can't open it.
-- Only Claude Code, Codex, OpenCode 1 and the Antigravity CLI can do the full check from inside jobproof. Others can use the skill.
+- Only Claude Code, Codex, the GitHub Copilot CLI, OpenCode and the Antigravity CLI can do the full check from inside jobproof. Others can use the skill.
 - The skill uses the shared skill format, but it hasn't been tried in every agent. If it goes wrong in yours, please open an issue with the job link.
 
 It gives information, not legal advice. For a visa, ask the embassy or the company.
