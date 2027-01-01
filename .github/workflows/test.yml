@@ -26,3 +26,21 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
       - run: go run ./cmd/jobproof version
+
+  page:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - name: Compare with the built page in the repository
+        run: git add --intent-to-add ../internal/web/page && git diff --exit-code --stat -- ../internal/web/page
