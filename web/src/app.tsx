@@ -201,7 +201,7 @@ export function App() {
   const app = useRef<HTMLDivElement>(null)
   const route = useRoute()
   const { look, sheet } = useView()
-  const { closeSheet, setPicks, setLook, say } = useActions()
+  const { closeSheet, setPicks, setLook, tell } = useActions()
   const glass = look.glass ?? usualGlass
 
   useEffect(() => followPointer(app.current!), [])
@@ -216,9 +216,11 @@ export function App() {
     if (look.glass || glass !== 'liquid') return
     return watchPace(() => {
       setLook({ ...look, glass: 'frosted' })
-      say({ text: 'Liquid glass is slow on this computer, so the glass is frosted now. You can change it in Profile.' })
+      tell({
+        text: 'Liquid glass is slow on this computer, so the glass is frosted now. You can change it in Profile.',
+      })
     })
-  }, [look, glass, setLook, say])
+  }, [look, glass, setLook, tell])
   useKeys({ Escape: sheet ? closeSheet : !isOpen(route) && (() => setPicks(null)) })
   return (
     <Bending value={glass === 'liquid'}>

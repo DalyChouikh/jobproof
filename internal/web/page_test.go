@@ -258,6 +258,38 @@ func TestFromTheSearchToTheStatus(t *testing.T) {
 	}
 }
 
+// slowFrames scrolls the page as a slow computer would, until the glass gives up bending
+// and the page had time to say so.
+const slowFrames = `new Promise(done => {
+  const scroller = document.querySelector('.scroll')
+  let left = 120
+  const draw = () => {
+    for (const end = performance.now() + 32; performance.now() < end; );
+    scroller.scrollBy(0, left % 2 ? 8 : -8)
+    if (document.documentElement.dataset.glass === 'frosted' || !left--) setTimeout(done, 500)
+    else requestAnimationFrame(draw)
+  }
+  draw()
+})`
+
+func TestNewsWaitsBehindTheAnswerToTheUser(t *testing.T) {
+	t.Parallel()
+	w := openWindow(t, size{1280, 800, false})
+	w.findJobs()
+	w.press("Save")
+	w.expect(".notes", "Undo")
+	at := asked(w, chromedp.Evaluate[struct{ X, Y float64 }]("document.querySelector('.note span').getBoundingClientRect().toJSON()"))
+	if at.Y == 0 {
+		t.Fatal("the message has no place on the page")
+	}
+	w.do(chromedp.MouseEvent(input.DispatchMouseEventTypeMouseMoved, at.X, at.Y), chromedp.Evaluate[chromedp.Void](slowFrames, chromedp.EvalAwaitPromise))
+	if !w.is("document.documentElement.dataset.glass === 'frosted'") {
+		t.Fatal("the glass still bends on a slow computer")
+	}
+	w.press("Undo")
+	w.expect(".notes", "Liquid glass is slow on this computer")
+}
+
 func TestKeepsTrackOfMyJobs(t *testing.T) {
 	t.Parallel()
 	w := openWindow(t, size{1280, 800, false})
