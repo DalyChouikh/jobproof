@@ -1,7 +1,6 @@
 package career
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -59,12 +58,6 @@ type answer struct {
 // holds word for word, reads dates and levels itself, and returns what it dropped.
 func (f *Found) Improve(b []byte, text string, now time.Time) (dropped []string, err error) {
 	var a answer
-	if i := bytes.IndexByte(b, '{'); i >= 0 {
-		b = b[i:]
-	}
-	if i := bytes.LastIndexByte(b, '}'); i >= 0 {
-		b = b[:i+1]
-	}
 	if err := json.Unmarshal(b, &a); err != nil {
 		return nil, fmt.Errorf("the answer isn't valid JSON for this form: %w", err)
 	}

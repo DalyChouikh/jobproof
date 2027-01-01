@@ -1,6 +1,7 @@
 package check
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -89,7 +90,16 @@ func (a AI) Ask(ctx context.Context, prompt, schema string) (answer []byte, by s
 	if said.Model != "" && said.Model != a.Model.ID {
 		used = ModelNamed(a.Agent, said.Model).Name
 	}
-	return said.Text, a.with(used), nil
+	return object(said.Text), a.with(used), nil
+}
+
+// object leaves out what some models write around their JSON, such as a Markdown fence.
+func object(answer []byte) []byte {
+	from, to := bytes.IndexByte(answer, '{'), bytes.LastIndexByte(answer, '}')
+	if from < 0 || to < from {
+		return answer
+	}
+	return answer[from : to+1]
 }
 
 // Remember saves the model of an AI. The usual one isn't written down, because the next

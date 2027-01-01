@@ -93,6 +93,17 @@ func TestReadWithAnAgent(t *testing.T) {
 	}
 }
 
+func TestTakesTheAnswerOutOfItsFence(t *testing.T) {
+	for _, answer := range []string{`{"a":{"b":1}}`, "```json\n{\"a\":{\"b\":1}}\n```", "Here it is: {\"a\":{\"b\":1}} Good luck!"} {
+		if got := string(object([]byte(answer))); got != `{"a":{"b":1}}` {
+			t.Errorf("%q from %q", got, answer)
+		}
+	}
+	if got := string(object([]byte("I can't } do { this"))); got != "I can't } do { this" {
+		t.Errorf("%q", got)
+	}
+}
+
 func TestReadKeepsTheQuickCheck(t *testing.T) {
 	for want, by := range map[string]*fakeAgent{
 		"no more today":        {id: "a", err: errors.New("no more today")},
