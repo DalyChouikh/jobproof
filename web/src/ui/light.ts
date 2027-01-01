@@ -30,10 +30,7 @@ export function followPointer(root: HTMLElement): () => void {
   let glowing = new Map<HTMLElement, Record<string, string>>()
   let lifted: HTMLElement | null = null
   let glide: HTMLElement | null = null
-  const resized = new ResizeObserver(() => {
-    over = over && document.elementFromPoint(at.x, at.y)
-    frame ||= requestAnimationFrame(paint)
-  })
+  const resized = new ResizeObserver(lookAgain)
 
   function shine(): () => void {
     const next = new Map<HTMLElement, Record<string, string>>()
@@ -112,6 +109,12 @@ export function followPointer(root: HTMLElement): () => void {
     frame ||= requestAnimationFrame(paint)
   }
 
+  /** What lies under a pointer that rests can change, too. */
+  function lookAgain(): void {
+    over = over && document.elementFromPoint(at.x, at.y)
+    frame ||= requestAnimationFrame(paint)
+  }
+
   function leave(): void {
     at.x = at.y = away
     over = null
@@ -125,6 +128,7 @@ export function followPointer(root: HTMLElement): () => void {
   on('pointerdown', follow)
   on('pointerleave', leave)
   on('pointercancel', leave)
+  root.addEventListener('scroll', lookAgain, { capture: true, passive: true, signal: lifetime.signal })
   on('pointerup', event => event.pointerType !== 'mouse' && leave())
   return () => {
     lifetime.abort()
