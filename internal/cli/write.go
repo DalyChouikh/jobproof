@@ -42,7 +42,7 @@ func (a *App) openCase(rest []string, example string) (*application.Desk, *appli
 	if err != nil {
 		return nil, nil, err
 	}
-	d, err := a.desk()
+	d, err := a.Desk()
 	if err != nil {
 		return nil, nil, err
 	}
@@ -50,7 +50,7 @@ func (a *App) openCase(rest []string, example string) (*application.Desk, *appli
 	return d, c, err
 }
 
-func (a *App) desk() (*application.Desk, error) {
+func (a *App) Desk() (*application.Desk, error) {
 	dir, err := profile.Dir()
 	return &application.Desk{Dir: dir, Files: a.Files, Spare: a.Spare, Printer: a.Printer, Agents: a.Agents, Now: a.Now}, err
 }

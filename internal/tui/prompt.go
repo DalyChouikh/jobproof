@@ -136,7 +136,7 @@ func (p *prompt) update(msg tea.Msg) (values []string, done bool) {
 
 func (p *prompt) finish(values []string) ([]string, bool) {
 	if err := p.field.Check(values); err != nil {
-		p.error = sentence(err.Error())
+		p.error = said(err.Error())
 		if p.field.Many {
 			p.error = "Pick at least one with space, then press enter."
 			if p.count() == 0 {

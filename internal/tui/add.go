@@ -147,7 +147,7 @@ func (a *adding) stop() {
 
 func (a *adding) show(tried triedMsg) {
 	if tried.err != nil {
-		a.trouble = sentence(tried.err.Error())
+		a.trouble = said(tried.err.Error())
 		options := []ask.Option{{Value: check.OtherLink, Label: "Try another link of the site"}, {Value: notNow, Label: "Leave it"}}
 		if a.site != "" {
 			options = append(options, ask.Option{Value: neverAsk, Label: "Leave it, and don't ask again about this site"})

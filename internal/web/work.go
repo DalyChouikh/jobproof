@@ -1,0 +1,147 @@
+package web
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"sync"
+
+	"github.com/DalyChouikh/jobproof/internal/sentence"
+)
+
+type State string
+
+const (
+	Running State = "running"
+	Done    State = "done"
+	Failed  State = "failed"
+	Stopped State = "stopped"
+)
+
+const mostFinished = 20
+
+// Work is something that takes a while. It goes on when its window closes.
+type Work struct {
+	ID      int64  `json:"id"`
+	State   State  `json:"state"`
+	Problem string `json:"problem,omitempty"`
+
+	version int64
+	stop    context.CancelFunc
+}
+
+// workshop runs the work and remembers what is new, so that each window can catch up.
+type workshop struct {
+	ctx     context.Context
+	life    *life
+	all     sync.WaitGroup
+	mu      sync.Mutex
+	version int64
+	works   []*Work
+	jobs    int64         // the version in which the user's jobs changed last
+	changed chan struct{} // closed when there is a new version
+}
+
+func newWorkshop(ctx context.Context, l *life) *workshop {
+	return &workshop{ctx: ctx, life: l, changed: make(chan struct{})}
+}
+
+// start runs do, which gets a way to change the work while it's running.
+func (s *workshop) start(w Work, do func(ctx context.Context, change func(func(*Work))) error) int64 {
+	ctx, stop := context.WithCancel(s.ctx)
+	w.State, w.stop = Running, stop
+	s.add(&w)
+	s.life.begin()
+	s.all.Go(func() {
+		defer s.life.finish()
+		defer stop()
+		err := do(ctx, func(how func(*Work)) { s.change(&w, how) })
+		s.change(&w, func(w *Work) {
+			switch {
+			case err == nil:
+				w.State = Done
+			case ctx.Err() != nil && errors.Is(err, context.Canceled):
+				w.State = Stopped
+			default:
+				w.State, w.Problem = Failed, sentence.Of(err.Error())
+			}
+		})
+	})
+	return w.ID
+}
+
+func (s *workshop) add(w *Work) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.news()
+	w.ID, w.version = s.version, s.version
+	if len(s.works) >= mostFinished {
+		if old := slices.IndexFunc(s.works, func(w *Work) bool { return w.State != Running }); old >= 0 {
+			s.works = slices.Delete(s.works, old, old+1)
+		}
+	}
+	s.works = append(s.works, w)
+}
+
+func (s *workshop) change(w *Work, how func(*Work)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	how(w)
+	s.news()
+	w.version = s.version
+}
+
+// news wakes every window. The caller holds the lock.
+func (s *workshop) news() {
+	s.version++
+	close(s.changed)
+	s.changed = make(chan struct{})
+}
+
+func (s *workshop) jobsChanged() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.news()
+	s.jobs = s.version
+}
+
+func (s *workshop) stop(id int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, w := range s.works {
+		if w.ID == id {
+			w.stop()
+		}
+	}
+}
+
+// quit waits, because an AI that outlives jobproof costs the user for nothing.
+func (s *workshop) quit() {
+	s.mu.Lock()
+	for _, w := range s.works {
+		w.stop()
+	}
+	s.mu.Unlock()
+	s.all.Wait()
+}
+
+// Event is what a window hears about.
+type Event struct {
+	Works []Work `json:"works,omitempty"`
+	Jobs  bool   `json:"jobs,omitempty"` // the user's jobs aren't what they were
+}
+
+func (e Event) empty() bool { return len(e.Works) == 0 && !e.Jobs }
+
+// since returns what is new after a version, and a channel that closes at the next news.
+func (s *workshop) since(version int64) (Event, int64, <-chan struct{}) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e := Event{Jobs: version > 0 && s.jobs > version}
+	for _, w := range s.works {
+		if w.version > version {
+			e.Works = append(e.Works, *w)
+		}
+	}
+	return e, s.version, s.changed
+}

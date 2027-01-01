@@ -67,7 +67,7 @@ func (f *found) rows() []foundRow {
 			return open(s)
 		}}
 		if w.Missing != "" {
-			row.sign, row.style, row.text = "?", f.look.unsure, sentence(w.Missing)
+			row.sign, row.style, row.text = "?", f.look.unsure, said(w.Missing)
 			missing = true
 		}
 		out = append(out, row)

@@ -13,6 +13,7 @@ import (
 
 	"github.com/DalyChouikh/jobproof/internal/application"
 	"github.com/DalyChouikh/jobproof/internal/check"
+	"github.com/DalyChouikh/jobproof/internal/sentence"
 	"github.com/DalyChouikh/jobproof/internal/setup"
 	"github.com/DalyChouikh/jobproof/internal/source"
 	"github.com/DalyChouikh/jobproof/internal/store"
@@ -85,7 +86,7 @@ func leave(notice string) tea.Cmd {
 	return func() tea.Msg { return closeMsg{notice} }
 }
 func say(text string) tea.Cmd { return func() tea.Msg { return noticeMsg{text: text} } }
-func fail(err error) tea.Cmd  { return func() tea.Msg { return noticeMsg{sentence(err.Error()), true} } }
+func fail(err error) tea.Cmd  { return func() tea.Msg { return noticeMsg{said(err.Error()), true} } }
 
 type app struct {
 	look          *look
@@ -232,14 +233,4 @@ func bind(help, does string, keys ...string) key.Binding {
 	return key.NewBinding(key.WithKeys(keys...), key.WithHelp(help, does))
 }
 
-func sentence(s string) string {
-	r := []rune(plain(s))
-	if len(r) == 0 {
-		return ""
-	}
-	s = strings.ToUpper(string(r[0])) + string(r[1:])
-	if !strings.ContainsAny(s[len(s)-1:], `.?!"`) {
-		s += "."
-	}
-	return s
-}
+func said(s string) string { return sentence.Of(plain(s)) }
