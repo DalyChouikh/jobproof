@@ -13,8 +13,8 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/DalyChouikh/jobproof/internal/application"
+	"github.com/DalyChouikh/jobproof/internal/ask"
 	"github.com/DalyChouikh/jobproof/internal/check"
-	"github.com/DalyChouikh/jobproof/internal/setup"
 	"github.com/DalyChouikh/jobproof/internal/when"
 	"github.com/DalyChouikh/jobproof/internal/writing"
 )
@@ -27,7 +27,6 @@ const (
 // draft shows one text with what the check found, and lets the user finish it.
 type draft struct {
 	env    Env
-	look   *look
 	file   *application.Case
 	piece  *application.Piece
 	found  []writing.Finding
@@ -62,14 +61,14 @@ type (
 )
 
 func newDraft(env Env, l *look, c *application.Case, p *application.Piece) *draft {
-	d := &draft{env: env, look: l, file: c, order: p.Order, page: viewport.New(), wait: spinner.New(spinner.WithSpinner(spinner.MiniDot))}
+	d := &draft{env: env, asking: asking{look: l}, file: c, order: p.Order, page: viewport.New(), wait: spinner.New(spinner.WithSpinner(spinner.MiniDot))}
 	d.show(p)
 	return d
 }
 
 // newOrder starts a new text, in place of the one for the same purpose.
 func newOrder(env Env, l *look, c *application.Case, o writing.Order, by *check.AI) *draft {
-	return &draft{env: env, look: l, file: c, order: o, by: by, page: viewport.New(), wait: spinner.New(spinner.WithSpinner(spinner.MiniDot))}
+	return &draft{env: env, asking: asking{look: l}, file: c, order: o, by: by, page: viewport.New(), wait: spinner.New(spinner.WithSpinner(spinner.MiniDot))}
 }
 
 func (d *draft) show(p *application.Piece) {
@@ -82,8 +81,8 @@ func (d *draft) start() tea.Cmd {
 		return nil
 	}
 	if old := d.file.Replaces(d.order); old != nil {
-		d.ask(&setup.Field{Ask: "You have this text already. Replace it?", Hint: "The one from " + when.InWords(old.Day()) + " is gone then.", Options: []setup.Option{{Value: no, Label: "No, keep what I have"}, {Value: yes, Label: "Yes, write a new one"}}}, func(v []string) tea.Cmd {
-			if v[0] == no {
+		d.ask(ask.Sure("You have this text already. Replace it?", "The one from "+when.InWords(old.Day())+" is gone then.", "No, keep what I have", "Yes, write a new one"), func(v []string) tea.Cmd {
+			if v[0] == ask.No {
 				d.order = old.Order
 				d.show(old)
 				return nil
@@ -162,8 +161,8 @@ func (d *draft) update(msg tea.Msg) tea.Cmd {
 		}
 		d.making = false
 		if errors.Is(msg.err, application.ErrChanged) {
-			d.ask(changedQuestion("Make a new file in its place?"), func(v []string) tea.Cmd {
-				if v[0] == yes {
+			d.ask(application.AskOver("Make a new file in its place?"), func(v []string) tea.Cmd {
+				if v[0] == ask.Yes {
 					return d.make(true)
 				}
 				return nil
@@ -191,8 +190,7 @@ func (d *draft) update(msg tea.Msg) tea.Cmd {
 // askAgain goes back to the last question, with every answer still there.
 func (d *draft) askAgain() tea.Cmd {
 	x := newCompose(d.env, d.look, d.file, d.order)
-	x.at = len(x.questions)
-	x.step(-1)
+	x.last()
 	return replace(x)
 }
 
@@ -245,7 +243,7 @@ func (d *draft) press(msg tea.KeyPressMsg) tea.Cmd {
 		if d.piece.Subject != "" {
 			text = subjectLabel + d.piece.Subject + "\n\n" + text
 		}
-		d.edit = newBox(d.look, &setup.Field{Ask: d.order.Kind.Label(), Picked: []string{text}}, true)
+		d.edit = newBox(d.look, &ask.Field{Ask: d.order.Kind.Label(), Input: ask.Pages, Picked: []string{text}})
 	case "c":
 		done := "Copied the text."
 		if writing.ToFix(d.found) > 0 {
@@ -272,13 +270,13 @@ func (d *draft) press(msg tea.KeyPressMsg) tea.Cmd {
 	case "x":
 		hint := "You can't get it back."
 		if own := d.file.OwnLetter; d.order.Kind == writing.Letter && own != nil {
-			hint += " It also deletes " + bothFiles(own) + "."
+			hint += " It also deletes " + own.Both() + "."
 			if own.Changed {
 				hint += " You changed that file yourself."
 			}
 		}
-		d.ask(&setup.Field{Ask: "Remove this text?", Hint: hint, Options: []setup.Option{{Value: no, Label: "No, keep it"}, {Value: yes, Label: "Yes, remove it"}}}, func(v []string) tea.Cmd {
-			if v[0] == no {
+		d.ask(ask.Sure("Remove this text?", hint, "No, keep it", "Yes, remove it"), func(v []string) tea.Cmd {
+			if v[0] == ask.No {
 				return nil
 			}
 			if err := d.env.Desk.Remove(d.file, d.piece, true); err != nil {
@@ -292,9 +290,8 @@ func (d *draft) press(msg tea.KeyPressMsg) tea.Cmd {
 	return nil
 }
 
-func (d *draft) ask(f *setup.Field, then func([]string) tea.Cmd) {
-	d.questions, d.at, d.then = []question{{ask: func() asker { return newPrompt(d.look, f) }, take: func([]string) error { return nil }}}, 0, then
-	d.asker = newPrompt(d.look, f)
+func (d *draft) ask(f *ask.Field, then func([]string) tea.Cmd) {
+	d.asker, d.then = newPrompt(d.look, f), then
 }
 
 func (d *draft) answered(msg tea.Msg) tea.Cmd {
@@ -332,11 +329,11 @@ func (d *draft) answered(msg tea.Msg) tea.Cmd {
 }
 
 // confirmable are words that jobproof can't prove, and the user can vouch for.
-func (d *draft) confirmable() []setup.Option {
-	var out []setup.Option
+func (d *draft) confirmable() []ask.Option {
+	var out []ask.Option
 	for _, f := range d.found {
-		if f.Fix && f.Words != "" && !strings.HasPrefix(f.Words, "[") && !slices.ContainsFunc(out, func(o setup.Option) bool { return o.Value == f.Words }) {
-			out = append(out, setup.Option{Value: f.Words, Label: oneLine(f.Words)})
+		if f.Fix && f.Words != "" && !strings.HasPrefix(f.Words, "[") && !slices.ContainsFunc(out, func(o ask.Option) bool { return o.Value == f.Words }) {
+			out = append(out, ask.Option{Value: f.Words, Label: oneLine(f.Words)})
 		}
 	}
 	return out
@@ -347,7 +344,7 @@ func (d *draft) askTrue() {
 	if len(options) == 0 {
 		return
 	}
-	d.ask(&setup.Field{Ask: "Which of these are true?", Hint: "Pick only what you could prove in an interview. I stop asking about it in this text.", Many: true, Options: options}, func(v []string) tea.Cmd {
+	d.ask(&ask.Field{Ask: "Which of these are true?", Hint: "Pick only what you could prove in an interview. I stop asking about it in this text.", Many: true, Options: options}, func(v []string) tea.Cmd {
 		p := *d.piece
 		for _, words := range v {
 			p.Confirm(words)
@@ -357,17 +354,12 @@ func (d *draft) askTrue() {
 }
 
 func (d *draft) askFile() tea.Cmd {
-	d.questions, d.then = contact(d.env, d.look, d.file.Profile, d.file.Reach(), true, false), nil
-	if !d.begin() {
-		d.asker = nil
+	p, reach := d.file.Profile, d.file.Reach()
+	d.asking, d.then = newAsking(d.look, d.env.Desk.AskName(p, reach, false), d.env.Desk.AskReach(p, reach, false)), nil
+	if d.asker == nil {
 		return d.make(false)
 	}
 	return nil
-}
-
-// changedQuestion protects what the user wrote into a file that jobproof made.
-func changedQuestion(ask string) *setup.Field {
-	return &setup.Field{Ask: ask, Hint: "You changed the Word file yourself after I made it. Your changes are gone then.", Options: []setup.Option{{Value: no, Label: "No, keep my file"}, {Value: yes, Label: "Yes, my changes may go"}}}
 }
 
 func (d *draft) make(over bool) tea.Cmd {
@@ -388,7 +380,7 @@ func (d *draft) editing(msg tea.Msg) tea.Cmd {
 			return nil
 		}
 		d.ask(keepChanges(), func(v []string) tea.Cmd {
-			if v[0] == yes {
+			if v[0] == ask.Yes {
 				return d.saveEdit(text)
 			}
 			return nil
@@ -403,8 +395,8 @@ func (d *draft) editing(msg tea.Msg) tea.Cmd {
 	return d.saveEdit(values[0])
 }
 
-func keepChanges() *setup.Field {
-	return &setup.Field{Ask: "Keep your changes?", Options: []setup.Option{{Value: yes, Label: "Yes, keep them"}, {Value: no, Label: "No, go back to the text before"}}}
+func keepChanges() *ask.Field {
+	return &ask.Field{Ask: "Keep your changes?", Options: []ask.Option{{Value: ask.Yes, Label: "Yes, keep them"}, {Value: ask.No, Label: "No, go back to the text before"}}}
 }
 
 func (d *draft) saveEdit(text string) tea.Cmd {

@@ -30,7 +30,6 @@ type Env struct {
 	Dir    string
 	Now    func() time.Time
 	Reader *source.Reader
-	Agents []check.Agent
 	Show   func(link string) error // opens a link or a file for the user; nil when it can't
 	Copy   func(text string) error // to the clipboard; nil leaves it to the terminal
 	Desk   *application.Desk

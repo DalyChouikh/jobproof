@@ -1,12 +1,12 @@
 package setup
 
 import (
-	"errors"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/DalyChouikh/jobproof/internal/ask"
 	"github.com/DalyChouikh/jobproof/internal/place"
 	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/terms"
@@ -24,71 +24,10 @@ const (
 	areaPrefix         = "area:"
 )
 
-// Field is one thing to pick or to type. A question has one or more of them.
-type Field struct {
-	Ask      string
-	Hint     string
-	Options  []Option // none: the answer is typed
-	Many     bool
-	Optional bool
-	Add      bool     // values outside Options are welcome
-	Picked   []string // the answer so far
-	Example  string
-
-	alias func(string) string
-}
-
-func (f *Field) Typed() bool { return len(f.Options) == 0 && !f.Many }
-
-// Matching puts an option known by another name first ("USA", "k8s"), then the
-// labels that start with the query, then those that contain it.
-func (f *Field) Matching(query string) []Option {
-	query = strings.ToLower(strings.TrimSpace(query))
-	if query == "" {
-		return f.Options
-	}
-	alias := ""
-	if f.alias != nil {
-		alias = f.alias(query)
-	}
-	var named, starts, contains []Option
-	for _, o := range f.Options {
-		label := strings.ToLower(o.Label)
-		switch {
-		case o.Value == alias || label == query:
-			named = append(named, o)
-		case strings.HasPrefix(label, query):
-			starts = append(starts, o)
-		case strings.Contains(label, query):
-			contains = append(contains, o)
-		}
-	}
-	return slices.Concat(named, starts, contains)
-}
-
-// Knows reports whether the text is one of the options, under any of its names.
-func (f *Field) Knows(text string) bool {
-	text = strings.TrimSpace(text)
-	return slices.ContainsFunc(f.Options, func(o Option) bool {
-		return strings.EqualFold(o.Label, text) || (f.alias != nil && f.alias(text) == o.Value)
-	})
-}
-
-// Check says what is missing before the values can be taken.
-func (f *Field) Check(values []string) error {
-	if f.Optional || (len(values) > 0 && strings.TrimSpace(values[0]) != "") {
-		return nil
-	}
-	if f.Typed() {
-		return errors.New("type an answer first")
-	}
-	return errors.New("pick at least one")
-}
-
 // plan turns a question into fields. Both functions get the values taken so far,
 // one list for each field.
 type plan struct {
-	field  func(got [][]string) *Field // nil after the last one
+	field  func(got [][]string) *ask.Field // nil after the last one
 	answer func(got [][]string) answer
 }
 
@@ -112,7 +51,7 @@ func (s *Session) Guide(id string) (*Guide, error) {
 func (g *Guide) Question() *Question { return g.question }
 
 // Field returns nil when every field has its values.
-func (g *Guide) Field() *Field {
+func (g *Guide) Field() *ask.Field {
 	f := g.plan.field(g.got)
 	if f == nil {
 		return nil
@@ -126,11 +65,11 @@ func (g *Guide) Field() *Field {
 	return f
 }
 
-func withPicked(options []Option, picked []string) []Option {
-	var others []Option
+func withPicked(options []ask.Option, picked []string) []ask.Option {
+	var others []ask.Option
 	for _, v := range picked {
-		if !slices.ContainsFunc(options, func(o Option) bool { return o.Value == v }) {
-			others = append(others, Option{v, v})
+		if !slices.ContainsFunc(options, func(o ask.Option) bool { return o.Value == v }) {
+			others = append(others, ask.Option{Value: v, Label: v})
 		}
 	}
 	return slices.Concat(others, options)
@@ -212,12 +151,12 @@ func planOf(q *Question, p *profile.Profile, now time.Time) plan {
 	return choicePlan(q, p)
 }
 
-func only(f *Field) func([][]string) *Field {
-	return inOrder(func([][]string) *Field { return f })
+func only(f *ask.Field) func([][]string) *ask.Field {
+	return inOrder(func([][]string) *ask.Field { return f })
 }
 
-func inOrder(fields ...func(got [][]string) *Field) func([][]string) *Field {
-	return func(got [][]string) *Field {
+func inOrder(fields ...func(got [][]string) *ask.Field) func([][]string) *ask.Field {
+	return func(got [][]string) *ask.Field {
 		if len(got) >= len(fields) {
 			return nil
 		}
@@ -235,7 +174,7 @@ func choicePlan(q *Question, p *profile.Profile) plan {
 		saved["office"] = []string{strconv.Itoa(*p.Office)}
 	}
 	return plan{
-		field: only(&Field{Ask: q.Ask, Options: q.Options, Many: q.Kind == Multi, Picked: saved[q.ID]}),
+		field: only(&ask.Field{Ask: q.Ask, Options: q.Options, Many: q.Kind == Multi, Picked: saved[q.ID]}),
 		answer: func(got [][]string) answer {
 			if q.Kind == Multi {
 				return &choice{q: q, Choices: got[0]}
@@ -245,10 +184,10 @@ func choicePlan(q *Question, p *profile.Profile) plan {
 	}
 }
 
-func countries(first ...Option) []Option {
+func countries(first ...ask.Option) []ask.Option {
 	out := first
 	for _, code := range place.Countries() {
-		out = append(out, Option{code, place.Name(code)})
+		out = append(out, ask.Option{Value: code, Label: place.Name(code)})
 	}
 	return out
 }
@@ -256,13 +195,13 @@ func countries(first ...Option) []Option {
 func homePlan(p *profile.Profile) plan {
 	return plan{
 		field: inOrder(
-			func([][]string) *Field {
-				return &Field{Ask: "Where do you live?", Options: countries(), Picked: filled(p.Country), alias: place.Code}
+			func([][]string) *ask.Field {
+				return &ask.Field{Ask: "Where do you live?", Options: countries(), Picked: filled(p.Country), Alias: place.Code}
 			},
-			func(got [][]string) *Field {
-				f := &Field{
+			func(got [][]string) *ask.Field {
+				f := &ask.Field{
 					Ask: "Where can you already work without a permit?", Hint: "Pick every country. Most people have only their own.",
-					Options: countries(Option{place.EU, "Any EU country, as an EU citizen"}), Many: true, Picked: got[0], alias: place.Code,
+					Options: countries(ask.Option{Value: place.EU, Label: "Any EU country, as an EU citizen"}), Many: true, Picked: got[0], Alias: place.Code,
 				}
 				if got[0][0] == p.Country && len(p.WorkIn) > 0 {
 					f.Picked = p.WorkIn
@@ -278,20 +217,20 @@ func studyPlan(p *profile.Profile, now time.Time) plan {
 	if p.Study != nil {
 		saved = *p.Study
 	}
-	var years []Option
+	var years []ask.Option
 	for y := now.Year(); y <= now.Year()+studyYearsOffered; y++ {
-		years = append(years, Option{strconv.Itoa(y), strconv.Itoa(y)})
+		years = append(years, ask.Option{Value: strconv.Itoa(y), Label: strconv.Itoa(y)})
 	}
 	return plan{
 		field: inOrder(
-			func([][]string) *Field {
-				return &Field{Ask: "What is the name of your school?", Example: "ISSAT Sousse", Picked: filled(saved.School)}
+			func([][]string) *ask.Field {
+				return &ask.Field{Ask: "What is the name of your school?", Example: "ISSAT Sousse", Picked: filled(saved.School)}
 			},
-			func([][]string) *Field {
-				return &Field{Ask: "In which country is it?", Options: countries(), Picked: filled(saved.Country), alias: place.Code}
+			func([][]string) *ask.Field {
+				return &ask.Field{Ask: "In which country is it?", Options: countries(), Picked: filled(saved.Country), Alias: place.Code}
 			},
-			func([][]string) *Field {
-				return &Field{Ask: "In which year do you finish?", Options: years, Picked: filled(saved.Until)}
+			func([][]string) *ask.Field {
+				return &ask.Field{Ask: "In which year do you finish?", Options: years, Picked: filled(saved.Until)}
 			}),
 		answer: func(got [][]string) answer {
 			return &study{School: got[0][0], Country: got[1][0], Until: got[2][0]}
@@ -299,19 +238,19 @@ func studyPlan(p *profile.Profile, now time.Time) plan {
 	}
 }
 
-func monthsFrom(first when.Month) []Option {
-	var out []Option
+func monthsFrom(first when.Month) []ask.Option {
+	var out []ask.Option
 	for i := range startMonthsOffered + 1 {
 		m := when.Of((first.Index()+i)/monthsPerYear, (first.Index()+i)%monthsPerYear+1)
-		out = append(out, Option{string(m), m.String()})
+		out = append(out, ask.Option{Value: string(m), Label: m.String()})
 	}
 	return out
 }
 
-func lengthsFrom(first int) []Option {
-	var out []Option
+func lengthsFrom(first int) []ask.Option {
+	var out []ask.Option
 	for n := first; n <= longestLength; n++ {
-		out = append(out, Option{strconv.Itoa(n), monthCount(n)})
+		out = append(out, ask.Option{Value: strconv.Itoa(n), Label: monthCount(n)})
 	}
 	return out
 }
@@ -323,22 +262,22 @@ func timingPlan(p *profile.Profile, now time.Time) plan {
 		}
 		return []string{strconv.Itoa(n)}
 	}
-	fields := []func([][]string) *Field{
-		func([][]string) *Field {
-			return &Field{Ask: "What is the first month you can start?", Options: monthsFrom(when.Of(now.Year(), int(now.Month()))), Picked: filled(string(p.Start.From))}
+	fields := []func([][]string) *ask.Field{
+		func([][]string) *ask.Field {
+			return &ask.Field{Ask: "What is the first month you can start?", Options: monthsFrom(when.Of(now.Year(), int(now.Month()))), Picked: filled(string(p.Start.From))}
 		},
-		func(got [][]string) *Field {
-			return &Field{Ask: "And the last month you could start?", Hint: "Pick the same month if only that one works.", Options: monthsFrom(when.Month(got[0][0])), Picked: filled(string(p.Start.To))}
+		func(got [][]string) *ask.Field {
+			return &ask.Field{Ask: "And the last month you could start?", Hint: "Pick the same month if only that one works.", Options: monthsFrom(when.Month(got[0][0])), Picked: filled(string(p.Start.To))}
 		},
 	}
 	if internship(p) {
 		fields = append(fields,
-			func([][]string) *Field {
-				return &Field{Ask: "What is the shortest it can last?", Options: lengthsFrom(1), Picked: length(p.Length.Min)}
+			func([][]string) *ask.Field {
+				return &ask.Field{Ask: "What is the shortest it can last?", Options: lengthsFrom(1), Picked: length(p.Length.Min)}
 			},
-			func(got [][]string) *Field {
+			func(got [][]string) *ask.Field {
 				shortest, _ := strconv.Atoi(got[2][0])
-				return &Field{Ask: "And the longest?", Options: lengthsFrom(shortest), Picked: length(p.Length.Max)}
+				return &ask.Field{Ask: "And the longest?", Options: lengthsFrom(shortest), Picked: length(p.Length.Max)}
 			})
 	}
 	return plan{
@@ -354,9 +293,9 @@ func timingPlan(p *profile.Profile, now time.Time) plan {
 	}
 }
 
-var levels = []Option{
-	{"A1", "A1  A few words"}, {"A2", "A2  Simple sentences"}, {"B1", "B1  Everyday conversations"}, {"B2", "B2  Work and meetings"},
-	{"C1", "C1  Fluent"}, {"C2", "C2  Nearly native"}, {"native", "Native"},
+var levels = []ask.Option{
+	{Value: "A1", Label: "A1  A few words"}, {Value: "A2", Label: "A2  Simple sentences"}, {Value: "B1", Label: "B1  Everyday conversations"}, {Value: "B2", Label: "B2  Work and meetings"},
+	{Value: "C1", Label: "C1  Fluent"}, {Value: "C2", Label: "C2  Nearly native"}, {Value: "native", Label: "Native"},
 }
 
 func languagesPlan(p *profile.Profile) plan {
@@ -367,13 +306,13 @@ func languagesPlan(p *profile.Profile) plan {
 		level[l.Name] = l.Level
 	}
 	return plan{
-		field: func(got [][]string) *Field {
+		field: func(got [][]string) *ask.Field {
 			if len(got) == 0 {
-				return &Field{Ask: "Which languages do you speak?", Hint: "I ask your level for each one next.", Options: named(terms.Languages()), Many: true, Add: true, Picked: names, alias: terms.Language}
+				return &ask.Field{Ask: "Which languages do you speak?", Hint: "I ask your level for each one next.", Options: named(terms.Languages()), Many: true, Add: true, Picked: names, Alias: terms.Language}
 			}
 			if i := len(got) - 1; i < len(got[0]) {
 				name := got[0][i]
-				return &Field{Ask: "How well do you speak " + name + "?", Options: levels, Picked: filled(level[name])}
+				return &ask.Field{Ask: "How well do you speak " + name + "?", Options: levels, Picked: filled(level[name])}
 			}
 			return nil
 		},
@@ -387,19 +326,19 @@ func languagesPlan(p *profile.Profile) plan {
 	}
 }
 
-func named(values []string) []Option {
-	out := make([]Option, len(values))
+func named(values []string) []ask.Option {
+	out := make([]ask.Option, len(values))
 	for i, v := range values {
-		out[i] = Option{v, v}
+		out[i] = ask.Option{Value: v, Label: v}
 	}
 	return out
 }
 
 func placesPlan(p *profile.Profile) plan {
 	return plan{
-		field: only(&Field{
-			Ask: "Where do you want to work?", Hint: "Pick as many as you like.", Many: true, Picked: p.Places, alias: place.Code,
-			Options: countries(Option{"remote", "Remote"}, Option{"anywhere", "Any country"}, Option{place.EU, "Any EU country"}),
+		field: only(&ask.Field{
+			Ask: "Where do you want to work?", Hint: "Pick as many as you like.", Many: true, Picked: p.Places, Alias: place.Code,
+			Options: countries(ask.Option{Value: "remote", Label: "Remote"}, ask.Option{Value: "anywhere", Label: "Any country"}, ask.Option{Value: place.EU, Label: "Any EU country"}),
 		}),
 		answer: func(got [][]string) answer { return &places{got[0]} },
 	}
@@ -407,19 +346,19 @@ func placesPlan(p *profile.Profile) plan {
 
 func skillsPlan(p *profile.Profile) plan {
 	return plan{
-		field: only(&Field{
+		field: only(&ask.Field{
 			Ask: "Which skills could you talk about in an interview?", Hint: "Only those you can answer questions about.",
-			Options: named(terms.Skills()), Many: true, Add: true, Picked: p.Skills, alias: terms.Skill,
+			Options: named(terms.Skills()), Many: true, Add: true, Picked: p.Skills, Alias: terms.Skill,
 		}),
 		answer: func(got [][]string) answer { return &skills{slices.Clone(got[0])} },
 	}
 }
 
 func neverPlan(p *profile.Profile) plan {
-	options := []Option{{unpaidJobs, "Unpaid jobs"}}
+	options := []ask.Option{{Value: unpaidJobs, Label: "Unpaid jobs"}}
 	for _, a := range terms.Areas {
 		if a.ID != generalArea {
-			options = append(options, Option{areaPrefix + a.ID, a.Label + " jobs"})
+			options = append(options, ask.Option{Value: areaPrefix + a.ID, Label: a.Label + " jobs"})
 		}
 	}
 	var saved []string
@@ -431,10 +370,10 @@ func neverPlan(p *profile.Profile) plan {
 	}
 	saved = append(saved, p.Rules.Never...)
 	return plan{
-		field: only(&Field{
+		field: only(&ask.Field{
 			Ask: "Is there anything you never want?", Hint: "Type a company or a word to add it. Pick nothing if everything is fine.",
 			Options: options, Many: true, Optional: true, Add: true, Picked: saved,
-			alias: func(typed string) string { return areaPrefix + terms.AreaNamed(typed) },
+			Alias: func(typed string) string { return areaPrefix + terms.AreaNamed(typed) },
 		}),
 		answer: func(got [][]string) answer {
 			a := &never{wanted: p.Areas}

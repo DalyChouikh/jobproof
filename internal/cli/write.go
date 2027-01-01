@@ -52,7 +52,7 @@ func (a *App) openCase(rest []string, example string) (*application.Desk, *appli
 
 func (a *App) desk() (*application.Desk, error) {
 	dir, err := profile.Dir()
-	return &application.Desk{Dir: dir, Files: a.Files, Spare: a.Spare, Printer: a.Printer, Now: a.Now}, err
+	return &application.Desk{Dir: dir, Files: a.Files, Spare: a.Spare, Printer: a.Printer, Agents: a.Agents, Now: a.Now}, err
 }
 
 // contactFlags save the name and address that go on letters and resumes.

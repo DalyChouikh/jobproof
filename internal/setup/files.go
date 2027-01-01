@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/DalyChouikh/jobproof/internal/ask"
 	"github.com/DalyChouikh/jobproof/internal/career"
 	"github.com/DalyChouikh/jobproof/internal/document"
 	"github.com/DalyChouikh/jobproof/internal/place"
@@ -136,25 +137,25 @@ func filesPlan(p *profile.Profile) plan {
 	if have = filled(have...); len(have) > 0 {
 		how = []string{findFile}
 	}
-	var options []Option
+	var options []ask.Option
 	searched := false
 	return plan{
-		field: func(got [][]string) *Field {
+		field: func(got [][]string) *ask.Field {
 			switch {
 			case len(got) == 0:
-				return &Field{
+				return &ask.Field{
 					Ask: "Where is your resume?", Hint: "I read it on this computer and show you what I found before I save anything. PDF, Word (.docx), OpenDocument or text.", Picked: how,
-					Options: []Option{{findFile, "Find it for me, by file name, in Desktop, Documents and Downloads"}, {giveFile, "I'll give you its path"}, {noFile, "I have no resume file"}},
+					Options: []ask.Option{{Value: findFile, Label: "Find it for me, by file name, in Desktop, Documents and Downloads"}, {Value: giveFile, Label: "I'll give you its path"}, {Value: noFile, Label: "I have no resume file"}},
 				}
 			case len(got) > 1 || got[0][0] == noFile:
 				return nil
 			case got[0][0] == giveFile:
-				return &Field{Ask: "What is its path?", Hint: "You can drag the file into this window. For several, add one after the other.", Many: true, Add: true, Picked: have}
+				return &ask.Field{Ask: "What is its path?", Hint: "For several, add one after the other.", Input: ask.File, Many: true, Add: true, Picked: have}
 			}
 			if !searched {
 				options, searched = found(document.Find()), true
 			}
-			f := &Field{Ask: "Which of these are your resumes?", Hint: "Pick each one that you send to employers. Not here? Type or drop its path.", Options: options, Many: true, Add: true, Picked: have}
+			f := &ask.Field{Ask: "Which of these are your resumes?", Hint: "Pick each one that you send to employers.", Input: ask.File, Options: options, Many: true, Add: true, Picked: have}
 			if len(options) == 0 {
 				f.Ask, f.Hint = "I found no file that is named like a resume", "Type or drop its path instead."
 			}
@@ -169,10 +170,10 @@ func filesPlan(p *profile.Profile) plan {
 	}
 }
 
-func found(list []document.Candidate) []Option {
-	options := make([]Option, len(list))
+func found(list []document.Candidate) []ask.Option {
+	options := make([]ask.Option, len(list))
 	for i, c := range list {
-		options[i] = Option{c.Path, fmt.Sprintf("%-*s  %s, %s", fileColumn, filepath.Base(c.Path), c.Modified.Format(when.Shown), filepath.Base(filepath.Dir(c.Path)))}
+		options[i] = ask.Option{Value: c.Path, Label: fmt.Sprintf("%-*s  %s, %s", fileColumn, filepath.Base(c.Path), c.Modified.Format(when.Shown), filepath.Base(filepath.Dir(c.Path)))}
 	}
 	return options
 }
@@ -230,19 +231,19 @@ func (a *resumes) sentence() string {
 func (a *resumes) save(p *profile.Profile) { p.Resumes = a.Resumes }
 
 func resumesPlan(p *profile.Profile) plan {
-	options := []Option{{generalArea, "Any job"}}
+	options := []ask.Option{{Value: generalArea, Label: "Any job"}}
 	for _, a := range terms.Areas {
 		if a.ID != generalArea {
-			options = append(options, Option{a.ID, a.Label})
+			options = append(options, ask.Option{Value: a.ID, Label: a.Label})
 		}
 	}
 	return plan{
-		field: func(got [][]string) *Field {
+		field: func(got [][]string) *ask.Field {
 			if len(got) == len(p.Resumes) {
 				return nil
 			}
 			r := p.Resumes[len(got)]
-			return &Field{Ask: "Which kind of work is " + r.Name + " for?", Options: options, Picked: []string{r.Area}}
+			return &ask.Field{Ask: "Which kind of work is " + r.Name + " for?", Options: options, Picked: []string{r.Area}}
 		},
 		answer: func(got [][]string) answer {
 			a := &resumes{have: p.Resumes}

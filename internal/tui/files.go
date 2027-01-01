@@ -7,14 +7,8 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/DalyChouikh/jobproof/internal/application"
-	"github.com/DalyChouikh/jobproof/internal/setup"
+	"github.com/DalyChouikh/jobproof/internal/ask"
 	"github.com/DalyChouikh/jobproof/internal/writing"
-)
-
-const (
-	openPDF  = "pdf"
-	openWord = "word"
-	done     = "done"
 )
 
 // files says where a letter or a resume is, and opens it.
@@ -28,22 +22,15 @@ type files struct {
 }
 
 func newFiles(env Env, l *look, title string, m *application.Made, tips []writing.Tip) *files {
-	f := &setup.Field{Ask: "What now?"}
+	f := &ask.Field{Ask: "What now?"}
 	if env.Show != nil {
 		if m.PDF != "" {
-			f.Options = append(f.Options, setup.Option{Value: openPDF, Label: "Look at the PDF"})
+			f.Options = append(f.Options, ask.Option{Value: application.OpenPDF, Label: "Look at the PDF"})
 		}
-		f.Options = append(f.Options, setup.Option{Value: openWord, Label: "Change it in Word"})
+		f.Options = append(f.Options, ask.Option{Value: application.OpenWord, Label: "Change it in Word"})
 	}
-	f.Options = append(f.Options, setup.Option{Value: done, Label: "Done"})
+	f.Options = append(f.Options, ask.Option{Value: application.Done, Label: "Done"})
 	return &files{env, l, title, m, tips, newPrompt(l, f)}
-}
-
-func bothFiles(f *application.OwnFile) string {
-	if f.PDF == "" {
-		return f.Name()
-	}
-	return f.Name() + " and its PDF"
 }
 
 func (f *files) press(msg tea.Msg) (open tea.Cmd, closed bool) {
@@ -55,9 +42,9 @@ func (f *files) press(msg tea.Msg) (open tea.Cmd, closed bool) {
 		return nil, false
 	}
 	switch values[0] {
-	case openPDF:
+	case application.OpenPDF:
 		return f.env.visit(f.made.PDF), false
-	case openWord:
+	case application.OpenWord:
 		return f.env.visit(f.made.Word), false
 	}
 	return nil, true

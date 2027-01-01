@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/DalyChouikh/jobproof/internal/ask"
 	"github.com/DalyChouikh/jobproof/internal/pay"
 	"github.com/DalyChouikh/jobproof/internal/profile"
 )
@@ -15,9 +16,9 @@ const anyPay = "any"
 
 // The first five stand at their own number, because in the chat people type a
 // number of days as often as the number of an option.
-var officeDays = []Option{
-	{"1", "At most 1 day a week"}, {"2", "At most 2 days a week"}, {"3", "At most 3 days a week"}, {"4", "At most 4 days a week"},
-	{strconv.Itoa(profile.AnyOfficeDays), "Any number, even all 5"}, {"0", "None, I only want remote work"},
+var officeDays = []ask.Option{
+	{Value: "1", Label: "At most 1 day a week"}, {Value: "2", Label: "At most 2 days a week"}, {Value: "3", Label: "At most 3 days a week"}, {Value: "4", Label: "At most 4 days a week"},
+	{Value: strconv.Itoa(profile.AnyOfficeDays), Label: "Any number, even all 5"}, {Value: "0", Label: "None, I only want remote work"},
 }
 
 var (
@@ -97,14 +98,14 @@ func (a *leastPay) sentence() string {
 func (a *leastPay) save(p *profile.Profile) { p.Pay = a.least() }
 
 // currencies start with those of the user's own places.
-func currencies(p *profile.Profile) []Option {
-	var first, rest []Option
+func currencies(p *profile.Profile) []ask.Option {
+	var first, rest []ask.Option
 	mine := map[string]bool{}
 	for _, c := range append(append([]string{}, p.Places...), p.Country) {
 		mine[pay.UsedIn(c)] = true
 	}
 	for _, c := range pay.Currencies {
-		o := Option{c.Code, c.Name + " (" + c.Code + ")"}
+		o := ask.Option{Value: c.Code, Label: c.Name + " (" + c.Code + ")"}
 		if mine[c.Code] {
 			first = append(first, o)
 		} else {
@@ -122,19 +123,19 @@ func payPlan(p *profile.Profile) plan {
 		per, amount = []string{string(saved.Per)}, []string{strconv.FormatFloat(saved.Amount, 'f', -1, 64)}
 	}
 	return plan{
-		field: func(got [][]string) *Field {
+		field: func(got [][]string) *ask.Field {
 			switch {
 			case len(got) == 0:
-				return &Field{
+				return &ask.Field{
 					Ask: "Is there a least pay that you would accept?", Hint: "I show what each ad pays, and warn you when it's less. It never changes the verdict.", Picked: per,
-					Options: []Option{{anyPay, "No, any pay is fine"}, {string(pay.Month), "Yes, an amount per month"}, {string(pay.Year), "Yes, an amount per year"}, {string(pay.Day), "Yes, an amount per day"}, {string(pay.Hour), "Yes, an amount per hour"}},
+					Options: []ask.Option{{Value: anyPay, Label: "No, any pay is fine"}, {Value: string(pay.Month), Label: "Yes, an amount per month"}, {Value: string(pay.Year), Label: "Yes, an amount per year"}, {Value: string(pay.Day), Label: "Yes, an amount per day"}, {Value: string(pay.Hour), Label: "Yes, an amount per hour"}},
 				}
 			case got[0][0] == anyPay:
 				return nil
 			case len(got) == 1:
-				return &Field{Ask: "In which currency?", Options: currencies(p), Picked: filled(saved.Currency), alias: pay.Code}
+				return &ask.Field{Ask: "In which currency?", Options: currencies(p), Picked: filled(saved.Currency), Alias: pay.Code}
 			case len(got) == 2:
-				return &Field{Ask: "How much per " + got[0][0] + ", before tax?", Example: "1500", Picked: amount}
+				return &ask.Field{Ask: "How much per " + got[0][0] + ", before tax?", Example: "1500", Picked: amount}
 			}
 			return nil
 		},

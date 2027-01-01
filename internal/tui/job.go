@@ -10,10 +10,10 @@ import (
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/DalyChouikh/jobproof/internal/ask"
 	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/search"
-	"github.com/DalyChouikh/jobproof/internal/setup"
 	"github.com/DalyChouikh/jobproof/internal/store"
 )
 
@@ -148,7 +148,7 @@ func (j *job) show(msg recordMsg) tea.Cmd {
 }
 
 func (j *job) read() tea.Cmd {
-	by, err := check.Choose(j.env.Agents, j.ai.Use, j.ai.Models)
+	by, err := check.Choose(j.env.Desk.Agents, j.ai.Use, j.ai.Models)
 	if err != nil {
 		return fail(err)
 	}
@@ -221,7 +221,7 @@ func (j *job) note(width int) string {
 	if j.record.NeedsReading() {
 		how += "\nPress a for the full check"
 		if j.ai.Use != "" {
-			how += " with " + labelOf(j.env.Agents, j.ai)
+			how += " with " + labelOf(j.env.Desk.Agents, j.ai)
 		}
 		how += "."
 	}
@@ -246,16 +246,16 @@ func newStatus(env Env, l *look, x *store.Job) *status {
 }
 
 func (s *status) ask() {
-	var options []setup.Option
+	var options []ask.Option
 	for _, name := range store.Statuses {
-		options = append(options, setup.Option{Value: name, Label: name})
+		options = append(options, ask.Option{Value: name, Label: name})
 	}
 	current := s.picked
 	if current == "" {
 		current = s.job.Status
 	}
 	s.picked = ""
-	s.prompt = newPrompt(s.look, &setup.Field{Ask: "What is the status now?", Hint: joined(s.job.Title, s.job.Company), Options: options, Picked: []string{current}})
+	s.prompt = newPrompt(s.look, &ask.Field{Ask: "What is the status now?", Hint: joined(s.job.Title, s.job.Company), Options: options, Picked: []string{current}})
 }
 
 func (s *status) start() tea.Cmd { return nil }
@@ -279,7 +279,7 @@ func (s *status) update(msg tea.Msg) tea.Cmd {
 		return nil
 	case s.picked == "":
 		s.picked = values[0]
-		s.prompt = newPrompt(s.look, &setup.Field{Ask: "Add a note?", Hint: s.job.Status + " → " + s.picked + ". Leave it empty if you have none.", Example: "Sent through their site", Optional: true})
+		s.prompt = newPrompt(s.look, &ask.Field{Ask: "Add a note?", Hint: s.job.Status + " → " + s.picked + ". Leave it empty if you have none.", Example: "Sent through their site", Optional: true})
 		return nil
 	}
 	return s.save(values[0])

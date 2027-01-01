@@ -8,7 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/DalyChouikh/jobproof/internal/setup"
+	"github.com/DalyChouikh/jobproof/internal/ask"
 )
 
 const boxHeight = 5
@@ -17,14 +17,14 @@ const boxHeight = 5
 // starts a new line where the text can have several.
 type box struct {
 	look  *look
-	field *setup.Field
+	field *ask.Field
 	area  textarea.Model
 	lines bool
 	error string
 }
 
-func newBox(l *look, f *setup.Field, lines bool) *box {
-	b := &box{look: l, field: f, area: l.area(), lines: lines}
+func newBox(l *look, f *ask.Field) *box {
+	b := &box{look: l, field: f, area: l.area(), lines: f.Input == ask.Pages}
 	if f.Example != "" {
 		b.area.Placeholder = "For example: " + f.Example
 	}

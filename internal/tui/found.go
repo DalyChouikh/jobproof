@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/DalyChouikh/jobproof/internal/ask"
 	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/setup"
 )
@@ -86,7 +87,7 @@ func (f *found) rows() []foundRow {
 }
 
 func (f *found) installed() []check.AI {
-	return check.Installed(f.env.Agents, f.session.Profile().AI.Models)
+	return check.Installed(f.env.Desk.Agents, f.session.Profile().AI.Models)
 }
 
 // finished says that the setup has nothing left to ask, so what isn't saved here is lost.
@@ -109,16 +110,16 @@ func (f *found) save() tea.Cmd {
 	return leave("Saved.")
 }
 
-func keepItHere() []setup.Option {
-	return []setup.Option{{Value: nobody, Label: "No, keep the resume on this computer"}}
+func keepItHere() []ask.Option {
+	return []ask.Option{{Value: ask.No, Label: "No, keep the resume on this computer"}}
 }
 
 func (f *found) askWhich() tea.Cmd {
 	options := keepItHere()
 	for _, a := range f.installed() {
-		options = append(options, setup.Option{Value: a.ID(), Label: "Yes, " + a.Label()})
+		options = append(options, ask.Option{Value: a.ID(), Label: "Yes, " + a.Label()})
 	}
-	f.prompt = newPrompt(f.look, &setup.Field{
+	f.prompt = newPrompt(f.look, &ask.Field{
 		Ask: "May an AI read your resume?", Options: options,
 		Hint: "Its whole text, with your name and contact details, goes to that AI under your own account. I check each answer against the file, and drop what isn't in it word for word.",
 	})
@@ -127,15 +128,15 @@ func (f *found) askWhich() tea.Cmd {
 }
 
 func (f *found) read(id string) tea.Cmd {
-	agent, err := check.Choose(f.env.Agents, id, f.session.Profile().AI.Models)
+	agent, err := check.Choose(f.env.Desk.Agents, id, f.session.Profile().AI.Models)
 	if err != nil {
 		return fail(err)
 	}
 	if agent.Caution() != "" && !f.warned {
 		f.warned = true
-		f.prompt = newPrompt(f.look, &setup.Field{
+		f.prompt = newPrompt(f.look, &ask.Field{
 			Ask: "Let " + agent.Label() + " read your resume?", Hint: agent.Caution(),
-			Options: append(keepItHere(), setup.Option{Value: id, Label: "Yes, go on"}),
+			Options: append(keepItHere(), ask.Option{Value: id, Label: "Yes, go on"}),
 		})
 		return nil
 	}
@@ -223,7 +224,7 @@ func (f *found) choose(msg tea.Msg) tea.Cmd {
 		return nil
 	}
 	f.prompt = nil
-	if values[0] == nobody {
+	if values[0] == ask.No {
 		return nil
 	}
 	return f.read(values[0])

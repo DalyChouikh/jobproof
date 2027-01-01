@@ -24,7 +24,7 @@ const letterOfAnAI = `{"sentences":[{"text":"I take the bus every day.","paragra
 func applicant(t *testing.T, agents ...check.Agent) *person {
 	t.Helper()
 	p := sitDown(t, true)
-	p.env.Agents = agents
+	p.env.Desk.Agents = agents
 	own := filepath.Join(t.TempDir(), "backend.txt")
 	if err := os.WriteFile(own, []byte("Sami Ben Ali\nsami@example.com, Tunis\n\nExperience\nBackend intern, Contoso, June 2026 - August 2026\n- Built an API in Go for 12 warehouses on PostgreSQL\n"), 0o600); err != nil {
 		t.Fatal(err)

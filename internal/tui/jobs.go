@@ -9,9 +9,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/DalyChouikh/jobproof/internal/ask"
 	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/order"
-	"github.com/DalyChouikh/jobproof/internal/setup"
 	"github.com/DalyChouikh/jobproof/internal/store"
 	"github.com/DalyChouikh/jobproof/internal/verdict"
 	"github.com/DalyChouikh/jobproof/internal/when"
@@ -276,11 +276,11 @@ type statusPickedMsg struct{ status string }
 type statusFilter struct{ *prompt }
 
 func newStatusFilter(l *look, current string) statusFilter {
-	options := []setup.Option{{Value: anyStatus, Label: "Any status"}}
+	options := []ask.Option{{Value: anyStatus, Label: "Any status"}}
 	for _, s := range store.Statuses {
-		options = append(options, setup.Option{Value: s, Label: s})
+		options = append(options, ask.Option{Value: s, Label: s})
 	}
-	return statusFilter{newPrompt(l, &setup.Field{Ask: "Show jobs with which status?", Options: options, Picked: []string{current}})}
+	return statusFilter{newPrompt(l, &ask.Field{Ask: "Show jobs with which status?", Options: options, Picked: []string{current}})}
 }
 
 func (s statusFilter) start() tea.Cmd { return nil }

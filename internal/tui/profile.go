@@ -9,12 +9,11 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/DalyChouikh/jobproof/internal/ask"
 	"github.com/DalyChouikh/jobproof/internal/setup"
 )
 
 const (
-	yes           = "yes"
-	no            = "no"
 	progressWidth = 22
 	nameColumn    = 12
 	nothing       = "Nothing"
@@ -97,7 +96,7 @@ func (i *interview) update(msg tea.Msg) tea.Cmd {
 		return nil
 	}
 	if i.sentence != "" {
-		if values[0] == yes {
+		if values[0] == ask.Yes {
 			return i.save()
 		}
 		return i.reopen()
@@ -114,7 +113,7 @@ func (i *interview) update(msg tea.Msg) tea.Cmd {
 		return i.again(err)
 	}
 	i.sentence = understood
-	i.prompt = newPrompt(i.look, &setup.Field{Ask: "Is that right?", Options: []setup.Option{{Value: yes, Label: "Yes, save it"}, {Value: no, Label: "No, change it"}}})
+	i.prompt = newPrompt(i.look, &ask.Field{Ask: "Is that right?", Options: []ask.Option{{Value: ask.Yes, Label: "Yes, save it"}, {Value: ask.No, Label: "No, change it"}}})
 	return nil
 }
 
@@ -269,14 +268,16 @@ func (a *about) rows() []aboutRow {
 		}
 		out = append(out, aboutRow{title(q.ID), q.Ask, answer, func() (screen, error) { return a.change(q.ID) }})
 	}
-	p := a.session.Profile()
+	const saved = "Saved."
+	p, desk := a.session.Profile(), a.env.Desk
 	return append(out,
-		aboutRow{"AI", "Which AI should read the jobs, and with which model?", aiSentence(a.env.Agents, p.AI), func() (screen, error) { return newChooser(a.env, a.look, p.AI), nil }},
+		aboutRow{"AI", "Which AI should read the jobs, and with which model?", aiSentence(desk.Agents, p.AI), func() (screen, error) { return newChooser(a.env, a.look, p.AI), nil }},
 		aboutRow{"Contact", "What goes on top of your letters and resumes?", contactSentence(p.Contact), func() (screen, error) {
-			return newFew(contact(a.env, a.look, p, a.env.Desk.Reach(p), true, true)), nil
+			reach := desk.Reach(p)
+			return newFew(a.look, saved, desk.AskName(p, reach, true), desk.AskReach(p, reach, true)), nil
 		}},
-		aboutRow{"Own text", "A text you wrote yourself, for drafts that sound like you", sampleSentence(p.Sample), func() (screen, error) { return newFew(sample(a.env, a.look, p.Sample)), nil }},
-		aboutRow{"Folder", "Where do your letters and resumes go?", a.folder, func() (screen, error) { return newFew(folder(a.env, a.look, a.folder)), nil }},
+		aboutRow{"Own text", "A text you wrote yourself, for drafts that sound like you", sampleSentence(p.Sample), func() (screen, error) { return newFew(a.look, saved, desk.AskSample(p.Sample)...), nil }},
+		aboutRow{"Folder", "Where do your letters and resumes go?", a.folder, func() (screen, error) { return newFew(a.look, saved, desk.AskFolder(a.folder)...), nil }},
 	)
 }
 

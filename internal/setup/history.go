@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/DalyChouikh/jobproof/internal/ask"
 	"github.com/DalyChouikh/jobproof/internal/career"
 	"github.com/DalyChouikh/jobproof/internal/document"
 	"github.com/DalyChouikh/jobproof/internal/place"
@@ -132,13 +133,13 @@ func historyPlan(p *profile.Profile, now time.Time) plan {
 	const perEntry = 4 // kind, from, to, skills
 	key := func(e career.Entry) string { return string(e.Kind) + ": " + label(e) }
 	byKey := map[string]career.Entry{}
-	var options []Option
+	var options []ask.Option
 	var picked []string
 	for _, k := range career.Kinds {
 		for _, e := range p.Career {
 			if e.Kind == k {
 				byKey[key(e)] = e
-				options = append(options, Option{key(e), key(e)})
+				options = append(options, ask.Option{Value: key(e), Label: key(e)})
 				picked = append(picked, key(e))
 			}
 		}
@@ -146,23 +147,23 @@ func historyPlan(p *profile.Profile, now time.Time) plan {
 	added := func(got [][]string) []string {
 		return slices.DeleteFunc(slices.Clone(got[0]), func(v string) bool { _, ok := byKey[v]; return ok })
 	}
-	var kinds []Option
+	var kinds []ask.Option
 	for _, k := range career.Kinds {
-		kinds = append(kinds, Option{string(k), kindLabels[k].one})
+		kinds = append(kinds, ask.Option{Value: string(k), Label: kindLabels[k].one})
 	}
-	past := func(first Option) []Option {
-		out := []Option{first}
+	past := func(first ask.Option) []ask.Option {
+		out := []ask.Option{first}
 		for i := range pastYearsOffered * monthsPerYear {
 			index := when.Of(now.Year(), int(now.Month())).Index() - i
 			m := when.Of(index/monthsPerYear, index%monthsPerYear+1)
-			out = append(out, Option{string(m), m.String()})
+			out = append(out, ask.Option{Value: string(m), Label: m.String()})
 		}
 		return out
 	}
 	return plan{
-		field: func(got [][]string) *Field {
+		field: func(got [][]string) *ask.Field {
 			if len(got) == 0 {
-				return &Field{
+				return &ask.Field{
 					Ask: "Which jobs, projects and studies can you show?", Hint: "Unpick what is wrong. To add one, type its title, such as: Backend intern, Northwind Labs. I ask the rest next.",
 					Options: options, Many: true, Add: true, Optional: true, Picked: picked,
 				}
@@ -174,16 +175,16 @@ func historyPlan(p *profile.Profile, now time.Time) plan {
 			title := titles[at/perEntry]
 			switch at % perEntry {
 			case 0:
-				return &Field{Ask: "What is “" + title + "”?", Options: kinds}
+				return &ask.Field{Ask: "What is “" + title + "”?", Options: kinds}
 			case 1:
-				return &Field{Ask: "When did “" + title + "” start?", Options: past(Option{noDate, "I'd rather leave it out"})}
+				return &ask.Field{Ask: "When did “" + title + "” start?", Options: past(ask.Option{Value: noDate, Label: "I'd rather leave it out"})}
 			case 2:
 				if got[len(got)-1][0] == noDate {
-					return &Field{Ask: "And when did it end?", Options: past(Option{noDate, "I'd rather leave it out"})}
+					return &ask.Field{Ask: "And when did it end?", Options: past(ask.Option{Value: noDate, Label: "I'd rather leave it out"})}
 				}
-				return &Field{Ask: "And when did it end?", Options: slices.DeleteFunc(past(Option{string(career.Now), "It's still going on"}), func(o Option) bool { return o.Value < got[len(got)-1][0] })}
+				return &ask.Field{Ask: "And when did it end?", Options: slices.DeleteFunc(past(ask.Option{Value: string(career.Now), Label: "It's still going on"}), func(o ask.Option) bool { return o.Value < got[len(got)-1][0] })}
 			}
-			return &Field{Ask: "Which skills did you use for “" + title + "”?", Hint: "They are the proof when a job asks for them.", Options: named(terms.Skills()), Many: true, Add: true, Optional: true, alias: terms.Skill}
+			return &ask.Field{Ask: "Which skills did you use for “" + title + "”?", Hint: "They are the proof when a job asks for them.", Options: named(terms.Skills()), Many: true, Add: true, Optional: true, Alias: terms.Skill}
 		},
 		answer: func(got [][]string) answer {
 			a := &history{resumes: p.Resumes}
@@ -256,7 +257,7 @@ func (a *links) save(p *profile.Profile) { p.Links = a.Links }
 
 func linksPlan(p *profile.Profile) plan {
 	return plan{
-		field: only(&Field{
+		field: only(&ask.Field{
 			Ask: "Which links do you show employers?", Hint: "Such as your GitHub or your portfolio. Type one to add it, or pick nothing.",
 			Options: named(p.Links), Many: true, Add: true, Optional: true, Picked: p.Links,
 		}),

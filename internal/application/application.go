@@ -32,6 +32,7 @@ type Desk struct {
 	Files   string // where letters and resumes go, unless the user chose a folder
 	Spare   string // when that one can't be written
 	Printer Printer
+	Agents  []check.Agent
 	Now     func() time.Time
 }
 

@@ -85,7 +85,7 @@ func TestAnAIReadsTheResumeAfterAYes(t *testing.T) {
 	atHome(t, "latex.pdf")
 	ai := &fakeAgent{id: "one", name: "Test AI", answer: `{"entries":[{"kind":"job","title":"Backend Engineering Intern · Fictive Labs","dates":"June 2026 – August 2026","lines":["Built an API in Go"]},{"kind":"job","title":"Head of Everything","dates":null,"lines":[]}],"skills":["PostgreSQL"],"languages":[]}`}
 	p := sitDown(t, false)
-	p.env.Agents = []check.Agent{ai}
+	p.env.Desk.Agents = []check.Agent{ai}
 	p.open()
 	p.do("enter", "space", "enter")
 	p.sees("let an AI read it too")

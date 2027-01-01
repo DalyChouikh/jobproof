@@ -73,7 +73,7 @@ func (x *texts) update(msg tea.Msg) tea.Cmd {
 // arrange puts what fits the status of the job first.
 func (x *texts) arrange() {
 	c := x.file
-	x.rows = []textRow{{note: resumeNote(c), now: c.Need.Needed && c.Job.AppliedOn == "" && c.OwnResume == nil}}
+	x.rows = []textRow{{note: c.ResumeNote(), now: c.Need.Needed && c.Job.AppliedOn == "" && c.OwnResume == nil}}
 	order := append(append([]writing.Kind{}, beforeApplying...), writing.FollowUp, writing.Thanks, writing.NewDate, writing.Withdraw, writing.Decline)
 	if c.Job.AppliedOn != "" {
 		order = append(append([]writing.Kind{}, afterApplying...), writing.Letter, writing.Application, writing.Question)
@@ -104,13 +104,6 @@ func (x *texts) arrange() {
 	}
 	x.rows = append(append(x.rows, now...), later...)
 	x.list.move(0, len(x.rows))
-}
-
-func resumeNote(c *application.Case) string {
-	if m := c.OwnResume; m != nil {
-		return "You made one for this job on " + when.InWords(m.Day()) + ": " + m.Name()
-	}
-	return c.Need.Why
 }
 
 func (x *texts) state(p *application.Piece) string {
