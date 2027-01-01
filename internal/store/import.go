@@ -94,7 +94,7 @@ func (s *Store) Import(b []byte, clean func(string) (string, error)) (Imported, 
 			j.Status = st
 		} else {
 			out.Problems = append(out.Problems, fmt.Sprintf("%s, %s: unknown status %q, set to \"To apply\"", j.Company, j.Title, j.Status))
-			j.Status = "To apply"
+			j.Status = ToApply
 		}
 		if j.AddedOn == "" {
 			j.AddedOn = s.today()

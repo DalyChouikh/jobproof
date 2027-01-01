@@ -172,7 +172,7 @@ func (c *Case) suggest() []Suggestion {
 		}
 	}
 	switch c.Job.Status {
-	case "To apply":
+	case store.ToApply:
 		if n := len(c.Verdict.Notes); n > 0 && c.Verdict.Verdict == verdict.Ask {
 			add(writing.Question, "The ad leaves something open that decides if you can apply.")
 		}
@@ -403,7 +403,7 @@ func (c *Case) Check(p *Piece) ([]writing.Finding, error) {
 // tooEarly finds an email that says "I applied" when the user's list says they didn't.
 func (c *Case) tooEarly(k writing.Kind) *writing.Finding {
 	after := []writing.Kind{writing.FollowUp, writing.Thanks, writing.NewDate, writing.Withdraw, writing.Decline}
-	if c.Job.AppliedOn != "" || !slices.Contains(after, k) || !slices.Contains([]string{"", "To apply", "Skipped"}, c.Job.Status) {
+	if c.Job.AppliedOn != "" || !slices.Contains(after, k) || !slices.Contains([]string{"", store.ToApply, store.Skipped}, c.Job.Status) {
 		return nil
 	}
 	return &writing.Finding{Fix: true, Why: "Your list says that you haven't applied here yet. If you have, change the status of the job first."}
