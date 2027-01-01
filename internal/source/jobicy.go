@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/DalyChouikh/jobproof/internal/pay"
@@ -27,18 +28,8 @@ type jobicyJob struct {
 var jobicyIndustries = map[string]string{"ai": "data-science", "data": "data-science", "cloud": "admin", "security": "cybersecurity"}
 
 func (r *Reader) searchJobicy(ctx context.Context, w wish.Wish) Haul {
-	filters := []string{"industry=engineering"}
-	if w.Looking == profile.Internship {
-		filters = []string{"type=internship"}
-	} else {
-		for _, a := range w.Areas {
-			if f := "industry=" + jobicyIndustries[a]; jobicyIndustries[a] != "" && !strings.Contains(strings.Join(filters, " "), f) {
-				filters = append(filters, f)
-			}
-		}
-	}
 	var h Haul
-	for _, f := range filters {
+	for _, f := range jobicyFilters(w) {
 		var pg struct{ Jobs []jobicyJob }
 		if err := r.loadJSON(ctx, jobicyFeed+"&"+f, &pg); err != nil {
 			h.stop(ctx, err)
@@ -51,6 +42,25 @@ func (r *Reader) searchJobicy(ctx context.Context, w wish.Wish) Haul {
 		}
 	}
 	return h
+}
+
+func jobicyFilters(w wish.Wish) []string {
+	if w.Looking == profile.Internship {
+		return []string{"type=internship"}
+	}
+	var filters []string
+	if !w.OnlyOwnAreas() {
+		filters = append(filters, "industry=engineering")
+	}
+	for _, a := range w.Areas {
+		if f := "industry=" + jobicyIndustries[a]; jobicyIndustries[a] != "" && !slices.Contains(filters, f) {
+			filters = append(filters, f)
+		}
+	}
+	if own := w.OwnAreas(); len(own) > 0 {
+		filters = append(filters, "tag="+url.QueryEscape(`"`+strings.Join(own, `","`)+`"`))
+	}
+	return filters
 }
 
 var jobicyID = regexp.MustCompile(`^(\d+)-`)

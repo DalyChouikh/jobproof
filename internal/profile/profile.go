@@ -56,6 +56,15 @@ type Profile struct {
 	Sample string         `yaml:"-" json:"-"`      // kept in my-writing.txt: how the user writes
 }
 
+// AllAreas are the kinds of work that the user looks for, and those that they have a resume for.
+func (p *Profile) AllAreas() []string {
+	out := slices.Clone(p.Areas)
+	for _, r := range p.Resumes {
+		out = append(out, r.Area)
+	}
+	return out
+}
+
 // AnyOfficeDays is a whole week.
 const AnyOfficeDays = 5
 

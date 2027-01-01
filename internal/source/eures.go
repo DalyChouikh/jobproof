@@ -42,6 +42,8 @@ var euresTitles = map[string]string{
 	profile.FirstJob:   "junior trainee graduate absolvent berufseinsteiger débutant",
 }
 
+var euresOffers = map[string]string{profile.Internship: "internship", profile.Freelance: "selfemployed"}
+
 var euresKinds = map[string]string{"internship": "Internship", "apprenticeship": "Apprenticeship", "selfemployed": "Freelance", "temporary": "Temporary"}
 
 var euresCountries = strings.Fields("AT BE BG CH CY CZ DE DK EE ES FI FR GR HR HU IE IS IT LI LT LU LV MT NL NO PL PT RO SE SI SK")
@@ -128,11 +130,23 @@ func euresAsks(w wish.Wish) []euresQuestion {
 		return q
 	}
 	all := euresPlaces(w)
-	switch w.Looking {
-	case profile.Internship:
-		return []euresQuestion{offered(ask(all), "internship"), titled(ask(all))}
-	case profile.Freelance:
-		return []euresQuestion{offered(ask(all), "selfemployed")}
+	offer := euresOffers[w.Looking]
+	var own []euresQuestion
+	if areas := w.OwnAreas(); len(areas) > 0 {
+		q := ask(all)
+		q.Keywords, q.OccupationUris = []euresWords{{strings.Join(areas, " "), inTitle}}, []string{}
+		if offer != "" {
+			q = offered(q, offer)
+		}
+		own = append(own, q)
+	}
+	switch {
+	case w.OnlyOwnAreas():
+		return own
+	case w.Looking == profile.Internship:
+		return append(own, offered(ask(all), offer), titled(ask(all)))
+	case offer != "":
+		return append(own, offered(ask(all), offer))
 	}
 	apart := [][]string{all}
 	if len(all) > 0 && len(all) <= euresQuestions {
@@ -145,7 +159,7 @@ func euresAsks(w wish.Wish) []euresQuestion {
 		}
 		later = append(later, ask(countries))
 	}
-	return append(first, later...)
+	return slices.Concat(own, first, later)
 }
 
 // euresPlaces is empty when every country will do.

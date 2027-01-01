@@ -1,6 +1,9 @@
 package terms
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestAbout(t *testing.T) {
 	for title, want := range map[string]bool{
@@ -40,6 +43,20 @@ func TestAreaNamed(t *testing.T) {
 	} {
 		if got := AreaNamed(words); got != want {
 			t.Errorf("%q: %q, want %q", words, got, want)
+		}
+	}
+}
+
+func TestOwnAreasIn(t *testing.T) {
+	areas := []string{"backend", "Robotics", "game design", "robotics"}
+	for title, want := range map[string]string{
+		"Robotics Engineer":        "Robotics",
+		"Game-Design and robotics": "Robotics, game design",
+		"Backend Engineer":         "",
+		"Microrobotics Engineer":   "",
+	} {
+		if got := strings.Join(OwnAreasIn(title, areas), ", "); got != want {
+			t.Errorf("%q: %q, want %q", title, got, want)
 		}
 	}
 }

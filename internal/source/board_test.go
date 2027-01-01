@@ -247,3 +247,28 @@ func TestBoardsForAWish(t *testing.T) {
 		}
 	}
 }
+
+func TestAsksForTheKindsOfWorkInTheUsersOwnWords(t *testing.T) {
+	both, own := wish.Wish{Looking: profile.Job, Areas: []string{"backend", "Game design"}}, wish.Wish{Looking: profile.Job, Areas: []string{"Robotics", "Game design"}}
+	for _, x := range []struct {
+		w    wish.Wish
+		want string
+	}{{both, `industry=engineering tag=%22Game+design%22`}, {own, `tag=%22Robotics%22%2C%22Game+design%22`}} {
+		if got := strings.Join(jobicyFilters(x.w), " "); got != x.want {
+			t.Errorf("%v: %s", x.w.Areas, got)
+		}
+	}
+	words := func(w wish.Wish) string {
+		var out []string
+		for _, q := range himalayasQuestions(w) {
+			out = append(out, q.Get("q"))
+		}
+		return strings.Join(out, ", ")
+	}
+	if got := words(both); got != "Game design, software, backend" {
+		t.Error(got)
+	}
+	if got := words(own); got != "Robotics, Game design" {
+		t.Error(got)
+	}
+}

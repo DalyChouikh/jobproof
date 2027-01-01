@@ -55,6 +55,21 @@ func TestOrder(t *testing.T) {
 	}
 }
 
+func TestAKindOfWorkInTheUsersOwnWords(t *testing.T) {
+	w := Wish{Looking: profile.Job, Areas: []string{"Game design"}}
+	for title, want := range map[string]bool{"Senior Game Designer": false, "Game Design Lead": true, "Lead, game design (m/f/d)": true, "Backend Engineer": false} {
+		if got := w.Title(title, ""); got != want {
+			t.Errorf("%q: %v, want %v", title, got, want)
+		}
+	}
+	if got := w.Order("contoso-game-design-lead-x1y2z3"); got != First {
+		t.Errorf("%d, want %d", got, First)
+	}
+	if w.Areas = append(w.Areas, "backend"); !w.Title("Backend Engineer", "") || !w.Title("Game Design Lead", "") || w.Title("Android Developer", "") {
+		t.Error("an own kind of work changes what the others find")
+	}
+}
+
 func TestAnAddressCanHoldTheNameOfACompany(t *testing.T) {
 	w := backendIntern
 	w.NeverAreas = []string{"security"}

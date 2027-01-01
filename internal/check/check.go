@@ -23,6 +23,7 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/sift"
 	"github.com/DalyChouikh/jobproof/internal/source"
 	"github.com/DalyChouikh/jobproof/internal/store"
+	"github.com/DalyChouikh/jobproof/internal/terms"
 	"github.com/DalyChouikh/jobproof/internal/verdict"
 	"github.com/DalyChouikh/jobproof/internal/when"
 	"github.com/DalyChouikh/jobproof/internal/wish"
@@ -413,6 +414,7 @@ func (a Assessment) readBy(old Assessment) Assessment {
 
 func assess(p *posting.Posting, ai *reading.Reading, dropped []reading.Dropped, u *profile.Profile, now time.Time) Assessment {
 	f := facts.Find(p, now)
+	f.Areas = append(terms.OwnAreasIn(p.Title, u.AllAreas()), f.Areas...)
 	if p.Deadline == "" {
 		p.Deadline = f.Deadline
 	}
