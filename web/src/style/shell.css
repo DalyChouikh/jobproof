@@ -5,6 +5,10 @@
   background: var(--canvas);
 }
 
+.behind {
+  display: contents;
+}
+
 .home,
 .paper {
   position: absolute;

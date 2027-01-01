@@ -71,6 +71,9 @@ window.watcher = (() => {
     return button.contains(hit) ? at : { problem: `${name} lies under ${hit?.className || hit?.textContent}` }
   }
 
+  /** Whether the keyboard has reached this button. */
+  const reached = name => nameOf(document.activeElement).startsWith(name)
+
   function colour(text) {
     const numbers = text.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0, 0]
     const [red, green, blue, alpha = 1] = numbers
@@ -141,5 +144,5 @@ window.watcher = (() => {
     return [...found]
   }
 
-  return { still, reads, find, rules }
+  return { still, reads, find, reached, rules }
 })()
