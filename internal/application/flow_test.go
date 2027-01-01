@@ -177,7 +177,7 @@ func TestAResumeFromTheQuestionsToTheFiles(t *testing.T) {
 	x.says(UseTop)
 	x.made()
 	x.asks("What now?")
-	if x.Files == nil || !strings.Contains(x.Files.Title, "Test AI (Two) wrote the headline") || x.Opens([]string{OpenPDF}) != x.Files.PDF || x.Opens([]string{OpenWord}) != x.Files.Word || !x.First() {
+	if x.Files == nil || !strings.Contains(x.Files.About, "Test AI (Two) wrote the headline") || x.Opens([]string{OpenPDF}) != x.Files.PDF || x.Opens([]string{OpenWord}) != x.Files.Word || !x.First() {
 		t.Fatalf("%+v", x.Files)
 	}
 	word := x.Files.Word

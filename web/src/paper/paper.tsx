@@ -4,10 +4,11 @@ import type { Job, Listed } from '../api'
 import { useData } from '../data'
 import { aboutJob, keyOf, keyOfRoute, routeTo, useList } from '../jobs/lists'
 import { useView } from '../page'
-import { go, type Route } from '../route'
+import { go, isInside, type Route } from '../route'
 import { calm, Glass, GlassAction, Action, Glide, useNarrow } from '../ui/parts'
 import { useFocusBack } from '../ui/focus'
 import { useKeys } from '../ui/keys'
+import { useTitle } from '../ui/title'
 import { JobActions } from './actions'
 import { Ad } from './ad'
 import { Margin } from './checks'
@@ -78,14 +79,11 @@ export function Paper({ route }: { route: Route }) {
     if (taken) go({ tab: route.tab })
   }, [taken, route.tab])
   const show = (next?: Listed) => (next ? go(routeTo(route.tab, next)) : undefined)
-  useKeys(({ key }) => {
-    if (sheet) return
-    if (key === 'ArrowLeft') show(before)
-    else if (key === 'ArrowRight') show(after)
-    else if (key === 'Escape') {
-      if (proofs.shown === null) close()
-      else proofs.clear()
-    }
+  const onTop = !sheet && !isInside(route)
+  useKeys({
+    ArrowLeft: onTop && (() => show(before)),
+    ArrowRight: onTop && (() => show(after)),
+    Escape: onTop && (proofs.shown === null ? close : proofs.clear),
   })
 
   const link = job?.link
@@ -95,10 +93,7 @@ export function Paper({ route }: { route: Route }) {
     scroller.current?.scrollTo(0, 0)
     scroller.current?.focus({ preventScroll: true })
   }, [link, clear])
-  useEffect(() => {
-    if (job) document.title = `${job.title} – jobproof`
-    return () => void (document.title = 'jobproof')
-  }, [job])
+  useTitle(job?.title)
   useFocusBack(paper, () => rowOf(key))
 
   const parts = job ? partsOf(job, proofs) : []
@@ -111,6 +106,7 @@ export function Paper({ route }: { route: Route }) {
     <motion.main
       ref={paper}
       className="paper"
+      inert={isInside(route)}
       custom={key}
       variants={still || !rowOf(first) ? fades : grows}
       initial="row"

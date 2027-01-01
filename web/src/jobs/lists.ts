@@ -14,6 +14,8 @@ export const routeTo = (tab: Tab, { id, link }: Listed): Route => (id ? { tab, j
 
 export const whereOf = ({ company, location }: Listed) => [company, location].filter(Boolean).join(', ')
 
+export const nameOfJob = (job: Listed) => [job.title, whereOf(job)].filter(Boolean).join(', ')
+
 const calendarWord = /^(today|yesterday)/
 
 export const aboutJob = (job: Listed) =>

@@ -17,11 +17,12 @@ import (
 type (
 	// Findings are what the user's files say, and what they can do with it.
 	Findings struct {
-		Lines  []Finding  `json:"lines"`
-		Choice *ask.Field `json:"choice"`
-		Later  string     `json:"later"` // what happens when the user decides later
+		Lines  []FoundLine `json:"lines"`
+		Choice *ask.Field  `json:"choice"`
+		Later  string      `json:"later"` // what happens when the user decides later
 	}
-	Finding struct {
+	// FoundLine is one thing that the files say.
+	FoundLine struct {
 		ID      string `json:"id"`
 		Name    string `json:"name"`
 		Text    string `json:"text"`
@@ -65,7 +66,7 @@ func (s *server) interview(context.Context, None) (Talk, error) {
 			return ""
 		}
 		return sentence.Of(setup.Limits(session.Profile()))
-	}), nil
+	}, s.changed), nil
 }
 
 func (s *server) findings(context.Context, None) (Findings, error) {
@@ -75,7 +76,7 @@ func (s *server) findings(context.Context, None) (Findings, error) {
 	}
 	out := Findings{Later: session.Postponed(), Choice: session.AskFound(len(s.env.Desk.Readers(session.Profile())) > 0)}
 	for _, w := range session.Waiting() {
-		line := Finding{w.ID, sentence.Capital(w.ID), w.Sentence, w.Missing != ""}
+		line := FoundLine{w.ID, sentence.Capital(w.ID), w.Sentence, w.Missing != ""}
 		if line.Missing {
 			line.Text = sentence.Of(w.Missing)
 		}
@@ -112,7 +113,7 @@ func (s *server) readAgain(context.Context, None) (Talk, error) {
 		return Talk{}, err
 	}
 	news := ""
-	return s.talks.begin(ask.InOrder(session.AskToReadAgain(func(s string) { news = s })), func() string { return news }), nil
+	return s.talks.begin(ask.InOrder(session.AskToReadAgain(func(s string) { news = s })), func() string { return news }, s.changed), nil
 }
 
 func (s *server) askToRead(_ context.Context, in Window) (Talk, error) {
@@ -121,7 +122,7 @@ func (s *server) askToRead(_ context.Context, in Window) (Talk, error) {
 		return Talk{}, err
 	}
 	read := func(by check.AI) { s.readResumes(by, in.Window) }
-	return s.talks.begin(ask.InOrder(s.env.Desk.AskToRead(session.Profile(), read)...), says("")), nil
+	return s.talks.begin(ask.InOrder(s.env.Desk.AskToRead(session.Profile(), read)...), says(""), s.changed), nil
 }
 
 func (s *server) readResumes(by check.AI, window string) {
@@ -172,13 +173,13 @@ func (s *server) change(_ context.Context, in ToldID) (Talk, error) {
 		return Talk{}, err
 	}
 	if more != nil {
-		return s.talks.begin(ask.InOrder(more...), says("Saved.")), nil
+		return s.talks.begin(ask.InOrder(more...), says("Saved."), s.changed), nil
 	}
 	i, err := session.Change(in.ID)
 	if err != nil {
 		return Talk{}, err
 	}
-	return s.talks.begin(i, says("Saved.")), nil
+	return s.talks.begin(i, says("Saved."), s.changed), nil
 }
 
 func (s *server) folderAt(_ context.Context, in Path) (document.Folder, error) {

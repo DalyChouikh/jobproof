@@ -1,32 +1,71 @@
-import { useState } from 'react'
-import type { Talk } from '../api'
+import { useEffect, useState } from 'react'
+import type { Field, Talk } from '../api'
 import { call } from '../connection'
+import { useWork } from '../data'
+import { useActions } from '../page'
 import { Question } from './fields'
 import type { Find } from './options'
-import { Turn, useTrouble } from './turn'
+import { Busy, Trouble, Turn, useTrouble } from './turn'
 
-/** Goes through questions that the server asks one by one. */
-export function useTalk(first: Talk, onEnd: (last: Talk) => void) {
+/** What the user typed and didn't send, so that it's still there when they come back. */
+export type Unsent = Map<string, string[]>
+
+const questionOf = ({ ask, picked }: Field) => ask + JSON.stringify(picked)
+
+/** Goes through questions that the server asks one by one, and waits for its work in between. */
+export function useTalk(first: Talk, onEnd: (last: Talk) => void, unsent?: Unsent) {
   const [talk, setTalk] = useState(first)
   const { trouble, attempt } = useTrouble()
-  const { id } = talk
+  const actions = useActions()
+  const { id, work, field } = talk
+  const running = useWork(one => one.id === work)
+
   const go = async (next: () => Promise<Talk>) => {
     const now = await attempt(next)
-    if (now?.field) setTalk(now)
+    if (now?.field || now?.work) setTalk(now)
     else if (now) onEnd(now)
   }
+  const answer = async (values: string[]) => {
+    const now = await call('answer', { id, values })
+    if (!now.problem) unsent?.delete(questionOf(field!))
+    return now
+  }
+  const worked = !!running && running.state !== 'running'
+  useEffect(() => {
+    if (worked) void go(() => call('talk', { id }))
+  }, [worked, work])
+
   const find: Find = words => call('matching', { id, words })
   return {
     ...talk,
+    running,
     trouble: trouble || talk.problem,
     find,
-    answer: (values: string[]) => void go(() => call('answer', { id, values })),
+    typed: field && unsent?.get(questionOf(field)),
+    onType: (values: string[]) => void unsent?.set(questionOf(field!), values),
+    answer: (values: string[]) => void go(() => answer(values)),
     back: () => void go(() => call('back', { id })),
+    stop: () => void actions.attempt(call('stop', { id: work! })),
   }
 }
 
 export function TalkTurn({ talk }: { talk: ReturnType<typeof useTalk> }) {
-  const { field, first, understood, trouble, find, answer, back } = talk
+  const { work, running, field, first, understood, trouble, find, typed, onType, answer, back, stop } = talk
+  if (work) {
+    return (
+      <Turn key="work">
+        {running && (
+          <Busy
+            title={running.says!}
+            about={running.waits ? 'It starts when the AI is done with something else.' : running.hint}
+            slowly="You can leave this page. I tell you when it’s ready."
+            onStop={stop}
+          />
+        )}
+        <Trouble text={trouble} />
+      </Turn>
+    )
+  }
   return (
     <Turn key={field!.ask}>
       {understood && (
@@ -35,7 +74,14 @@ export function TalkTurn({ talk }: { talk: ReturnType<typeof useTalk> }) {
           {understood}
         </p>
       )}
-      <Question field={field!} trouble={trouble} find={find} onAnswer={answer} onBack={first ? undefined : back} />
+      <Question
+        field={typed ? { ...field!, picked: typed } : field!}
+        trouble={trouble}
+        find={find}
+        onType={onType}
+        onAnswer={answer}
+        onBack={first ? undefined : back}
+      />
     </Turn>
   )
 }

@@ -27,6 +27,7 @@ var values = map[reflect.Type][]string{
 	reflect.TypeFor[check.LineKind](): {string(check.Plain), string(check.Item), string(check.Heading)},
 	reflect.TypeFor[State]():          {string(Running), string(Done), string(Failed), string(Stopped)},
 	reflect.TypeFor[Kind]():           named(kinds),
+	reflect.TypeFor[Making]():         named(makings()),
 	reflect.TypeFor[ask.Input]():      {string(ask.Line), string(ask.Box), string(ask.Pages), string(ask.File), string(ask.Folder)},
 	reflect.TypeFor[Status]():         store.Statuses,
 	reflect.TypeFor[setup.Opening]():  {"", string(setup.OpenQuestions), string(setup.OpenFindings), string(setup.OfferReading)},

@@ -1,6 +1,6 @@
 import { useRef, type KeyboardEvent } from 'react'
 import { Icon } from '../ui/icon'
-import { useKeys } from '../ui/keys'
+import { takeKey, useKeys } from '../ui/keys'
 import { Action } from '../ui/parts'
 import { useFilter, useList } from './lists'
 import { Empty, NoneFits } from './search'
@@ -9,22 +9,20 @@ import { Shelves } from './shelves'
 function Finder() {
   const { filter, change } = useFilter()
   const field = useRef<HTMLInputElement>(null)
-  useKeys(event => {
-    if (event.key !== '/') return
-    event.preventDefault()
-    field.current?.focus()
-  })
+  useKeys({ '/': () => field.current?.focus() })
   const clear = () => {
     change({ words: '' })
     field.current?.focus()
   }
-  const press = (event: KeyboardEvent) => {
-    if (event.key === 'Enter') field.current?.blur()
-    if (event.key !== 'Escape') return
-    event.stopPropagation()
-    change({ words: '' })
-    field.current?.blur()
-  }
+  const leave = () => field.current?.blur()
+  const press = (event: KeyboardEvent) =>
+    takeKey(event, {
+      Enter: leave,
+      Escape() {
+        change({ words: '' })
+        leave()
+      },
+    })
   return (
     <div className="finder" role="search">
       <Icon name="find" />

@@ -354,18 +354,18 @@ func (t *tailoring) make() {
 			}, nil
 		}
 		return func() error {
-			t.show(&Files{made, t.ready(), writing.UserTips(writing.Summary)}, t.opens)
+			t.show(&Files{Made: made, Title: "Your resume for this job is ready.", About: t.lines(), Tips: writing.UserTips(writing.Summary)}, t.opens)
 			return nil
 		}, err
 	})
 }
 
-// ready says who wrote what in the finished resume.
-func (t *tailoring) ready() string {
+// lines says who wrote what in the finished resume.
+func (t *tailoring) lines() string {
 	if t.choice.TopBy != "" {
-		return "Your resume for this job is ready. " + t.choice.TopBy + " wrote the headline and the summary, and every other line is your own."
+		return t.choice.TopBy + " wrote the headline and the summary, and every other line is your own."
 	}
-	return "Your resume for this job is ready. Every line is your own."
+	return "Every line is your own."
 }
 
 func askOver(question string) *ask.Field {

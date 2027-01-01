@@ -45,7 +45,7 @@ func on[In, Out any](name string, do func(context.Context, In) (Out, error)) met
 	}}
 }
 
-// inTurn is for what writes the profile, because each write replaces the whole of it.
+// inTurn is for what writes the profile or a text, because each write replaces the whole of it.
 func inTurn[In, Out any](turn *sync.Mutex, do func(context.Context, In) (Out, error)) func(context.Context, In) (Out, error) {
 	return func(ctx context.Context, in In) (Out, error) {
 		turn.Lock()
@@ -118,6 +118,7 @@ func (s *server) methods() []method {
 		on("read", s.read),
 		on("answer", inTurn(&s.writes, s.answer)),
 		on("back", s.back),
+		on("talk", s.talk),
 		on("matching", s.matching),
 		on("interview", s.interview),
 		on("findings", s.findings),
@@ -135,6 +136,13 @@ func (s *server) methods() []method {
 		on("trySite", s.trySite),
 		on("addSite", inTurn(&s.writes, s.addSite)),
 		on("neverAsk", inTurn(&s.writes, s.neverAsk)),
+		on("needs", s.needs),
+		on("prepare", s.prepare),
+		on("prepareLead", s.prepareLead),
+		on("text", s.text),
+		on("saveText", inTurn(&s.texts, s.saveText)),
+		on("confirmWords", inTurn(&s.texts, s.confirmWords)),
+		on("askToRemove", s.askToRemove),
 	}
 }
 

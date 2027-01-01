@@ -13,7 +13,9 @@ import { useActions, useView } from './page'
 import { Paper } from './paper/paper'
 import { usualGlass } from './profile/look'
 import { Profile } from './profile/profile'
-import { go, isOpen, useRoute, type Tab } from './route'
+import { Prepare } from './prepare/prepare'
+import { TextPage } from './prepare/text'
+import { go, isInside, isOpen, useRoute, type Tab } from './route'
 import { Setup } from './setup/setup'
 import { Icon, type IconName } from './ui/icon'
 import { useKeys } from './ui/keys'
@@ -215,11 +217,7 @@ export function App() {
       say({ text: 'Liquid glass is slow on this computer, so the glass is frosted now. You can change it in Profile.' })
     })
   }, [look, glass, setLook, say])
-  useKeys(({ key }) => {
-    if (key !== 'Escape') return
-    if (sheet) closeSheet()
-    else if (!isOpen(route)) setPicks(null)
-  })
+  useKeys({ Escape: sheet ? closeSheet : !isOpen(route) && (() => setPicks(null)) })
   return (
     <Bending value={glass === 'liquid'}>
       <MotionConfig reducedMotion="user" transition={calm}>
@@ -228,6 +226,14 @@ export function App() {
             <Home />
             <AnimatePresence>
               {route.setup ? <Setup key="setup" route={route} /> : isOpen(route) && <Paper key="paper" route={route} />}
+            </AnimatePresence>
+            <AnimatePresence>
+              {isInside(route) &&
+                (route.make ? (
+                  <Prepare key={`${route.job} ${route.make} ${route.text}`} route={route} />
+                ) : (
+                  <TextPage key={`${route.job} ${route.text}`} route={route} />
+                ))}
             </AnimatePresence>
             <Dock />
             <Notes />

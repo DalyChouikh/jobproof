@@ -2,7 +2,7 @@ import { useCallback, useSyncExternalStore } from 'react'
 import type { Methods, Work } from './api'
 import { call } from './connection'
 
-type Read = 'start' | 'found' | 'jobs' | 'job' | 'lead' | 'told' | 'places' | 'findings' | 'unread'
+type Read = 'start' | 'found' | 'jobs' | 'job' | 'lead' | 'needs' | 'told' | 'places' | 'findings' | 'unread'
 
 export interface Data<T> {
   value?: T

@@ -50,6 +50,7 @@ type server struct {
 	talks  talks
 	turn   turn
 	writes sync.Mutex // what the user tells is saved one after another
+	texts  sync.Mutex // and so is what they write
 	copied []string   // the files that came from a page
 
 	dropped source.Site // can be taken back

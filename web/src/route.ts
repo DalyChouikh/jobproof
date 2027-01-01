@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { openingValues, type Opening } from './api'
+import { makingValues, openingValues, type Making, type Opening } from './api'
 
 const tabs = ['search', 'mine', 'profile'] as const
 export type Tab = (typeof tabs)[number]
@@ -9,6 +9,9 @@ export interface Route {
   job?: number
   lead?: string
   setup?: Opening
+  /** What is being prepared for the job, or a text that is there already. */
+  make?: Making
+  text?: number
 }
 
 function read(hash: string): Route {
@@ -19,14 +22,14 @@ function read(hash: string): Route {
     job: Number(more.get('job')) || undefined,
     lead: more.get('lead') ?? undefined,
     setup: openingValues.find(part => part && part === more.get('setup')),
+    make: makingValues.find(making => making === more.get('make')),
+    text: Number(more.get('text')) || undefined,
   }
 }
 
-function write({ tab, job, lead, setup }: Route): string {
-  const more = new URLSearchParams()
-  if (job) more.set('job', String(job))
-  if (lead) more.set('lead', lead)
-  if (setup) more.set('setup', setup)
+function write({ tab, ...rest }: Route): string {
+  const given = Object.entries(rest).filter(([, value]) => value)
+  const more = new URLSearchParams(given.map(([name, value]) => [name, String(value)]))
   return `#/${tab}${more.size ? `?${more}` : ''}`
 }
 
@@ -40,13 +43,21 @@ addEventListener('popstate', () => {
 /** Something lies over the lists: a job, or the setup. */
 export const isOpen = (at: Route) => at.job !== undefined || at.lead !== undefined || at.setup !== undefined
 
-/** The browser's own back button returns from a job to the list, and not through every job seen. */
+/** Something lies over the job. */
+export const isInside = ({ job, make, text }: Route) => !!job && (make !== undefined || text !== undefined)
+
+const depth = (at: Route) => Number(isOpen(at)) + Number(isInside(at))
+
+/** The browser's own back button goes one level up, and not through everything seen on this one. */
 export function go(next: Route): void {
-  const inside = isOpen(route)
-  if (inside && !isOpen(next) && next.tab === route.tab && history.state === 'opened') return history.back()
+  const deeper = depth(next) - depth(route)
+  const here = write(route)
+  const there = write(next)
+  if (deeper < 0 && history.state === there) return history.back()
   route = next
-  if (inside && isOpen(next)) history.replaceState(history.state, '', write(next))
-  else history.pushState(isOpen(next) ? 'opened' : null, '', write(next))
+  if (deeper > 0) history.pushState(here, '', there)
+  else if (depth(next)) history.replaceState(history.state, '', there)
+  else history.pushState(null, '', there)
   changed.dispatchEvent(new Event('change'))
 }
 

@@ -9,11 +9,11 @@ interface TurnProps {
   onSend?: () => void
 }
 
-/** One part of a sheet after another. Each one takes the focus that the part before it had. */
+/** One part of a sheet after another. Each one takes the focus, unless the user is elsewhere. */
 export function Turn({ children, onSend }: TurnProps) {
   const box = useRef<HTMLElement>(null)
   useEffect(() => {
-    if (document.activeElement === document.body) enterPart(box.current!)
+    if (document.activeElement?.contains(box.current)) enterPart(box.current!)
   }, [])
   const send = (event: FormEvent) => {
     event.preventDefault()
