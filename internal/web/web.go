@@ -46,6 +46,8 @@ type server struct {
 
 	finds finds
 	undos undos
+	talks talks
+	turn  turn
 }
 
 // Run serves the page until nobody needs it any more, or ctx ends. It tells the link that
@@ -92,7 +94,7 @@ func Run(ctx context.Context, env Env, tell func(link string)) error {
 }
 
 func newServer(ctx context.Context, env Env, address string, stop func()) *server {
-	s := &server{env: env, door: newDoor(address, env.Now), life: newLife(stop), link: "http://" + address + "/"}
+	s := &server{env: env, door: newDoor(address, env.Now), life: newLife(stop), link: "http://" + address + "/", turn: make(turn, 1)}
 	s.work = newWorkshop(ctx, s.life)
 	return s
 }

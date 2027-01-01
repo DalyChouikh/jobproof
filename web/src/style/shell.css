@@ -189,7 +189,9 @@
 }
 
 .note > span {
+  flex: 1 1 auto;
   padding-block: 8px;
+  overflow-wrap: anywhere;
 }
 
 .dimmed {
@@ -210,10 +212,26 @@
   scrollbar-width: thin;
 }
 
+.sheet:has(.turn) {
+  width: 440px;
+}
+
 .sheet .inside {
   display: grid;
   gap: 16px;
   padding: 24px;
+}
+
+.turn {
+  display: grid;
+  gap: 16px;
+  animation: arrive 0.25s var(--out);
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
 }
 
 .grip {
@@ -299,6 +317,20 @@
 
   .notes {
     bottom: 96px;
+  }
+
+  .app:has(.foot) .notes {
+    top: 72px;
+    bottom: auto;
+  }
+
+  .note {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .note > span {
+    flex-basis: 200px;
   }
 }
 

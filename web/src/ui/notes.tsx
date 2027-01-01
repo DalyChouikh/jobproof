@@ -10,14 +10,14 @@ export function Notes() {
   const { say } = useActions()
   const [held, hold] = useState(false)
   useEffect(() => {
-    if (!note || held) return
+    if (!note || note.stays || held) return
     const timer = setTimeout(() => say(null), readingTime)
     return () => clearTimeout(timer)
   }, [note, held, say])
 
-  const undo = () => {
-    note?.undo?.()
+  const take = (act: () => void) => {
     say(null)
+    act()
   }
   return (
     <div className="notes" role="status" onPointerEnter={() => hold(true)} onPointerLeave={() => hold(false)}>
@@ -31,11 +31,14 @@ export function Notes() {
             exit={{ opacity: 0, y: 24, transition: { duration: 0.12 } }}
           >
             <span>{note.text}</span>
-            {note.undo ? (
-              <Action onClick={undo}>Undo</Action>
-            ) : (
-              <Action flat icon="close" label="Close" onClick={() => say(null)} />
-            )}
+            <div className="tools">
+              {note.actions?.map(({ label, act }) => (
+                <Action key={label} onClick={() => take(act)}>
+                  {label}
+                </Action>
+              ))}
+              {(note.stays || !note.actions) && <Action flat icon="close" label="Close" onClick={() => say(null)} />}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

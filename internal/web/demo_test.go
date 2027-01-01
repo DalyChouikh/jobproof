@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -77,10 +78,37 @@ func (o opening) page() string {
 	return fmt.Sprintf("# %s at %s\n\n> Open job at %s in %s.\n\nPosted %s. Last checked on the employer's career site: 27 December 2026.\n\n## Facts\n\n- Company: %s\n- Location: %s\n- Employment type: Internship\n\n## Job description\n\n%s", o.title, o.company, o.company, o.place, o.posted, o.company, o.place, text)
 }
 
+const (
+	newHost  = "jobs.example.com"
+	newJob   = "https://" + newHost + "/jobs/wingtip-go-intern-1"
+	emptyJob = "https://" + newHost + "/jobs/without-words"
+	slowJob  = "https://" + newHost + "/jobs/without-end"
+)
+
+var marks = strings.NewReplacer("### What you bring\n\n", "<h3>What you bring</h3>", "### What you get\n\n", "<h3>What you get</h3>", "\n\n", "</p><p>")
+
+// htmlPage is the same ad on a site that jobproof doesn't know yet.
+func (o opening) htmlPage() string {
+	_, text, _ := strings.Cut(o.page(), "## Job description\n\n")
+	data, err := json.Marshal(map[string]any{
+		"@type": "JobPosting", "title": o.title, "hiringOrganization": map[string]string{"name": o.company}, "employmentType": "INTERN", "datePosted": "2026-12-27",
+		"jobLocation": map[string]any{"address": map[string]string{"addressLocality": "Berlin", "addressCountry": "DE"}}, "description": "<p>" + marks.Replace(text) + "</p>",
+	})
+	if err != nil {
+		panic(err)
+	}
+	return `<html><head><title>` + o.title + `</title><script type="application/ld+json">` + string(data) + `</script></head><body><h1>` + o.title + `</h1><a href="#">Apply</a></body></html>`
+}
+
 // sites stands in for the internet. Each answer takes as long as the wait.
 func sites(wait time.Duration) sourcetest.Sites {
-	pages := map[string]string{}
-	lists := map[string]string{}
+	pages := map[string]string{newHost + "/jobs/without-words": "<html><body><div id=app></div></body></html>"}
+	lists := map[string]string{newHost: ""}
+	for i, company := range []string{"Wingtip", "Contoso", "Litware"} {
+		at := fmt.Sprintf("/jobs/%s-go-intern-%d", strings.ToLower(company), i+1)
+		pages[newHost+at] = opening{title: "Go Intern", company: company, team: "tools"}.htmlPage()
+		pages[newHost+"/jobs"] += `<a href="` + at + `">Go Intern at ` + company + `</a>`
+	}
 	for _, o := range openings {
 		at := "https://" + o.host + "/jobs/" + o.slug()
 		pages[o.host+"/jobs/"+o.slug()+".md"] = o.page()
@@ -90,6 +118,10 @@ func sites(wait time.Duration) sourcetest.Sites {
 	for host, list := range lists {
 		pages[host+"/sitemaps/jobs.xml"] = "<urlset>" + list + "</urlset>"
 		all[host] = http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+			wait := wait
+			if strings.HasSuffix(slowJob, host+q.URL.Path) {
+				wait = time.Hour
+			}
 			select {
 			case <-time.After(wait):
 			case <-q.Context().Done():
@@ -102,6 +134,35 @@ func sites(wait time.Duration) sourcetest.Sites {
 		})
 	}
 	return all
+}
+
+// standIn is an AI that answers after the wait.
+type standIn struct {
+	check.Agent
+	wait  time.Duration
+	err   error
+	works atomic.Int32
+}
+
+func (*standIn) ID() string      { return "stand-in" }
+func (*standIn) Name() string    { return "Invented AI" }
+func (*standIn) Installed() bool { return true }
+func (*standIn) Caution() string { return "It uses your own account." }
+func (*standIn) Models() []check.Model {
+	return []check.Model{{ID: "big-2", Name: "Big 2"}, {ID: "small-1", Name: "Small 1"}}
+}
+
+func (a *standIn) Ask(ctx context.Context, _, _, _ string) (*check.Answer, error) {
+	if a.works.Add(1) > 1 {
+		panic("two AIs work at the same time")
+	}
+	defer a.works.Add(-1)
+	select {
+	case <-time.After(a.wait):
+		return &check.Answer{Text: []byte(`{"languages":[{"name":"English","need":"required","quote":"You write and speak English with ease"}]}`)}, a.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 func invented(t *testing.T, wait time.Duration) Env {
@@ -130,7 +191,7 @@ func invented(t *testing.T, wait time.Duration) Env {
 	}
 	r := source.New("test")
 	r.Now, r.Client.Transport = today, sites(wait)
-	return Env{Dir: dir, Version: "1.2.3", Now: today, Reader: r, Desk: &application.Desk{Dir: dir, Now: today, Agents: []check.Agent{}}, Show: func(link string) error {
+	return Env{Dir: dir, Version: "1.2.3", Now: today, Reader: r, Desk: &application.Desk{Dir: dir, Now: today, Agents: []check.Agent{&standIn{wait: 10 * wait}}}, Show: func(link string) error {
 		t.Log("opens " + link)
 		return nil
 	}}

@@ -7,6 +7,7 @@ export const calm = { type: 'spring', visualDuration: 0.35, bounce: 0 } as const
 export const quick = { type: 'spring', visualDuration: 0.28, bounce: 0.12 } as const
 
 const corner = 24
+const floatingCorner = 32
 
 const narrowScreen = matchMedia('(max-width: 743px)')
 const fingers = matchMedia('(pointer: coarse)')
@@ -97,7 +98,7 @@ export function GlassAction(all: ButtonProps) {
         ref={ref}
         whileTap={{ scale: 0.95 }}
         {...props}
-        style={{ borderRadius: corner, ...props.style, ...lens }}
+        style={{ borderRadius: all.floats ? floatingCorner : corner, ...props.style, ...lens }}
       >
         {content}
       </motion.button>

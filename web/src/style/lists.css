@@ -284,7 +284,20 @@
   padding: 8px;
 }
 
-.fact > span {
+.fact.aside {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.fact.aside > div {
+  display: grid;
+  gap: 4px;
+}
+
+.fact > span,
+.fact div > span {
   color: var(--soft);
 }
 

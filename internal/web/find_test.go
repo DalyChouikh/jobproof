@@ -36,8 +36,12 @@ func (v *visitor) wait(id int64) Work {
 	}
 }
 
-func visit(t *testing.T) *session {
+func visit(t *testing.T, change ...func(*Env)) *session {
+	t.Helper()
 	env := invented(t, 0)
+	for _, how := range change {
+		how(&env)
+	}
 	s := start(t, env.Dir, func(e *Env) { *e = env })
 	s.enter()
 	return s

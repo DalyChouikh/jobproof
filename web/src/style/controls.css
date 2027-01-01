@@ -37,6 +37,12 @@
   border-radius: 24px;
 }
 
+.floats {
+  width: 64px;
+  height: 64px;
+  border-radius: 32px;
+}
+
 .bare {
   display: inline-flex;
   gap: 8px;
@@ -183,6 +189,69 @@ mark[data-on] {
 
 .segments button:disabled {
   opacity: 0.4;
+}
+
+.field {
+  display: grid;
+  gap: 8px;
+}
+
+.about {
+  display: grid;
+  gap: 4px;
+}
+
+.field label,
+.about b {
+  font-weight: 600;
+}
+
+.about p,
+.soft {
+  color: var(--soft);
+}
+
+:is(input:not([type='checkbox'], [type='radio']), textarea) {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--fill);
+}
+
+:is(input, textarea)::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+
+textarea {
+  display: block;
+  max-height: 320px;
+  overflow: auto;
+  field-sizing: content;
+  overflow-wrap: anywhere;
+  resize: none;
+  scrollbar-width: thin;
+}
+
+.trouble {
+  padding-inline-start: 12px;
+  border-inline-start: 4px solid var(--marker);
+}
+
+.busy {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.busy .words {
+  gap: 4px;
+}
+
+.busy .words > * {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .group {

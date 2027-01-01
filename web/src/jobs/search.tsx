@@ -32,7 +32,7 @@ export function summary(found: Found): string {
 
 export function useFind() {
   const { attempt } = useActions()
-  const work = useWork('search')
+  const work = useWork(({ kind }) => kind === 'search')
   return { running: work?.state === 'running' ? work : undefined, work, find: () => attempt(call('find', {})) }
 }
 

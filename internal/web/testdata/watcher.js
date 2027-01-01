@@ -48,7 +48,14 @@ window.watcher = (() => {
     }
   }
 
-  const nameOf = element => element.getAttribute('aria-label') ?? element.textContent.trim()
+  /** Waits until the user can read the text. */
+  async function reads(text) {
+    while (!document.body.innerText.includes(text)) await frame()
+    await still()
+  }
+
+  const nameOf = element =>
+    (element.getAttribute('aria-label') ?? element.labels?.[0]?.textContent ?? element.textContent).trim()
 
   /** Where to press a button, or why that isn't possible. */
   async function find(name) {
@@ -60,7 +67,7 @@ window.watcher = (() => {
     const box = boxOf(button)
     const at = { x: box.left + box.width / 2, y: box.top + box.height / 2 }
     const hit = document.elementFromPoint(at.x, at.y)
-    return button.contains(hit) ? at : { problem: `${name} lies under ${hit?.className}` }
+    return button.contains(hit) ? at : { problem: `${name} lies under ${hit?.className || hit?.textContent}` }
   }
 
   function colour(text) {
@@ -114,7 +121,7 @@ window.watcher = (() => {
       const ratio = contrast(colour(style.stroke), behind(element))
       if (ratio < signContrast) yield `contrast ${ratio.toFixed(1)}`
     }
-    if (element.matches('button, label, textarea, input:not([type=checkbox])') && !element.matches('.cite')) {
+    if (element.matches('button, label:has(input), textarea, input:not([type=checkbox], [type=radio])') && !element.matches('.cite')) {
       const { width, height } = boxOf(element)
       if (width < smallest || height < smallest) yield `target ${Math.round(width)} × ${Math.round(height)}`
       if (!nameOf(element)) yield 'no name'
@@ -133,5 +140,5 @@ window.watcher = (() => {
     return [...found]
   }
 
-  return { still, find, rules }
+  return { still, reads, find, rules }
 })()

@@ -101,6 +101,16 @@ func (s *server) methods() []method {
 		on("decide", s.decide),
 		on("undo", s.undo),
 		on("visit", s.visit),
+		on("check", s.check),
+		on("details", s.details),
+		on("checkText", s.checkText),
+		on("read", s.read),
+		on("askAI", s.askAI),
+		on("answer", s.answer),
+		on("back", s.back),
+		on("trySite", s.trySite),
+		on("addSite", s.addSite),
+		on("neverAsk", s.neverAsk),
 	}
 }
 

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { Job, Level, Row } from '../api'
 import { Mark, verdicts } from '../ui/marks'
 import { Action, Glide } from '../ui/parts'
+import { FullCheck } from './full'
 import type { Part } from './more'
 import type { Proofs } from './proofs'
 
@@ -29,6 +30,7 @@ export function Verdict({ job, parts, onJump }: VerdictProps) {
           </p>
         </div>
       </div>
+      <FullCheck job={job} />
       {parts.length > 0 && (
         <div className="jumps">
           {parts.map(part => (
@@ -108,6 +110,7 @@ export function Margin({ job, proofs, parts, onJump }: VerdictProps & { proofs: 
     place()
     const watcher = new ResizeObserver(place)
     watcher.observe(sides)
+    watcher.observe(head.current!)
     return () => watcher.disconnect()
   }, [job, places])
 
