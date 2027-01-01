@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+import { StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Event } from './api'
 import { App } from './app'
@@ -7,8 +7,7 @@ import { hearWorks, refresh } from './data'
 import { PageProvider } from './page'
 import { go, isOpen, routeNow } from './route'
 import './style/index.css'
-
-const root = createRoot(document.getElementById('root')!)
+import { Action } from './ui/parts'
 
 function hear({ works, changed }: Event): void {
   hearWorks(works)
@@ -16,14 +15,28 @@ function hear({ works, changed }: Event): void {
   else if (works.some(work => work.kind === 'search' && work.state === 'done')) refresh('found')
 }
 
-const Message = ({ title, text }: { title: string; text: string }) => (
+const Message = ({ title, text, children }: { title: string; text: string; children?: ReactNode }) => (
   <main className="scroll">
     <div className="sheetless empty">
       <h1>{title}</h1>
       <p>{text}</p>
+      {children}
     </div>
   </main>
 )
+
+const root = createRoot(document.getElementById('root')!, {
+  onUncaughtError: problem => {
+    console.error(problem)
+    root.render(
+      <Message title="Something broke on this page" text="What you saved is safe.">
+        <Action primary onClick={() => location.reload()}>
+          Load the page again
+        </Action>
+      </Message>,
+    )
+  },
+})
 
 try {
   await enter()

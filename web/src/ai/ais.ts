@@ -31,10 +31,12 @@ export function useAIs() {
     } else show(found)
     return found.programs
   }
-  const choose = (id: string, always: boolean, model?: Model) => {
-    choices.current++
-    show({ use: id, always, programs: withModel(known!.programs, id, model) })
-    void attempt(call('chooseAI', { id, always, model: modelOf(known!)?.id ?? '' }))
+  const choose = async (id: string, always: boolean, model?: Model) => {
+    const turn = ++choices.current
+    const before = known!
+    show({ use: id, always, programs: withModel(before.programs, id, model) })
+    const saved = await attempt(call('chooseAI', { id, always, model: modelOf(known!)?.id ?? '' }))
+    if (!saved && turn === choices.current) show(before)
   }
   useEffect(() => {
     if (!known) void attempt(call('programs', { look: false })).then(quick => quick && !known && show(quick))
