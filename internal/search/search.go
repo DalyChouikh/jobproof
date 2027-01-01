@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -15,6 +14,7 @@ import (
 	"time"
 
 	"github.com/DalyChouikh/jobproof/internal/check"
+	"github.com/DalyChouikh/jobproof/internal/disk"
 	"github.com/DalyChouikh/jobproof/internal/order"
 	"github.com/DalyChouikh/jobproof/internal/posting"
 	"github.com/DalyChouikh/jobproof/internal/source"
@@ -252,7 +252,7 @@ func (s *Search) answerOf(saved []answer, b source.Board) (answer, bool) {
 
 func (s *Search) load() []answer {
 	var out []answer
-	if b, err := os.ReadFile(filepath.Join(s.dir, savedAnswers)); err == nil && json.Unmarshal(b, &out) != nil {
+	if b, err := disk.Read(filepath.Join(s.dir, savedAnswers)); err != nil || json.Unmarshal(b, &out) != nil {
 		return nil
 	}
 	return out
@@ -263,7 +263,7 @@ func (s *Search) save(answers []answer) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(s.dir, savedAnswers), b, 0o600)
+	return disk.Write(filepath.Join(s.dir, savedAnswers), b)
 }
 
 // withoutDoubles keeps the first of the same job on several sites, unless only a later

@@ -4,11 +4,11 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
-	"os"
 	"path/filepath"
 	"slices"
 
 	"github.com/DalyChouikh/jobproof/internal/check"
+	"github.com/DalyChouikh/jobproof/internal/disk"
 	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/setup"
 	"github.com/DalyChouikh/jobproof/internal/wish"
@@ -78,7 +78,7 @@ func (s *server) reader(ai profile.AI) *Reader {
 
 func (s *server) look() Look {
 	var l Look
-	if b, err := os.ReadFile(filepath.Join(s.env.Dir, lookFile)); err == nil {
+	if b, err := disk.Read(filepath.Join(s.env.Dir, lookFile)); err == nil {
 		_ = json.Unmarshal(b, &l)
 	}
 	if !slices.Contains(themes, l.Theme) {
@@ -95,8 +95,5 @@ func (s *server) saveLook(_ context.Context, l Look) (None, error) {
 	if err != nil {
 		return None{}, err
 	}
-	if err := os.MkdirAll(s.env.Dir, 0o700); err != nil {
-		return None{}, err
-	}
-	return None{}, os.WriteFile(filepath.Join(s.env.Dir, lookFile), b, 0o600)
+	return None{}, disk.Write(filepath.Join(s.env.Dir, lookFile), b)
 }
