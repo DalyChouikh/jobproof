@@ -95,12 +95,21 @@ func TestWhatAResumeLeavesOutIsAsked(t *testing.T) {
 	}
 }
 
+// keep saves what a test changed in the profile, as an earlier jobproof would have.
+func keep(t *testing.T, s *Session) {
+	t.Helper()
+	if err := s.Profile().Save(s.Dir()); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestReadingAgainKeepsWhatTheUserSaid(t *testing.T) {
 	s := open(t)
 	p := s.Profile()
 	p.Skills, p.Degree, p.Country = []string{"Go", "Rust"}, "phd", "FR"
 	p.Languages = []profile.Language{{Name: "English", Level: "B1"}}
 	p.Career = []career.Entry{{Kind: career.Project, Title: "Told by hand"}, {Kind: career.Job, Title: "Old line of the same file", File: "latex.pdf"}}
+	keep(t, s)
 	if _, err := s.AnswerText("files", latex); err != nil {
 		t.Fatal(err)
 	}
@@ -242,6 +251,7 @@ func TestReadTheSameFilesAgain(t *testing.T) {
 	if !p.Outdated() {
 		t.Fatal("an older jobproof read it")
 	}
+	keep(t, s)
 	if err := s.ReadAgain(); err != nil {
 		t.Fatal(err)
 	}
@@ -252,6 +262,7 @@ func TestReadTheSameFilesAgain(t *testing.T) {
 		t.Errorf("%v, %+v", err, p.Career)
 	}
 	p.Resumes[0].Reader, p.Resumes[0].Skills = 0, []string{"Actions"}
+	keep(t, s)
 	if err := s.ReadAgain(); err != nil {
 		t.Fatal(err)
 	}
@@ -265,6 +276,7 @@ func TestReadTheSameFilesAgain(t *testing.T) {
 		t.Errorf("%q", p.Skills)
 	}
 	p.Resumes[0].Reader = 0
+	keep(t, s)
 	if err := s.KeepReading(); err != nil || p.Outdated() {
 		t.Error(err)
 	}

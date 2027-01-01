@@ -4,7 +4,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/DalyChouikh/jobproof/internal/ask"
-	"github.com/DalyChouikh/jobproof/internal/profile"
 )
 
 // few asks one or two things on a screen of their own.
@@ -35,18 +34,4 @@ func (f *few) update(msg tea.Msg) tea.Cmd {
 		return leave(f.notice)
 	}
 	return nil
-}
-
-func contactSentence(c profile.Contact) string {
-	if s := joined(c.Name, c.Reach); s != "" {
-		return s
-	}
-	return "Nothing yet. I ask when a letter or a resume needs it."
-}
-
-func sampleSentence(saved string) string {
-	if saved == "" {
-		return "None. With a text of your own, a draft sounds more like you."
-	}
-	return "“" + short(oneLine(saved), nameColumn*4) + "”"
 }

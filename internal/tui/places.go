@@ -66,15 +66,10 @@ func (p *places) press(name string) tea.Cmd {
 	x := p.all[p.rows.at]
 	switch name {
 	case "space", "enter":
-		return change(p.env, func(s *search.Sources) (string, error) {
-			if x.On {
-				return "I leave out " + x.Name + " from now on.", s.Switch(x.Name, false)
-			}
-			return "I look in " + x.Name + " again.", s.Switch(x.Name, true)
-		})
+		return change(p.env, func(s *search.Sources) (string, error) { return s.Turn(x.Name, !x.On) })
 	case "x":
 		if x.Own {
-			return change(p.env, func(s *search.Sources) (string, error) { return "Removed " + x.Name + ".", s.Remove(x.Name) })
+			return change(p.env, func(s *search.Sources) (string, error) { return s.Drop(x.Name) })
 		}
 	case "o":
 		return p.env.visit(x.Link)

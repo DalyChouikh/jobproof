@@ -498,7 +498,11 @@ func (d *Desk) SampleFrom(path string) error {
 	if err != nil {
 		return err
 	}
-	return d.SaveSample(doc.Text)
+	if err := d.SaveSample(doc.Text); err != nil {
+		return err
+	}
+	d.dropCopy(doc.Path)
+	return nil
 }
 
 // Reach is what can stand on top of a letter and a resume: a name, and all the ways to

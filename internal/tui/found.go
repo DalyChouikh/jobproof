@@ -10,12 +10,10 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/DalyChouikh/jobproof/internal/ask"
 	"github.com/DalyChouikh/jobproof/internal/check"
+	"github.com/DalyChouikh/jobproof/internal/sentence"
 	"github.com/DalyChouikh/jobproof/internal/setup"
 )
-
-const mostDropped = 3
 
 // found shows on one page what the resumes say, for a yes before it is saved.
 type found struct {
@@ -24,10 +22,9 @@ type found struct {
 	session *setup.Session
 	unread  []string
 	list    scroll
-	*prompt // asks which AI may read the resume
-	warned  bool
+	consent *asking   // asks which AI may read the resume
+	by      *check.AI // the one that may
 	cancel  context.CancelFunc
-	reading string // the name of the AI
 	wait    spinner.Model
 	news    string
 }
@@ -57,10 +54,9 @@ func (f *found) start() tea.Cmd {
 
 func (f *found) rows() []foundRow {
 	var out []foundRow
-	missing := false
 	for _, w := range f.session.Waiting() {
-		row := foundRow{name: title(w.ID), text: w.Sentence, sign: "✓", style: f.look.good, open: func() tea.Cmd {
-			s, err := newChange(f.look, f.session, w.ID)
+		row := foundRow{name: sentence.Capital(w.ID), text: w.Sentence, sign: "✓", style: f.look.good, open: func() tea.Cmd {
+			s, err := newChange(f.env, f.look, f.session, w.ID)
 			if err != nil {
 				return fail(err)
 			}
@@ -68,82 +64,50 @@ func (f *found) rows() []foundRow {
 		}}
 		if w.Missing != "" {
 			row.sign, row.style, row.text = "?", f.look.unsure, said(w.Missing)
-			missing = true
 		}
 		out = append(out, row)
 	}
-	save := "Everything is right, save it"
-	if missing {
-		save = "The rest is right, save it. Ask me what is missing"
-	}
-	out = append(out, foundRow{text: save, open: f.save})
-	if len(f.installed()) > 0 {
-		out = append(out, foundRow{text: "Something is missing or wrong: let an AI read it too", open: f.askWhich})
-	}
-	if f.finished() {
-		out = append(out, foundRow{text: "None of it. Keep what I have", open: f.refuse})
+	withAI := len(f.env.Desk.Readers(f.session.Profile())) > 0
+	for _, o := range f.session.AskFound(withAI).Options {
+		out = append(out, foundRow{text: o.Label, open: func() tea.Cmd { return f.settle(o.Value) }})
 	}
 	return out
 }
 
-func (f *found) installed() []check.AI {
-	return check.Installed(f.env.Desk.Agents, f.session.Profile().AI.Models)
-}
-
-// finished says that the setup has nothing left to ask, so what isn't saved here is lost.
-func (f *found) finished() bool {
-	q, _, _ := f.session.Next()
-	return q == nil
-}
-
-func (f *found) refuse() tea.Cmd {
-	if err := f.session.Refuse(); err != nil {
-		return fail(err)
+func (f *found) settle(choice string) tea.Cmd {
+	if choice == setup.LetAIRead {
+		f.by = nil
+		f.consent = new(newAsking(f.look, f.env.Desk.AskToRead(f.session.Profile(), func(ai check.AI) { f.by = &ai })...))
+		return nil
 	}
-	return leave("Nothing has changed.")
-}
-
-func (f *found) save() tea.Cmd {
-	if err := f.session.ConfirmAll(); err != nil {
-		return fail(err)
-	}
-	return leave("Saved.")
-}
-
-func keepItHere() []ask.Option {
-	return []ask.Option{{Value: ask.No, Label: "No, keep the resume on this computer"}}
-}
-
-func (f *found) askWhich() tea.Cmd {
-	options := keepItHere()
-	for _, a := range f.installed() {
-		options = append(options, ask.Option{Value: a.ID(), Label: "Yes, " + a.Label()})
-	}
-	f.prompt = newPrompt(f.look, &ask.Field{
-		Ask: "May an AI read your resume?", Options: options,
-		Hint: "Its whole text, with your name and contact details, goes to that AI under your own account. I check each answer against the file, and drop what isn't in it word for word.",
-	})
-	f.warned = false
-	return nil
-}
-
-func (f *found) read(id string) tea.Cmd {
-	agent, err := check.Choose(f.env.Desk.Agents, id, f.session.Profile().AI.Models)
+	done, err := f.session.Settle(choice)
 	if err != nil {
 		return fail(err)
 	}
-	if agent.Caution() != "" && !f.warned {
-		f.warned = true
-		f.prompt = newPrompt(f.look, &ask.Field{
-			Ask: "Let " + agent.Label() + " read your resume?", Hint: agent.Caution(),
-			Options: append(keepItHere(), ask.Option{Value: id, Label: "Yes, go on"}),
-		})
-		return nil
+	return leave(done)
+}
+
+func (f *found) choose(msg tea.Msg) tea.Cmd {
+	finished, back, err := f.consent.answer(msg)
+	switch {
+	case err != nil:
+		return fail(err)
+	case back:
+		f.consent = nil
+	case finished:
+		f.consent = nil
+		if f.by != nil {
+			return f.read()
+		}
 	}
+	return nil
+}
+
+func (f *found) read() tea.Cmd {
 	ctx, cancel := context.WithCancel(context.Background())
-	f.cancel, f.reading = cancel, agent.Label()
+	f.cancel = cancel
 	return tea.Batch(f.wait.Tick, func() tea.Msg {
-		second, err := f.session.ReadWith(ctx, agent)
+		second, err := f.session.ReadWith(ctx, f.by)
 		return secondMsg{f, second, err}
 	})
 }
@@ -161,11 +125,7 @@ func (f *found) finish(msg secondMsg) tea.Cmd {
 	if err := f.session.Take(msg.second); err != nil {
 		return fail(err)
 	}
-	f.unread, f.list = nil, scroll{at: len(f.session.Waiting())}
-	f.news = msg.second.By + " read it too."
-	if n := len(msg.second.Dropped); n > 0 {
-		f.news += fmt.Sprintf(" I dropped %d of its claims, because these words aren't in the file: %s.", n, strings.TrimRight(strings.Join(msg.second.Dropped[:min(n, mostDropped)], "; "), "."))
-	}
+	f.unread, f.list, f.news = nil, scroll{at: len(f.session.Waiting())}, msg.second.News()
 	return nil
 }
 
@@ -190,7 +150,7 @@ func (f *found) update(msg tea.Msg) tea.Cmd {
 		}
 		return nil
 	}
-	if f.prompt != nil {
+	if f.consent != nil {
 		return f.choose(msg)
 	}
 	press, ok := msg.(tea.KeyPressMsg)
@@ -206,42 +166,23 @@ func (f *found) update(msg tea.Msg) tea.Cmd {
 	case "enter":
 		return rows[min(f.list.at, len(rows)-1)].open()
 	case "esc":
-		if f.finished() {
-			return leave("Nothing saved yet. I show you this again the next time you start jobproof.")
-		}
-		return leave("Nothing saved yet. I'll ask you, with these answers filled in.")
+		return leave(f.session.Postponed())
 	}
 	return nil
-}
-
-func (f *found) choose(msg tea.Msg) tea.Cmd {
-	if isEscape(msg) {
-		f.prompt = nil
-		return nil
-	}
-	values, done := f.prompt.update(msg)
-	if !done {
-		return nil
-	}
-	f.prompt = nil
-	if values[0] == ask.No {
-		return nil
-	}
-	return f.read(values[0])
 }
 
 func (f *found) keys() []key.Binding {
 	switch {
 	case f.cancel != nil:
 		return []key.Binding{bind("esc", "stop", "esc")}
-	case f.prompt != nil:
-		return append(f.prompt.keys(), bind("esc", "back", "esc"))
+	case f.consent != nil:
+		return f.consent.keys()
 	}
 	does, out := "change it", "ask me one by one"
 	if f.list.at >= len(f.session.Waiting()) {
 		does = "choose"
 	}
-	if f.finished() {
+	if f.session.Finished() {
 		out = "later"
 	}
 	return []key.Binding{bind("↑↓", "move", "up", "down"), bind("enter", does, "enter"), bind("esc", out, "esc")}
@@ -250,9 +191,9 @@ func (f *found) keys() []key.Binding {
 func (f *found) view(width, height int) string {
 	switch {
 	case f.cancel != nil:
-		return f.look.chosen.Render(f.wait.View()) + " " + f.reading + " is reading your resume…\n\n" + f.look.dim.Width(width).Render("This can take a minute. I check every answer against the file.")
-	case f.prompt != nil:
-		return f.prompt.view(width, height)
+		return f.look.chosen.Render(f.wait.View()) + " " + f.by.Label() + " is reading your resume…\n\n" + f.look.dim.Width(width).Render("This can take a minute. I check every answer against the file.")
+	case f.consent != nil:
+		return f.consent.view(width, height)
 	}
 	head := f.look.title.Render("Here is what I found") + "\n" + f.look.hint("All of it comes from your files. Nothing is saved yet.", width) + "\n"
 	rows := f.rows()
@@ -294,5 +235,3 @@ func (f *found) foot(r foundRow, width int) string {
 	}
 	return strings.Join(notes, "\n")
 }
-
-func title(id string) string { return strings.ToUpper(id[:1]) + id[1:] }

@@ -214,18 +214,31 @@ type Session struct {
 
 // Open continues the setup in dir, or starts it.
 func Open(dir string, now time.Time) (*Session, error) {
-	p, err := profile.Load(dir)
-	if err != nil && !errors.Is(err, profile.ErrNone) {
+	s := &Session{dir: dir, now: now}
+	if err := s.read(); err != nil {
 		return nil, err
 	}
-	s := &Session{dir: dir, now: now, p: p}
-	b, err := os.ReadFile(s.path())
-	if err == nil {
-		if err := json.Unmarshal(b, &s.state); err != nil {
-			return nil, fmt.Errorf("setup.json can't be read, delete it to start the setup again: %w", err)
+	return s, nil
+}
+
+// read comes before every change, because the page and the terminal can be open together,
+// and a later save would bring older answers back.
+func (s *Session) read() error {
+	p, err := profile.Load(s.dir)
+	if err != nil && !errors.Is(err, profile.ErrNone) {
+		return err
+	}
+	var now state
+	if b, err := os.ReadFile(s.path()); err == nil {
+		if err := json.Unmarshal(b, &now); err != nil {
+			return fmt.Errorf("setup.json can't be read, delete it to start the setup again: %w", err)
 		}
 	}
-	return s, nil
+	if s.p == nil {
+		s.p = p
+	}
+	*s.p, s.state = *p, now
+	return nil
 }
 
 func (s *Session) path() string { return filepath.Join(s.dir, "setup.json") }

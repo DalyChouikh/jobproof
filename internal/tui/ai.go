@@ -31,14 +31,3 @@ func (r *reader) quit() {
 func newChooser(env Env, l *look, saved profile.AI) *few {
 	return newFew(l, "Saved. You can change it in your profile.", check.AskAI(env.Desk.Agents, saved, env.Desk.SaveAI)...)
 }
-
-func aiSentence(agents []check.Agent, ai profile.AI) string {
-	switch name := check.LabelOf(agents, ai); {
-	case ai.Use == "":
-		return "Nobody, only quick checks."
-	case ai.Always:
-		return name + " reads every job you check."
-	default:
-		return name + " reads a job when you press a."
-	}
-}
