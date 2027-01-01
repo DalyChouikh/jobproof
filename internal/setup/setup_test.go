@@ -138,7 +138,7 @@ func TestAgentValuesAreChecked(t *testing.T) {
 		"home":      `{"country":"Atlantis","work_in":["TN"]}`,
 		"timing":    `{"from":"2027-13","to":"2027-14","min_months":4}`,
 		"languages": `{"languages":[{"name":"French","level":"so-so"}]}`,
-		"areas":     `{"choices":["poetry"]}`,
+		"areas":     `{"choices":["backend","x"]}`,
 		"places":    `{"places":["Germany"],"why":"extra field"}`,
 		"office":    `{"choice":"6"}`,
 		"pay":       `{"least":1500,"currency":"EUR"}`,

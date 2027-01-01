@@ -78,7 +78,7 @@ func (i *interview) goOn() tea.Cmd {
 	case i.Found():
 		return open(newFound(i.env, i.look, i.session))
 	case i.one:
-		return leave("Saved.")
+		return leave(i.Goodbye())
 	}
 	done := "All set. Press c to check a job."
 	if limits := setup.Limits(i.session.Profile()); limits != "" {
@@ -99,6 +99,8 @@ func (i *interview) update(msg tea.Msg) tea.Cmd {
 			return nil
 		case i.Back():
 			return i.goOn()
+		case i.one:
+			return leave(i.Goodbye())
 		}
 		return leave("")
 	}

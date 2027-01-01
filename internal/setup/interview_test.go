@@ -1,7 +1,6 @@
 package setup
 
 import (
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -145,27 +144,6 @@ func TestAChangeKeepsWhatAnotherWindowSaved(t *testing.T) {
 		t.Errorf("%+v", p)
 	}
 	asks(t, second, "How many days a week could you work in the office?")
-}
-
-func TestKeepsTheResumeThatWasMoved(t *testing.T) {
-	s := open(t)
-	s.p.Resumes = []profile.Resume{{Name: "CV Backend.pdf", Path: filepath.Join(t.TempDir(), "CV Backend.pdf"), Skills: []string{"Go"}}}
-	if err := s.p.Save(s.dir); err != nil {
-		t.Fatal(err)
-	}
-	i, err := s.Review("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	asks(t, i, "Which resume should I use?")
-	if f := i.Field(); f.Options[0].Label != "Keep CV Backend.pdf" || !slices.Equal(f.Picked, []string{f.Options[0].Value}) {
-		t.Errorf("%+v", f)
-	}
-	take(t, i, keepFiles)
-	asks(t, i, "What are you looking for?")
-	if kept := s.Profile().Resumes; len(kept) != 1 || !slices.Equal(kept[0].Skills, []string{"Go"}) {
-		t.Errorf("%+v", kept)
-	}
 }
 
 func TestReviewAsksEverythingAgain(t *testing.T) {

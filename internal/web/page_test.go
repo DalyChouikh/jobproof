@@ -40,11 +40,12 @@ const longestStep = time.Minute // on a slow computer
 
 // window is a real browser with the page of a running jobproof.
 type window struct {
-	t       *testing.T
-	ctx     context.Context
-	done    chan error // what Run returned
-	stop    context.CancelFunc
-	mayFail atomic.Bool
+	t    *testing.T
+	ctx  context.Context
+	done chan error // what Run returned
+	stop context.CancelFunc
+
+	mayFail, mayBreak atomic.Bool
 }
 
 type size struct {
@@ -94,7 +95,7 @@ func (w *window) listen(said iter.Seq2[chromedp.ConsoleMessage, error]) {
 		if err != nil {
 			return
 		}
-		if w.mayFail.Load() && failedCall.MatchString(message.Text) {
+		if w.mayBreak.Load() || w.mayFail.Load() && failedCall.MatchString(message.Text) {
 			continue
 		}
 		if message.IsException() || message.Type == "error" {
@@ -511,9 +512,15 @@ const part = ".part" // of the profile
 
 func (w *window) giveResume() {
 	w.t.Helper()
-	path, err := filepath.Abs(resumeFile)
-	w.must(nil, err)
 	w.press("I'll show you the file")
+	w.choose(resumeFile)
+}
+
+// choose gives a file to the question on the screen.
+func (w *window) choose(file string) {
+	w.t.Helper()
+	path, err := filepath.Abs(file)
+	w.must(nil, err)
 	w.do(chromedp.SetUploadFiles(chromedp.CSS("input[type=file]"), []string{path}, chromedp.NodeReady))
 	w.reads(filepath.Base(path))
 	w.press("Continue")
@@ -567,8 +574,8 @@ func TestGoesThroughTheSetupAgain(t *testing.T) {
 	w.press("Go through the setup again")
 	w.expect(".asking .ends", "Your answers are filled in already.")
 	w.press("Start")
-	w.expect(".asking .field", "Which resume should I use?")
-	w.press("Keep CV Backend.pdf")
+	w.expect(".asking .field", "Your resumes")
+	w.press("Continue")
 	w.expect(".asking .field", "What are you looking for?")
 	w.press("A first job")
 	w.expect(".asking .field", "Which kinds of work do you want?")
@@ -665,6 +672,88 @@ func TestChangesTheProfile(t *testing.T) {
 	w.expect("[aria-label='Job sites']", newHost)
 }
 
+func TestKeepsTheResumesInOneList(t *testing.T) {
+	t.Parallel()
+	w := openWindow(t, size{1280, 800, false})
+	w.press("Profile")
+	w.press("Resumes and letters")
+	w.press("Resumes3 files")
+	w.expect(".sheet .field", "Your resumes")
+	w.press("CV.pdf")
+	w.expect(".sheet .field", "Which kind of work is CV.pdf for?")
+	w.press("Data")
+	w.expect(".sheet .options", "CV.pdf Data")
+	w.press("CV Backend.pdf")
+	w.press("Remove")
+	w.expect(".sheet .field", "Your own file stays where it is.")
+	w.press("No, keep it")
+	w.press("CV Backend.pdf")
+	w.press("Remove")
+	w.press("Yes, remove it")
+	w.expect(".sheet .field", "Your resumes")
+	if w.is("document.querySelector('.sheet .options').innerText.includes('CV Backend.pdf')") {
+		t.Error("the removed resume is still in the list")
+	}
+	w.press("Close")
+	w.expect(part, "2 files")
+	w.press("Resumes2 files")
+	w.press("Done")
+	w.do(chromedp.WaitNotPresent(chromedp.CSS(".sheet")))
+	if w.is("document.querySelector('.notes').innerText.includes('Saved.')") {
+		t.Error("says that it saved something, and nothing was changed")
+	}
+	w.press("Resumes2 files")
+	w.press("Add a file")
+	w.choose(resumeFile)
+	w.expect(".asking h2", "Here is what I found")
+	w.press("Keep what I have")
+	w.expect(part, "3 files")
+}
+
+func TestTheHighlightStaysOnItsRow(t *testing.T) {
+	t.Parallel()
+	w := openWindow(t, size{1280, 420, false})
+	w.press("Profile")
+	w.hover("Days in the office")
+	w.do(chromedp.Evaluate[chromedp.Void]("document.querySelector('.scroll').scrollBy(0, 70)"))
+	w.settle()
+	if off := asked(w, chromedp.Evaluate[string]("watcher.astray()")); off != "" {
+		t.Error(off)
+	}
+}
+
+func TestSaysWhenThePageBreaks(t *testing.T) {
+	t.Parallel()
+	w := openWindow(t, size{1280, 800, false})
+	w.mayBreak.Store(true)
+	w.do(chromedp.Evaluate[chromedp.Void](`{
+		const { fetch } = window
+		window.fetch = (...request) => request[0] === '/api/places' ? Promise.resolve(Response.json({})) : fetch(...request)
+	}`))
+	w.press("Profile")
+	w.press("Job sites")
+	w.expect("h1", "Something broke on this page")
+	w.press("Load the page again")
+	w.do(chromedp.WaitVisible(chromedp.CSS(".tabs")))
+}
+
+func TestTakesBackAModelThatIsNotSaved(t *testing.T) {
+	t.Parallel()
+	w := openWindow(t, size{1280, 800, false})
+	w.press("Profile")
+	w.press("AI")
+	w.press("Invented AI")
+	w.expect(".chosen", "Big 2")
+	w.do(chromedp.Evaluate[chromedp.Void](`{
+		const { fetch } = window
+		window.fetch = (...request) => request[0] === '/api/chooseAI' ? Promise.resolve(Response.json({ error: 'The disk is full.' }, { status: 400 })) : fetch(...request)
+	}`))
+	w.press("Big 2")
+	w.press("Small 1")
+	w.expect(".notes", "The disk is full.")
+	w.expect(".chosen", "Big 2")
+}
+
 func TestPicksAnAI(t *testing.T) {
 	t.Parallel()
 	w := openWindow(t, size{1280, 800, false})
@@ -673,6 +762,18 @@ func TestPicksAnAI(t *testing.T) {
 	w.expect(part, "Not signed in")
 	w.press("Invented AI")
 	w.press("Big 2")
+	rows := "document.querySelectorAll('[role=option]').length === "
+	if !w.is(rows + "6") {
+		t.Error("the first page doesn't hold six models")
+	}
+	bottom := "document.querySelector('.turn > .ends').offsetTop - document.querySelector('.turn').offsetTop"
+	before := asked(w, chromedp.Evaluate[float64](bottom))
+	w.press("Page 2")
+	if now := asked(w, chromedp.Evaluate[float64](bottom)); !w.is(rows+"3") || math.Abs(now-before) > 1 {
+		t.Errorf("the last page moves the buttons from %.0f to %.0f", before, now)
+	}
+	w.do(chromedp.Focus(chromedp.CSS("[role=combobox]")))
+	w.searchKeepsTheButtons("big 1", "Big 1.9")
 	w.press("Small 1")
 	w.press("After every check")
 	w.press("Test it")
@@ -1090,6 +1191,17 @@ func TestDesignRulesOfTheProfile(t *testing.T) {
 			w.press("Back")
 			w.press("Third AI")
 			w.checkRules("how to add an AI", s.touch)
+			w.openPart("Resumes and letters")
+			w.press("Resumes3 files")
+			w.checkRules("the resumes", s.touch)
+			w.press("CV.pdf")
+			w.checkRules("one resume", s.touch)
+			w.press("Remove")
+			w.checkRules("a resume goes", s.touch)
+			w.press("Close")
+			w.openPart("The job you want")
+			w.press("Kinds of work")
+			w.checkRules("kinds of work", s.touch)
 		})
 	}
 }

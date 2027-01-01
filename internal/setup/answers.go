@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/DalyChouikh/jobproof/internal/document"
 	"github.com/DalyChouikh/jobproof/internal/place"
@@ -101,12 +102,42 @@ func (a *choice) check() error {
 	if len(list) == 0 || list[0] == "" {
 		return errors.New("no option was picked")
 	}
+	var own []string
 	for _, v := range list {
-		if a.q.label(v) == "" {
+		if a.q.offers(v) {
+			own = union(own, []string{v})
+			continue
+		}
+		if !a.q.Add {
 			return fmt.Errorf("%q isn't one of the options", v)
 		}
+		area, err := ownArea(v)
+		if err != nil {
+			return err
+		}
+		own = union(own, []string{area})
+	}
+	if a.q.Add {
+		a.Choices = own
 	}
 	return nil
+}
+
+const longestArea = 40 // characters
+
+// ownArea is the kind of work that the user's words name, or else the words.
+func ownArea(words string) (string, error) {
+	words = strings.Join(strings.Fields(words), " ")
+	if area := terms.AreaNamed(words); area != "" {
+		return area, nil
+	}
+	if strings.EqualFold(words, terms.AreaLabel(generalArea)) {
+		return generalArea, nil
+	}
+	if n := utf8.RuneCountInString(words); n < 2 || n > longestArea {
+		return "", fmt.Errorf("%q isn't a kind of work. Use the few words that a job title would use", words)
+	}
+	return words, nil
 }
 
 func (a *choice) sentence() string {
@@ -569,14 +600,16 @@ func (a *never) check() error {
 			areas = append(areas, id)
 		}
 	}
-	if a.Areas = areas; len(a.wanted) > 0 && len(without(a.wanted, areas)) == 0 {
+	if a.Areas = areas; len(a.wanted) > 0 && len(without(without(a.wanted, areas), a.Words)) == 0 {
 		return errors.New("that's all you look for. Change the kinds of work you want first")
 	}
 	return nil
 }
 
 func without(list, out []string) []string {
-	return slices.DeleteFunc(slices.Clone(list), func(x string) bool { return slices.Contains(out, x) })
+	return slices.DeleteFunc(slices.Clone(list), func(x string) bool {
+		return slices.ContainsFunc(out, func(y string) bool { return strings.EqualFold(x, y) })
+	})
 }
 
 func (a *never) sentence() string {
@@ -601,5 +634,5 @@ func (a *never) sentence() string {
 
 func (a *never) save(p *profile.Profile) {
 	p.Rules.NeverUnpaid, p.Rules.Never, p.Rules.NeverAreas = a.Unpaid, a.Words, a.Areas
-	p.Areas = without(p.Areas, a.Areas)
+	p.Areas = without(without(p.Areas, a.Areas), a.Words)
 }

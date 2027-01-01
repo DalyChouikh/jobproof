@@ -12,11 +12,8 @@ import (
 
 	"github.com/DalyChouikh/jobproof/internal/document"
 	"github.com/DalyChouikh/jobproof/internal/profile"
+	"github.com/DalyChouikh/jobproof/internal/setup"
 )
-
-const copiesFolder = "resumes"
-
-func (d *Desk) copies() string { return filepath.Join(d.Dir, copiesFolder) }
 
 // KeepCopy takes a file from a page, which never tells where the file is. A resume is read
 // again later, so it has to stay. A copy with the same name is replaced only when it's
@@ -32,12 +29,12 @@ func (d *Desk) KeepCopy(name string, content []byte, fresh []string) (path strin
 	if err != nil && !errors.Is(err, profile.ErrNone) {
 		return "", err
 	}
-	if err := os.MkdirAll(d.copies(), 0o700); err != nil {
+	if err := os.MkdirAll(setup.CopiesIn(d.Dir), 0o700); err != nil {
 		return "", err
 	}
 	number := ""
 	for n := 2; ; n++ {
-		path = filepath.Join(d.copies(), string(stem[:min(len(stem), longestName)])+number+ext)
+		path = filepath.Join(setup.CopiesIn(d.Dir), string(stem[:min(len(stem), longestName)])+number+ext)
 		old, err := os.ReadFile(path)
 		if errors.Is(err, fs.ErrNotExist) || bytes.Equal(old, content) || !slices.Contains(fresh, path) && !isResume(p, path) {
 			break
@@ -61,7 +58,7 @@ func isResume(p *profile.Profile, path string) bool {
 // dropCopy forgets a copy that was needed once.
 func (d *Desk) dropCopy(path string) {
 	p, err := profile.Load(d.Dir)
-	if (err == nil || errors.Is(err, profile.ErrNone)) && filepath.Dir(path) == d.copies() && !isResume(p, path) {
+	if (err == nil || errors.Is(err, profile.ErrNone)) && filepath.Dir(path) == setup.CopiesIn(d.Dir) && !isResume(p, path) {
 		_ = os.Remove(path)
 	}
 }

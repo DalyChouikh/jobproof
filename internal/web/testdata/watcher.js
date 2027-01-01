@@ -73,6 +73,18 @@ window.watcher = (() => {
     return button.contains(hit) ? at : { problem: `${name} lies under ${hit?.className || hit?.textContent}` }
   }
 
+  let pointer = { x: 0, y: 0 }
+  addEventListener('mousemove', ({ clientX: x, clientY: y }) => (pointer = { x, y }), true)
+
+  /** Says where the highlight lies when that isn't the row under the pointer. */
+  function astray() {
+    const row = boxOf(document.elementFromPoint(pointer.x, pointer.y).closest('button, label, a, [role=option]'))
+    const glides = all('.glide[data-on]').map(boxOf)
+    const lies = glides.some(({ top, bottom }) => Math.abs(top - row.top) <= 1 && Math.abs(bottom - row.bottom) <= 1)
+    const places = glides.map(({ top, bottom }) => `${top} to ${bottom}`).join(', ')
+    return lies ? '' : `the highlight lies at ${places || 'no place'}, and the row at ${row.top} to ${row.bottom}`
+  }
+
   /** Where the first line of a button's text is, as left, top, width and height. */
   async function words(name) {
     const { problem, x, y } = await find(name)
@@ -166,6 +178,8 @@ window.watcher = (() => {
     }
     const out = inside.find(one => boxOf(one).left < left - 1 || boxOf(one).right > right + 1)
     if (out) yield `“${nameOf(out).slice(0, 32)}” sticks out`
+    const [title, question] = ['header h3', '.about label'].map(part => box.querySelector(part)).map(one => one && boxOf(one).left)
+    if (title && question && Math.abs(title - question) > 1) yield 'the title doesn’t stand above its question'
   }
 
   function* broken(element, smallest) {
@@ -219,5 +233,5 @@ window.watcher = (() => {
     return [...found]
   }
 
-  return { still, reads, find, words, reached, rules }
+  return { astray, still, reads, find, words, reached, rules }
 })()

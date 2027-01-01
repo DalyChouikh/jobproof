@@ -98,19 +98,16 @@ func (a *files) brief() string {
 	for _, f := range a.found {
 		names = append(names, f.Name())
 	}
-	return few(names)
+	if len(names) > 1 {
+		return fmt.Sprintf("%d files", len(names))
+	}
+	return strings.Join(names, "")
 }
 
 func (a *resumes) brief() string {
 	var areas []string
 	for _, r := range a.Resumes {
-		label := terms.AreaLabel(r.Area)
-		if r.Area == generalArea {
-			label = "Any job"
-		}
-		if !slices.Contains(areas, label) {
-			areas = append(areas, label)
-		}
+		areas = union(areas, []string{areaName(r.Area)})
 	}
 	return few(areas)
 }

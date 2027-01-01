@@ -187,7 +187,7 @@ func (s *server) change(_ context.Context, in ToldID) (Talk, error) {
 	if err != nil {
 		return Talk{}, err
 	}
-	return s.talks.begin(i, says("Saved."), s.changed), nil
+	return s.talks.begin(i, i.Goodbye, s.changed), nil
 }
 
 func (s *server) folderAt(_ context.Context, in Path) (document.Folder, error) {

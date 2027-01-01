@@ -16,6 +16,7 @@ type Interview struct {
 	opened  string // the question that greets the user
 	field   *ask.Field
 	found   bool
+	saves   int
 }
 
 // Interview has no field when every question is answered.
@@ -30,13 +31,26 @@ func (s *Session) Interview() (*Interview, error) {
 // Review asks the questions after this one again, with the saved answers picked. Without an
 // ID, it starts at the first.
 func (s *Session) Review(after string) (*Interview, error) {
-	list := s.Questions()
-	at := slices.IndexFunc(list, func(q *Question) bool { return q.ID == after }) + 1
 	i := &Interview{session: s, again: true}
+	list := i.questions()
+	at := slices.IndexFunc(list, func(q *Question) bool { return q.ID == after }) + 1
 	if at == len(list) {
 		return i, nil
 	}
 	return i, i.ask(list[at].ID)
+}
+
+// Shown are the questions whose answers the user can look at and change. What each resume
+// is for stands in the list of resumes.
+func (s *Session) Shown() []*Question {
+	return slices.DeleteFunc(s.Questions(), func(q *Question) bool { return q.ID == eachResume })
+}
+
+func (i *Interview) questions() []*Question {
+	if i.again {
+		return i.session.Shown()
+	}
+	return i.session.Questions()
 }
 
 // Change asks one question again. The old answer stays until the new one is saved.
@@ -67,7 +81,7 @@ func (i *Interview) following() *Question {
 		q, _, _ := i.session.Next()
 		return q
 	}
-	list := i.session.Questions()
+	list := i.questions()
 	if at := i.place(list) + 1; at < len(list) {
 		return list[at]
 	}
@@ -112,12 +126,32 @@ func (i *Interview) save() error {
 		}
 		return err
 	}
-	i.found = i.guide.Question().Kind == File && len(i.session.Waiting()) > 0
-	if i.found || i.one {
+	if !i.guide.same {
+		i.saves++
+	}
+	i.found = i.guide.read && len(i.session.Waiting()) > 0
+	switch {
+	case i.found:
+		i.field = nil
+		return nil
+	case i.guide.Stays() && i.place(i.session.Questions()) >= 0:
+		return i.ask(i.Asked())
+	case i.one:
 		i.field = nil
 		return nil
 	}
 	return i.Continue()
+}
+
+// Saves counts the answers that changed something so far.
+func (i *Interview) Saves() int { return i.saves }
+
+// Goodbye is empty when nothing was changed.
+func (i *Interview) Goodbye() string {
+	if i.saves == 0 {
+		return ""
+	}
+	return "Saved."
 }
 
 // Back returns false when nothing was asked before.
@@ -132,7 +166,7 @@ func (i *Interview) Back() bool {
 func (i *Interview) First() bool { return len(i.guide.got) == 0 && i.before() == nil }
 
 func (i *Interview) before() *Question {
-	list := i.session.Questions()
+	list := i.questions()
 	if at := i.place(list); at > 0 && !i.one {
 		return list[at-1]
 	}
@@ -167,7 +201,7 @@ func (i *Interview) Stages() []Stage {
 		return nil
 	}
 	var out []Stage
-	list := i.session.Questions()
+	list := i.questions()
 	here := i.place(list)
 	if i.field == nil && !i.found {
 		here = len(list)

@@ -10,6 +10,8 @@ import { Trouble, Turn, useTrouble } from '../ui/turn'
 import { useAIs } from './ais'
 import { Steps } from './steps'
 
+const modelsPerPage = 6
+
 const times = [
   { value: 'asked', label: 'When I ask' },
   { value: 'always', label: 'After every check' },
@@ -110,7 +112,16 @@ export function AIChoice({ children, needed, ends }: AIChoiceProps) {
       choose(id, always, { id: value!, name: nameIn(label), usual: false })
       leave()
     }
-    return <Question key="model" field={askModel!} find={findIn(askModel!.options!)} onAnswer={pick} onBack={leave} />
+    return (
+      <Question
+        key="model"
+        field={askModel!}
+        find={findIn(askModel!.options!)}
+        perPage={modelsPerPage}
+        onAnswer={pick}
+        onBack={leave}
+      />
+    )
   }
   const open = (program: AIProgram) => {
     if (program.state === 'signed_out') setInside({ id: program.id, part: 'steps' })

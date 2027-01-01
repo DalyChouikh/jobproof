@@ -11,7 +11,17 @@ import (
 type Option struct {
 	Value string `json:"value"`
 	Label string `json:"label"`
+	Act   Act    `json:"act,omitempty"`
 }
+
+// Act is what an option does when it isn't one of the things to choose from.
+type Act string
+
+const (
+	Adds    Act = "add"
+	Removes Act = "remove"
+	Ends    Act = "end"
+)
 
 // Input is what a typed answer looks like.
 type Input string

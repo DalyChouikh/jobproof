@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
-import type { Field } from '../api'
+import type { Act, Field } from '../api'
 import { FilePicker, FolderPicker } from './files'
 import { Answers, Choices, type EditorProps, type Find } from './options'
 import { Action } from './parts'
@@ -28,15 +28,18 @@ function TextField({ id, field, values, onChange }: EditorProps) {
 interface FieldProps extends Omit<EditorProps, 'id'> {
   /** The answer is given as soon as something is chosen. */
   atOnce?: boolean
+  /** How many options a page has. Without it, a long list scrolls. */
+  perPage?: number
 }
 
-function Editor({ atOnce, ...props }: FieldProps & { id: string }) {
+function Editor({ atOnce, perPage, ...props }: FieldProps & { id: string }) {
   const { field, find, values, onChange } = props
   const options = field.options ?? []
   if (field.input === 'file') return <FilePicker {...props} />
   if (field.input === 'folder') return <FolderPicker {...props} />
   if (isTyped(field)) return <TextField {...props} />
-  if (find && isSearched(field)) return <Picker {...props} find={find} />
+  if (find && (isSearched(field) || (perPage && options.length > perPage)))
+    return <Picker {...props} find={find} perPage={perPage} />
   const List = atOnce ? Answers : Choices
   return <List options={options} many={field.many} values={values} onChange={onChange} />
 }
@@ -109,7 +112,7 @@ export function Form({ fields, children, done, trouble, find, onType, onDone, on
   )
 }
 
-interface QuestionProps extends Pick<FormProps, 'children'> {
+interface QuestionProps extends Pick<FormProps, 'children'>, Pick<FieldProps, 'perPage'> {
   field: Field
   /** An answer from before can stay as it is. */
   keeps?: boolean
@@ -121,7 +124,8 @@ interface QuestionProps extends Pick<FormProps, 'children'> {
 }
 
 /** One question. When the answer is one of a few, choosing it is enough. */
-export function Question({ field, keeps, children, trouble, find, onType, onAnswer, onBack }: QuestionProps) {
+export function Question(props: QuestionProps) {
+  const { field, keeps, children, trouble, find, perPage, onType, onAnswer, onBack } = props
   if (!isEnough(field)) {
     return (
       <Form
@@ -137,16 +141,23 @@ export function Question({ field, keeps, children, trouble, find, onType, onAnsw
       </Form>
     )
   }
-  const kept = keeps && field.picked?.some(Boolean) ? field.picked : undefined
+  const thatDoes = (wanted: Act) => field.options?.find(({ act }) => act === wanted)
+  const [end, remove] = [thatDoes('end'), thatDoes('remove')]
+  const kept = end ? [end.value] : keeps && field.picked?.some(Boolean) ? field.picked : undefined
   return (
     <Turn
       ends={
         (onBack || kept) && (
           <>
+            {remove && (
+              <Action flat className="apart" icon="bin" onClick={() => onAnswer([remove.value])}>
+                {remove.label}
+              </Action>
+            )}
             {onBack && <Action onClick={onBack}>Back</Action>}
             {kept && (
               <Action primary onClick={() => onAnswer(kept)}>
-                Continue
+                {end && !keeps ? end.label : 'Continue'}
               </Action>
             )}
           </>
@@ -154,7 +165,14 @@ export function Question({ field, keeps, children, trouble, find, onType, onAnsw
       }
     >
       {children}
-      <FieldEditor atOnce field={field} find={find} values={field.picked ?? []} onChange={onAnswer} />
+      <FieldEditor
+        atOnce
+        field={{ ...field, options: field.options?.filter(option => option !== end && option !== remove) }}
+        find={find}
+        perPage={perPage}
+        values={field.picked ?? []}
+        onChange={onAnswer}
+      />
       <Trouble text={trouble} />
     </Turn>
   )

@@ -30,6 +30,7 @@ var values = map[reflect.Type][]string{
 	reflect.TypeFor[Kind]():            named(kinds),
 	reflect.TypeFor[Making]():          named(makings()),
 	reflect.TypeFor[ask.Input]():       {string(ask.Line), string(ask.Box), string(ask.Pages), string(ask.File), string(ask.Folder)},
+	reflect.TypeFor[ask.Act]():         {string(ask.Adds), string(ask.Removes), string(ask.Ends)},
 	reflect.TypeFor[Status]():          store.Statuses,
 	reflect.TypeFor[setup.Opening]():   {"", string(setup.OpenQuestions), string(setup.OpenFindings), string(setup.OfferReading)},
 	reflect.TypeFor[sift.Group]():      named(sift.Groups),

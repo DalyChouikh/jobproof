@@ -156,7 +156,11 @@ func (*standIn) Name() string    { return "Invented AI" }
 func (*standIn) Installed() bool { return true }
 func (*standIn) Caution() string { return "It uses your own account." }
 func (*standIn) Models() []check.Model {
-	return []check.Model{{ID: "big-2", Name: "Big 2", About: "For hard questions", Usual: true}, {ID: "small-1", Name: "Small 1", About: "For quick answers"}}
+	models := []check.Model{{ID: "big-2", Name: "Big 2", About: "For hard questions", Usual: true}}
+	for _, id := range strings.Fields("big-1.9 big-1.8 small-1 small-0.9 small-0.8 tiny-3 tiny-2 tiny-1") {
+		models = append(models, check.Model{ID: id, Name: check.NameOf(id), About: "For quick answers"})
+	}
+	return models
 }
 func (*standIn) Setup() check.Setup { return signedOut{}.Setup() }
 func (a *standIn) Look(ctx context.Context) check.Readiness {
@@ -261,7 +265,12 @@ func invented(t *testing.T, wait time.Duration, open ...string) Env {
 		Study: &profile.Study{School: "Tailspin University", Country: "TN", Until: "2027"}, Start: profile.Start{From: "2027-03", To: "2027-03"}, Length: profile.Length{Min: 4, Max: 6},
 		Languages: []profile.Language{{Name: "English", Level: "C1"}, {Name: "French", Level: "C1"}},
 		Skills:    []string{"Go", "Java", "SQL", "Docker", "Kubernetes", "Linux", "TypeScript"}, Rules: profile.DefaultRules(),
-		Resumes: []profile.Resume{{Name: "CV Backend.pdf", Area: "backend", Skills: []string{"Go", "Docker"}}}, Contact: profile.Contact{Name: "Sami Ben Ali", Reach: "sami@example.com"},
+		Resumes: []profile.Resume{
+			{Name: "CV Backend.pdf", Area: "backend", Skills: []string{"Go", "Docker"}},
+			{Name: "Sami Ben Ali, resume for cloud and platform jobs, 2027.pdf", Area: "cloud", Skills: []string{"Kubernetes"}},
+			{Name: "CV.pdf", Area: "general", Skills: []string{"Go"}},
+		},
+		Contact: profile.Contact{Name: "Sami Ben Ali", Reach: "sami@example.com"},
 		Career: []career.Entry{
 			{Kind: career.Job, Title: "Backend intern, Northwind Traders", From: "2026-06", To: "2026-08", Lines: []string{"Built an API in Go for 12 warehouses", "Packed it with Docker, and wrote the tests that run before each release"}},
 			{Kind: career.Project, Title: "Next bus", From: "2025-10", To: "2026-02", Lines: []string{"Wrote a page in TypeScript that shows when the next bus leaves", "Counted how late 40 buses were with SQL"}},

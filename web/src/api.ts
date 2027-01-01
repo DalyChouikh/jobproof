@@ -1,5 +1,8 @@
 // Made by `go test ./internal/web -update` from the types of the program.
 
+export const actValues = ['add', 'remove', 'end'] as const
+export type Act = (typeof actValues)[number]
+
 export const byValues = ['best', 'newest', 'score'] as const
 export type By = (typeof byValues)[number]
 
@@ -318,6 +321,7 @@ export interface None {
 export interface Option {
   value: string
   label: string
+  act?: Act
 }
 
 export interface Order {

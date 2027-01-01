@@ -47,7 +47,7 @@ func (d *Desk) Told(s *setup.Session) ([]Section, error) {
 		answers[line.ID] = line
 	}
 	rows := map[setup.Group][]Told{}
-	for _, q := range s.Questions() {
+	for _, q := range s.Shown() {
 		a := answers[q.ID]
 		rows[q.Group] = append(rows[q.Group], Told{q.ID, q.Name, q.Ask, cmp.Or(a.Sentence, "Nothing"), a.Brief})
 	}

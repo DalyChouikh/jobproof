@@ -27,7 +27,7 @@ func TestChooseAnAI(t *testing.T) {
 	}
 	get[None](v.visitor, "chooseAI", Chosen{"stand-in", "small-1", true})
 	got := get[AIs](v.visitor, "programs", Looking{})
-	if first := got.Programs[0]; got.Use != "stand-in" || !got.Always || first.Model.Name != "Small 1" || len(first.AskModel.Options) != 2 {
+	if first := got.Programs[0]; got.Use != "stand-in" || !got.Always || first.Model.Name != "Small 1" || len(first.AskModel.Options) != 9 {
 		t.Errorf("%+v", got)
 	}
 	if said := get[Said](v.visitor, "tryAI", AIModel{"stand-in", "small-1"}).Text; said != "Invented AI (Small 1) works. It answered in 1 second." {

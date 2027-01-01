@@ -141,7 +141,7 @@ func pickFile(ask func(string) (string, bool), out io.Writer) (string, bool) {
 		fmt.Fprintln(out, "I found no file that is named like a resume.")
 		return ask("Its path, or none: ")
 	}
-	for i, o := range found(list) {
+	for i, o := range found(list, nil) {
 		fmt.Fprintf(out, "  %d  %s\n", i+1, o.Label)
 	}
 	text, ok := ask("Which ones? For example 1, 2: ")

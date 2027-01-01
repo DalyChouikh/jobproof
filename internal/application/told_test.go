@@ -96,7 +96,7 @@ func TestKeepCopy(t *testing.T) {
 	keep := func(name string, content []byte, want string) {
 		t.Helper()
 		path, err := d.KeepCopy(name, content, fresh)
-		if err != nil || filepath.Base(path) != want || filepath.Dir(path) != d.copies() {
+		if err != nil || filepath.Base(path) != want || filepath.Dir(path) != setup.CopiesIn(d.Dir) {
 			t.Fatalf("%s %v, want %s", path, err, want)
 		}
 		fresh = append(fresh, path)
@@ -118,7 +118,7 @@ func TestKeepCopy(t *testing.T) {
 			t.Errorf("kept %s", path)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(d.copies(), "CV.pdf")); err == nil {
+	if _, err := os.Stat(filepath.Join(setup.CopiesIn(d.Dir), "CV.pdf")); err == nil {
 		t.Error("keeps a file that it can't read")
 	}
 

@@ -1,8 +1,9 @@
-import { useRef, useState, type KeyboardEvent } from 'react'
+import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import type { Matches, Option } from '../api'
 import { Icon } from './icon'
 import { takeKey } from './keys'
 import { pickedFirst, toggled, Words, type EditorProps, type Find } from './options'
+import { Pager } from './pager'
 import { Glide, Tick } from './parts'
 
 interface Row extends Option {
@@ -21,14 +22,21 @@ function rowsFor(words: string, matches: Matches, own: string[]): Row[] {
   return rows
 }
 
+interface PickerProps extends EditorProps {
+  find: Find
+  /** Without it, the list scrolls. */
+  perPage?: number
+}
+
 /** A long list with a line to search in it, or to add what isn't there. */
-export function Picker({ id, field, values, onChange, find }: EditorProps & { find: Find }) {
+export function Picker({ id, field, values, onChange, find, perPage = Infinity }: PickerProps) {
   const { options = [], many, add } = field
   const [everything] = useState(() => pickedFirst(field))
   const [added, setAdded] = useState<string[]>([])
   const [words, setWords] = useState('')
   const [matches, setMatches] = useState<Matches>()
   const [at, setAt] = useState(-1)
+  const [page, setPage] = useState(0)
   const [height, setHeight] = useState<number>()
   const list = useRef<HTMLUListElement>(null)
   const newest = useRef(0)
@@ -36,15 +44,25 @@ export function Picker({ id, field, values, onChange, find }: EditorProps & { fi
   const own = [...added, ...everything.filter(row => !options.includes(row)).map(({ value }) => value)]
   const all: Row[] = [...added.map(value => ({ value, label: value })), ...everything]
   const rows = matches ? rowsFor(words, matches, own) : all
+  const pages = Math.max(1, Math.ceil(rows.length / perPage))
+  const start = page && page * perPage
   const rowId = (index: number) => `${id}-${index}`
 
+  const keepHeight = () => height === undefined && setHeight(list.current!.scrollHeight)
+  const turn = (next: number) => {
+    keepHeight()
+    setPage(next)
+    setAt(-1)
+  }
   const search = async (text: string) => {
-    const turn = ++newest.current
-    if (height === undefined) setHeight(list.current!.scrollHeight)
+    const asked = ++newest.current
+    keepHeight()
     setWords(text)
     setAt(-1)
     const found = text.trim() ? await find(text).catch(() => undefined) : undefined
-    if (turn === newest.current) setMatches(found)
+    if (asked !== newest.current) return
+    setMatches(found)
+    setPage(0)
   }
   const take = ({ value, isNew }: Row) => {
     if (!many) return onChange([value])
@@ -58,6 +76,8 @@ export function Picker({ id, field, values, onChange, find }: EditorProps & { fi
   }
   const move = (by: number) => {
     const next = at < 0 && by < 0 ? rows.length - 1 : (at + by + rows.length) % rows.length
+    const onPage = Math.floor(next / perPage)
+    if (onPage !== page) turn(onPage)
     setAt(next)
     list.current?.children[next + 1]?.scrollIntoView({ block: 'nearest' })
   }
@@ -95,16 +115,16 @@ export function Picker({ id, field, values, onChange, find }: EditorProps & { fi
         role="listbox"
         aria-multiselectable={many}
         className="options glides long"
-        style={{ flexBasis: height }}
+        style={{ '--kept': height && `${height}px` } as CSSProperties}
       >
         <Glide />
-        {rows.map((row, index) => (
+        {rows.slice(start, start + perPage).map((row, nth) => (
           <li
             key={row.value}
-            id={rowId(index)}
+            id={rowId(start + nth)}
             role="option"
             aria-selected={values.includes(row.value)}
-            data-at={index === at || undefined}
+            data-at={start + nth === at || undefined}
             onClick={() => take(row)}
           >
             {row.isNew && <Icon name="plus" size={24} />}
@@ -114,6 +134,7 @@ export function Picker({ id, field, values, onChange, find }: EditorProps & { fi
           </li>
         ))}
       </ul>
+      <Pager page={page} pages={pages} always={all.length > perPage} onTurn={turn} />
     </>
   )
 }

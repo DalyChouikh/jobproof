@@ -1,4 +1,4 @@
-import { Action, Glide, useNarrow } from '../ui/parts'
+import { Action, Glide, useNarrow } from './parts'
 
 const around = 1
 
@@ -13,12 +13,14 @@ function near(page: number, pages: number): (number | undefined)[] {
 interface PagerProps {
   page: number
   pages: number
+  /** Also for one page, so that nothing moves when a search finds less. */
+  always?: boolean
   onTurn: (page: number) => void
 }
 
-export function Pager({ page, pages, onTurn }: PagerProps) {
+export function Pager({ page, pages, always, onTurn }: PagerProps) {
   const narrow = useNarrow()
-  if (pages < 2) return null
+  if (pages < 2 && !always) return null
   return (
     <nav className="pager glides" aria-label="Pages">
       <Glide />
