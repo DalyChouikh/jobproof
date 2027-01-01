@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react'
-import type { Kind, Methods, Work } from './api'
+import type { Methods, Work } from './api'
 import { call } from './connection'
 
 type Read = 'start' | 'found' | 'jobs' | 'job' | 'lead'
@@ -81,6 +81,9 @@ const watchWorks = (tell: () => void) => {
   return () => void workWatchers.delete(tell)
 }
 
-export function useWork(kind: Kind): Work | undefined {
-  return useSyncExternalStore(watchWorks, () => works.findLast(work => work.kind === kind))
+export const useWorks = (): Work[] => useSyncExternalStore(watchWorks, () => works)
+
+/** The newest work of this kind. */
+export function useWork(is: (work: Work) => boolean): Work | undefined {
+  return useSyncExternalStore(watchWorks, () => works.findLast(is))
 }

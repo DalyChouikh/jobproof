@@ -79,6 +79,21 @@
   color: var(--soft);
 }
 
+.full,
+.sides .busy,
+.foot .busy {
+  padding: 8px;
+}
+
+.full {
+  display: grid;
+  gap: 8px;
+}
+
+.full .tools {
+  flex-wrap: wrap;
+}
+
 .margin {
   position: absolute;
   width: var(--margin);
@@ -122,7 +137,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0 4px;
-  padding: 0 8px 8px 72px;
+  padding: 0 8px 8px 20px;
 }
 
 .jumps .bare {
@@ -153,17 +168,17 @@
   color: var(--soft);
 }
 
-.more .facts {
+.facts {
   display: grid;
   gap: 12px;
 }
 
-.more .facts > li {
+.facts > li {
   display: grid;
   gap: 4px;
 }
 
-.more .facts > li > span {
+.facts > li > span {
   color: var(--soft);
   overflow-wrap: anywhere;
 }

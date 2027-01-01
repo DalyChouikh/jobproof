@@ -90,7 +90,7 @@ func (s *server) find(context.Context, None) (WorkID, error) {
 	if err != nil {
 		return WorkID{}, err
 	}
-	if id := s.work.running(Searching); id != 0 {
+	if id := s.work.running(Searching, 0); id != 0 {
 		return WorkID{id}, nil
 	}
 	return WorkID{s.work.start(Work{Kind: Searching}, func(ctx context.Context, change func(func(*Work))) error {

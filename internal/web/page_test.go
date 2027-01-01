@@ -101,7 +101,7 @@ func (w *window) do(steps ...chromedp.Action[chromedp.Void]) {
 	w.must(nil, chromedp.Do(ctx, steps...))
 }
 
-func ask[T any](w *window, question chromedp.Action[T]) T {
+func asked[T any](w *window, question chromedp.Action[T]) T {
 	w.t.Helper()
 	ctx, stop := context.WithTimeout(w.ctx, longestStep)
 	defer stop()
@@ -119,7 +119,7 @@ func (w *window) settle() {
 func (w *window) press(name string) {
 	w.t.Helper()
 	w.settle()
-	at := ask(w, chromedp.Evaluate[struct {
+	at := asked(w, chromedp.Evaluate[struct {
 		X, Y    float64
 		Problem string
 	}](fmt.Sprintf("watcher.find(%q)", name), chromedp.EvalAwaitPromise))
@@ -138,18 +138,39 @@ func (w *window) key(key string) {
 
 func (w *window) text(selector string) string {
 	w.t.Helper()
-	return strings.TrimSpace(ask(w, chromedp.Text(chromedp.CSS(selector))))
+	return strings.TrimSpace(asked(w, chromedp.Text(chromedp.CSS(selector))))
 }
 
 func (w *window) is(script string) bool {
 	w.t.Helper()
-	return ask(w, chromedp.Evaluate[bool](script))
+	return asked(w, chromedp.Evaluate[bool](script))
 }
 
 func (w *window) expect(selector, text string) {
 	w.t.Helper()
 	if s := w.text(selector); !strings.Contains(s, text) {
 		w.t.Errorf("%s says %q, want %q", selector, s, text)
+	}
+}
+
+// reads waits for the end of some work, which the user sees as a text.
+func (w *window) reads(text string) {
+	w.t.Helper()
+	w.do(chromedp.Evaluate[chromedp.Void](fmt.Sprintf("watcher.reads(%q)", text), chromedp.EvalAwaitPromise))
+}
+
+// send types into the field that has the focus.
+func (w *window) send(text string) {
+	w.t.Helper()
+	w.key(text)
+	w.key(kb.Enter)
+}
+
+// openChecks shows the verdict, which is folded on a narrow window.
+func (w *window) openChecks() {
+	w.t.Helper()
+	if w.is("!!document.querySelector('.foot .summary[aria-expanded=false]')") {
+		w.press("You can apply")
 	}
 }
 
@@ -182,7 +203,7 @@ func TestFromTheSearchToTheStatus(t *testing.T) {
 	w.press("Set status")
 	w.press("Applied")
 	w.expect(".notes", "Platform Engineering Intern: Applied")
-	w.expect(".bar .tools", "Applied")
+	w.expect(".paper .bar", "Applied")
 	w.press("Undo")
 	w.key(kb.Escape)
 	w.do(chromedp.WaitNotPresent(chromedp.CSS(".paper")))
@@ -218,6 +239,75 @@ func TestFromTheSearchToTheStatus(t *testing.T) {
 	}
 }
 
+func TestChecksAJob(t *testing.T) {
+	t.Parallel()
+	w := openWindow(t, size{1280, 800, false})
+	w.press("Check a job")
+	w.send(newJob)
+	w.reads("I don’t search " + newHost)
+	w.expect(".paper h2", "Go Intern")
+	w.expect(".margin h3", "You can apply")
+
+	w.press("Full check with AI")
+	w.expect(".sheet h3", "Full check with AI")
+	w.press("Invented AI")
+	w.press("Small 1")
+	w.press("Only when")
+	w.reads("Invented AI (Small 1) read the ad, and the rules decided again.")
+	w.expect(".margin", "Full check")
+	w.press("Check again")
+	w.reads("Checked again.")
+	w.expect(".margin", "Full check")
+	w.key(kb.Escape)
+
+	w.press("Check a job")
+	w.send(emptyJob)
+	w.reads("How do you want to go on?")
+	w.press("Paste the text of the job")
+	w.key("Platform Intern at Tailspin. " + strings.Repeat("You write Go, and you speak English. ", 12))
+	w.press("Continue")
+	w.mayFail.Store(true)
+	w.press("I'm not sure")
+	w.press("Check")
+	w.expect(".sheet .trouble", "Type an answer first")
+	w.press("Which company is it?")
+	w.key("Tailspin")
+	w.press("What is the job title?")
+	w.key("Platform Intern")
+	w.press("Check")
+	w.expect(".paper h2", "Platform Intern")
+	w.expect(".paper", "Tailspin")
+	w.key(kb.Escape)
+
+	w.press("My jobs")
+	w.expect("h1", "My jobs")
+	w.expect(".shelf", "Go Intern")
+	w.expect(".shelf", "Platform Intern")
+	w.press("Profile")
+	w.expect("[aria-label=AI]", "Invented AI (Small 1) reads a job when you ask for it.")
+}
+
+func TestAddsTheSiteOfAJob(t *testing.T) {
+	t.Parallel()
+	w := openWindow(t, size{390, 844, true})
+	offered := "I don’t search " + newHost
+	w.press("Check a job")
+	w.send(newJob)
+	w.reads(offered)
+	w.press("Search it too")
+	w.reads("What is this site?")
+	w.expect(".sheet", "3 jobs are on "+newHost)
+	w.press("A job board")
+	w.reads("I look for jobs on " + newHost + " from now on.")
+	w.key(kb.Escape)
+	w.press("Check a job")
+	w.send(newJob)
+	w.expect(".paper h2", "Go Intern")
+	if w.is(fmt.Sprintf("document.body.innerText.includes(%q)", offered)) {
+		t.Error("offers a site that it searches already")
+	}
+}
+
 func TestStopsWithItsWindow(t *testing.T) {
 	t.Parallel()
 	w := openWindow(t, size{1280, 800, false})
@@ -249,14 +339,45 @@ func TestDesignRules(t *testing.T) {
 			check := func(screen string) {
 				t.Helper()
 				for _, theme := range []string{"light", "dark"} {
-					w.must(chromedp.Call(w.ctx, emulation.SetEmulatedMedia, emulation.SetEmulatedMediaParams{Features: []*emulation.MediaFeature{{Name: "prefers-color-scheme", Value: theme}}}))
+					w.must(chromedp.Call(w.ctx, emulation.SetEmulatedMedia, emulation.SetEmulatedMediaParams{Features: []*emulation.MediaFeature{{Name: "prefers-color-scheme", Value: theme}, {Name: "prefers-reduced-motion", Value: "reduce"}}}))
 					w.settle()
-					for _, x := range ask(w, chromedp.Evaluate[[]string](fmt.Sprintf("watcher.rules(%v)", s.touch))) {
+					for _, x := range asked(w, chromedp.Evaluate[[]string](fmt.Sprintf("watcher.rules(%v)", s.touch))) {
 						t.Errorf("%s, %s: %s", screen, theme, x)
 					}
 				}
 			}
 			check("before a search")
+			w.press("Check a job")
+			check("ask for a job")
+			w.send(slowJob)
+			check("reading a job")
+			w.press("Stop")
+			w.key(kb.Escape)
+			w.press("Check a job")
+			w.send(emptyJob)
+			w.reads("How do you want to go on?")
+			check("a page that can't be read")
+			w.press("Paste the text of the job")
+			w.key(strings.Repeat("You write Go, and you speak English. ", 12))
+			w.press("Continue")
+			w.expect(".sheet", "Does it still take applications?")
+			check("details of a job")
+			w.key(kb.Escape)
+			w.press("Check a job")
+			w.send(newJob)
+			w.reads("I don’t search")
+			check("a new site")
+			w.press("Search it too")
+			w.reads("What is this site?")
+			check("what the site is")
+			w.press("Don't add it")
+			w.openChecks()
+			w.press("Full check with AI")
+			check("which AI")
+			w.press("Invented AI")
+			check("which model")
+			w.key(kb.Escape)
+			w.key(kb.Escape)
 			w.findJobs()
 			check("search")
 			w.press("Filter")

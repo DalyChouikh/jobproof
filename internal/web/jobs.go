@@ -263,6 +263,7 @@ type (
 		Picked
 		Status Status `json:"status"`
 		Note   string `json:"note,omitzero"`
+		Window string `json:"window"`
 	}
 	UndoID struct {
 		Undo int64 `json:"undo"`
@@ -276,11 +277,12 @@ func (s *server) decide(_ context.Context, in Decision) (UndoID, error) {
 		return UndoID{}, err
 	}
 	var changes []*store.Change
+	var kept *check.Assessment
 	undo := func() {
 		_ = s.tracker(func(st *store.Store) error { return takeBack(st, changes) })
 	}
 	if len(in.Links) > 0 {
-		c, err := check.New(s.env.Dir, s.env.Reader, s.env.Now)
+		c, err := s.checker()
 		if err != nil {
 			return UndoID{}, err
 		}
@@ -295,7 +297,7 @@ func (s *server) decide(_ context.Context, in Decision) (UndoID, error) {
 				undo()
 				return UndoID{}, err
 			}
-			changes = append(changes, change)
+			changes, kept = append(changes, change), &a
 		}
 	}
 	if err := s.tracker(func(st *store.Store) error {
@@ -312,6 +314,9 @@ func (s *server) decide(_ context.Context, in Decision) (UndoID, error) {
 	}
 	s.leaveOut(in.Links)
 	s.work.jobsChanged()
+	if len(in.Links) == 1 && status == store.ToApply {
+		s.readIfAlways(*kept, changes[0].Job, in.Window)
+	}
 	return UndoID{s.undos.add(changes)}, nil
 }
 

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/DalyChouikh/jobproof/internal/ask"
 	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/order"
 	"github.com/DalyChouikh/jobproof/internal/store"
@@ -24,7 +25,8 @@ var values = map[reflect.Type][]string{
 	reflect.TypeFor[order.By]():       {string(order.Best), string(order.Newest), string(order.Score)},
 	reflect.TypeFor[check.LineKind](): {string(check.Plain), string(check.Item), string(check.Heading)},
 	reflect.TypeFor[State]():          {string(Running), string(Done), string(Failed), string(Stopped)},
-	reflect.TypeFor[Kind]():           {string(Searching)},
+	reflect.TypeFor[Kind]():           named(kinds),
+	reflect.TypeFor[ask.Input]():      {string(ask.Line), string(ask.Box), string(ask.Pages), string(ask.File), string(ask.Folder)},
 	reflect.TypeFor[Status]():         store.Statuses,
 	reflect.TypeFor[Theme]():          named(themes),
 	reflect.TypeFor[Material]():       named(materials),

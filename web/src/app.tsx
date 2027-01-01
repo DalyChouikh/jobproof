@@ -1,7 +1,9 @@
 import { AnimatePresence, LayoutGroup, motion, MotionConfig } from 'motion/react'
 import { useEffect, useRef } from 'react'
 import { useData } from './data'
+import { CheckButton, PastedJobs } from './jobs/check'
 import { useDecide } from './jobs/decide'
+import { Endings } from './jobs/endings'
 import { FilterSheet, useFilterCount } from './jobs/filter'
 import { keyOf, useList } from './jobs/lists'
 import { describe, Empty, Search, summary, useFind } from './jobs/search'
@@ -9,6 +11,7 @@ import { Shelves } from './jobs/shelves'
 import { useAskStatus } from './jobs/status'
 import { useActions, useView } from './page'
 import { Paper } from './paper/paper'
+import { AISettings } from './profile/ai'
 import { LookSettings, usualGlass } from './profile/look'
 import { go, isOpen, useRoute, type Tab } from './route'
 import { Icon, type IconName } from './ui/icon'
@@ -65,7 +68,7 @@ function Title() {
       ? [`${count} ${count === 1 ? 'job' : 'jobs'}`, `${describe(start)}. ${summary(found)}`]
       : ['Search', describe(start)],
     mine: ['My jobs', count ? `${count} saved` : ''],
-    profile: ['Profile', 'How jobproof looks'],
+    profile: ['Profile', ''],
   }
   const [title, line] = texts[tab]
   return (
@@ -111,7 +114,11 @@ function ListTools({ glass }: { glass?: boolean }) {
 function Mine() {
   const { all, shelves } = useList()
   if (!all) return null
-  if (!all.length) return <Empty title="No saved jobs yet" text="Give a job a status and it appears here." />
+  if (!all.length) {
+    return (
+      <Empty title="No saved jobs yet" text="Check a job, or give one that you found a status, and it appears here." />
+    )
+  }
   return <Shelves shelves={shelves} />
 }
 
@@ -120,6 +127,7 @@ const screens: Record<Tab, () => React.ReactNode> = {
   mine: Mine,
   profile: () => (
     <div className="columns">
+      <AISettings />
       <LookSettings />
     </div>
   ),
@@ -156,6 +164,7 @@ function Dock() {
       {narrow && !picks && !open && (
         <motion.div key="tabs" className="dock" {...rises}>
           <Tabs />
+          <CheckButton floats />
         </motion.div>
       )}
       {picks && (
@@ -193,6 +202,9 @@ function Home() {
             <span>job</span>proof
           </div>
           <Tabs inline />
+          <div className="tools">
+            <CheckButton />
+          </div>
         </div>
       )}
     </section>
@@ -234,6 +246,8 @@ export function App() {
             <AnimatePresence>{isOpen(route) && <Paper key="paper" route={route} />}</AnimatePresence>
             <Dock />
             <Notes />
+            <Endings />
+            <PastedJobs />
             <Sheets />
           </div>
         </LayoutGroup>

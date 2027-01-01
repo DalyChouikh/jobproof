@@ -3,7 +3,10 @@
 export const byValues = ['best', 'newest', 'score'] as const
 export type By = (typeof byValues)[number]
 
-export const kindValues = ['search'] as const
+export const inputValues = ['', 'box', 'pages', 'file', 'folder'] as const
+export type Input = (typeof inputValues)[number]
+
+export const kindValues = ['search', 'check', 'read', 'try'] as const
 export type Kind = (typeof kindValues)[number]
 
 export const levelValues = ['can_apply', 'ask_first', 'cant_apply'] as const
@@ -24,6 +27,11 @@ export type Status = (typeof statusValues)[number]
 export const themeValues = ['system', 'light', 'dark'] as const
 export type Theme = (typeof themeValues)[number]
 
+export interface Answer {
+  id: number
+  values: string[]
+}
+
 export interface Code {
   code: string
 }
@@ -39,6 +47,7 @@ export interface Decision {
   links: string[]
   status: Status
   note?: string
+  window: string
 }
 
 export interface Dropped {
@@ -56,6 +65,18 @@ export interface Extra {
   about: string
   says: string
   quote: string
+}
+
+export interface Field {
+  ask: string
+  hint?: string
+  options?: Option[]
+  many?: boolean
+  optional?: boolean
+  add?: boolean
+  picked?: string[]
+  example?: string
+  input?: Input
 }
 
 export interface Found {
@@ -102,6 +123,12 @@ export interface JobID {
   id: number
 }
 
+export interface JobRef {
+  id?: number
+  link?: string
+  window: string
+}
+
 export interface Key {
   key: string
 }
@@ -139,7 +166,17 @@ export interface Mine {
   order: By
 }
 
+export interface NewSite {
+  work: number
+  kind: string
+}
+
 export interface None {
+}
+
+export interface Option {
+  value: string
+  label: string
 }
 
 export interface Order {
@@ -154,12 +191,30 @@ export interface Part {
   why?: string
 }
 
+export interface Pasted {
+  link?: string
+  text: string
+}
+
+export interface PastedJob {
+  link?: string
+  text: string
+  answers: string[][]
+  window: string
+}
+
 export interface Problem {
   error: string
 }
 
 export interface Program {
   version: string
+}
+
+export interface ReadJob {
+  title: string
+  company: string
+  location: string
 }
 
 export interface Reader {
@@ -185,6 +240,10 @@ export interface Run {
   proves?: string[]
 }
 
+export interface Said {
+  text: string
+}
+
 export interface Site {
   name: string
   link?: string
@@ -192,6 +251,12 @@ export interface Site {
   jobs: number
   whySlow?: string
   whyMissing?: string
+}
+
+export interface SiteVisit {
+  link: string
+  window: string
+  offered: boolean
 }
 
 export interface Start {
@@ -202,8 +267,30 @@ export interface Start {
   look: Look
 }
 
+export interface Talk {
+  id: number
+  field: Field | null
+  first: boolean
+  said?: string
+}
+
+export interface TalkID {
+  id: number
+}
+
+export interface Trial {
+  says: string
+  read: ReadJob[]
+  caution?: string
+}
+
 export interface UndoID {
   undo: number
+}
+
+export interface Visit {
+  link: string
+  window: string
 }
 
 export interface Window {
@@ -215,7 +302,16 @@ export interface Work {
   kind: Kind
   state: State
   problem?: string
+  window?: string
+  link?: string
+  job?: number
+  title?: string
   sites: Site[]
+  by?: string
+  waits: boolean
+  newSite?: string
+  trial?: Trial
+  next?: Field
 }
 
 export interface WorkID {
@@ -239,4 +335,14 @@ export interface Methods {
   decide: [Decision, UndoID]
   undo: [UndoID, None]
   visit: [Link, None]
+  check: [Visit, WorkID]
+  details: [Pasted, Field[]]
+  checkText: [PastedJob, JobID]
+  read: [JobRef, WorkID]
+  askAI: [None, Talk]
+  answer: [Answer, Talk]
+  back: [TalkID, Talk]
+  trySite: [SiteVisit, WorkID]
+  addSite: [NewSite, Said]
+  neverAsk: [Link, Said]
 }

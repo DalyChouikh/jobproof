@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, type PanInfo } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { useActions, useView, type OpenSheet } from '../page'
+import { enterPart } from './focus'
 import { quick, useNarrow } from './parts'
 
 const edge = 12
@@ -14,7 +15,8 @@ const here = { opacity: 1, pointerEvents: 'auto' } as const
 const gone = { opacity: 0, pointerEvents: 'none' } as const
 
 /** Next to the button that opened it, or over it when the button itself turns into the sheet. */
-function placeBeside(button: DOMRect, over: boolean) {
+function placeBeside(button: DOMRect | undefined, over: boolean) {
+  if (!button) return { top: topBar + gap, right: 0, left: 0, marginInline: 'auto' }
   const onTheRight = button.left + button.width / 2 > innerWidth / 2
   const below = over ? button.top : button.bottom + gap
   const above = over ? button.bottom : button.top - gap
@@ -33,8 +35,7 @@ function Sheet({ title, body, from, shared }: OpenSheet) {
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null
-    const first = box.current!.querySelector<HTMLElement>('textarea, input, button')
-    first?.focus({ preventScroll: true })
+    enterPart(box.current!)
     return () => before?.focus({ preventScroll: true })
   }, [])
 

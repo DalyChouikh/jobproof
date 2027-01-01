@@ -6,7 +6,9 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/DalyChouikh/jobproof/internal/ask"
 	"github.com/DalyChouikh/jobproof/internal/sentence"
+	"github.com/DalyChouikh/jobproof/internal/source"
 )
 
 type State string
@@ -20,7 +22,14 @@ const (
 
 type Kind string
 
-const Searching Kind = "search"
+const (
+	Searching Kind = "search"
+	Checking  Kind = "check"
+	Reading   Kind = "read"
+	Trying    Kind = "try"
+)
+
+var kinds = []Kind{Searching, Checking, Reading, Trying}
 
 const mostFinished = 20
 
@@ -30,10 +39,21 @@ type Work struct {
 	Kind    Kind   `json:"kind"`
 	State   State  `json:"state"`
 	Problem string `json:"problem,omitzero"`
-	Sites   []Site `json:"sites"` // of a search
+
+	Window  string     `json:"window,omitzero"`
+	Link    string     `json:"link,omitzero"`
+	Job     int64      `json:"job,omitzero"`
+	Title   string     `json:"title,omitzero"`
+	Sites   []Site     `json:"sites"`
+	By      string     `json:"by,omitzero"`
+	Waits   bool       `json:"waits"`
+	NewSite string     `json:"newSite,omitzero"`
+	Trial   *Trial     `json:"trial,omitempty"`
+	Next    *ask.Field `json:"next,omitempty"`
 
 	version int64
 	stop    context.CancelFunc
+	trial   *source.Trial
 }
 
 // workshop runs the work and remembers what is new, so that each window can catch up.
@@ -111,25 +131,32 @@ func (s *workshop) jobsChanged() {
 	s.jobs = s.version
 }
 
-// running returns the work of a kind that isn't done, or 0.
-func (s *workshop) running(k Kind) int64 {
+// running returns the work of a kind that isn't done, about a job if there is one, or 0.
+func (s *workshop) running(k Kind, job int64) int64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, w := range s.works {
-		if w.Kind == k && w.State == Running {
+		if w.Kind == k && w.Job == job && w.State == Running {
 			return w.ID
 		}
 	}
 	return 0
 }
 
-func (s *workshop) stop(id int64) {
+func (s *workshop) get(id int64) *Work {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, w := range s.works {
 		if w.ID == id {
-			w.stop()
+			return new(*w)
 		}
+	}
+	return nil
+}
+
+func (s *workshop) stop(id int64) {
+	if w := s.get(id); w != nil {
+		w.stop()
 	}
 }
 
