@@ -193,6 +193,15 @@ func TestReadAfterEveryCheck(t *testing.T) {
 	}
 }
 
+func TestAStoppedCheckSavesNothing(t *testing.T) {
+	v := visit(t)
+	id := get[WorkID](v.visitor, "check", Visit{Link{slowJob}, "one"}).ID
+	get[None](v.visitor, "stop", WorkID{id})
+	if w := v.wait(id); w.State != Stopped || w.Job != 0 || w.Problem != "" {
+		t.Errorf("%+v", w)
+	}
+}
+
 func TestReadingStopsAndFails(t *testing.T) {
 	v := visit(t, using(profile.AI{Use: "stand-in"}, &standIn{wait: time.Hour}))
 	first, second := v.check(newJob).Job, v.check("https://"+newHost+"/jobs/contoso-go-intern-2").Job
