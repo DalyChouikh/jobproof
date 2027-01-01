@@ -29,6 +29,9 @@ func (s Sites) RoundTrip(req *http.Request) (res *http.Response, err error) {
 		asked.URL.Path = "/"
 	}
 	site.ServeHTTP(w, asked)
+	if err := req.Context().Err(); err != nil {
+		return nil, err
+	}
 	res = w.Result()
 	res.Request = req
 	return res, nil
