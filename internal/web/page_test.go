@@ -1,0 +1,289 @@
+package web
+
+import (
+	"context"
+	_ "embed"
+	"fmt"
+	"iter"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/emulation"
+	"github.com/chromedp/cdproto/page"
+	"github.com/chromedp/chromedp"
+	"github.com/chromedp/chromedp/kb"
+
+	"github.com/DalyChouikh/jobproof/internal/browser"
+)
+
+//go:embed testdata/watcher.js
+var watcher string
+
+const failedCall = "Failed to load resource"
+
+const longestStep = time.Minute // on a slow computer
+
+// window is a real browser with the page of a running jobproof.
+type window struct {
+	t       *testing.T
+	ctx     context.Context
+	done    chan error // what Run returned
+	stop    context.CancelFunc
+	mayFail atomic.Bool
+}
+
+type size struct {
+	width, height int64
+	touch         bool
+}
+
+func (s size) String() string { return fmt.Sprintf("%d×%d", s.width, s.height) }
+
+func openWindow(t *testing.T, s size) *window {
+	t.Helper()
+	path := browser.Path()
+	if path == "" {
+		t.Skip("this computer has no browser to test with")
+	}
+	links, done := make(chan string, 1), make(chan error, 1)
+	env := invented(t, 0)
+	running, stop := context.WithCancel(t.Context())
+	go func() { done <- Run(running, env, func(link string) { links <- link }) }()
+
+	started, closeBrowser := chromedp.NewExecAllocator(t.Context(), append(chromedp.DefaultExecAllocatorOptions[:], chromedp.ExecPath(path), chromedp.StartTimeout(longestStep))...)
+	ctx, closeTab := chromedp.NewContext(started)
+	t.Cleanup(func() { closeTab(); closeBrowser() })
+	w := &window{t: t, ctx: ctx, done: done, stop: stop}
+	w.must(chromedp.Call(ctx, page.AddScriptToEvaluateOnNewDocument, page.AddScriptToEvaluateOnNewDocumentParams{Source: watcher}))
+	go w.listen(chromedp.Console(ctx))
+	options := []chromedp.EmulateViewportOption{}
+	if s.touch {
+		options = append(options, chromedp.EmulateTouch)
+	}
+	w.do(chromedp.EmulateViewport(s.width, s.height, options...))
+	select {
+	case link := <-links:
+		w.do(chromedp.Navigate(link), chromedp.WaitVisible(chromedp.CSS("h1")))
+	case err := <-done:
+		t.Fatal(err)
+	}
+	return w
+}
+
+func (w *window) listen(said iter.Seq2[chromedp.ConsoleMessage, error]) {
+	for message, err := range said {
+		if err != nil {
+			return
+		}
+		if w.mayFail.Load() && strings.Contains(message.Text, failedCall) {
+			continue
+		}
+		if message.IsException() || message.Type == "error" {
+			w.t.Errorf("the page complains: %s", message.Text)
+		}
+	}
+}
+
+func (w *window) must(_ any, err error) {
+	w.t.Helper()
+	if err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+func (w *window) do(steps ...chromedp.Action[chromedp.Void]) {
+	w.t.Helper()
+	ctx, stop := context.WithTimeout(w.ctx, longestStep)
+	defer stop()
+	w.must(nil, chromedp.Do(ctx, steps...))
+}
+
+func ask[T any](w *window, question chromedp.Action[T]) T {
+	w.t.Helper()
+	ctx, stop := context.WithTimeout(w.ctx, longestStep)
+	defer stop()
+	answer, err := chromedp.Run(ctx, question)
+	w.must(answer, err)
+	return answer
+}
+
+func (w *window) settle() {
+	w.t.Helper()
+	w.do(chromedp.Evaluate[chromedp.Void]("watcher.still()", chromedp.EvalAwaitPromise))
+}
+
+// press clicks a button where the user sees it, which fails when something covers it.
+func (w *window) press(name string) {
+	w.t.Helper()
+	w.settle()
+	at := ask(w, chromedp.Evaluate[struct {
+		X, Y    float64
+		Problem string
+	}](fmt.Sprintf("watcher.find(%q)", name), chromedp.EvalAwaitPromise))
+	if at.Problem != "" {
+		w.t.Fatal(at.Problem)
+	}
+	w.do(chromedp.MouseClickXY(at.X, at.Y))
+	w.settle()
+}
+
+func (w *window) key(key string) {
+	w.t.Helper()
+	w.do(chromedp.KeyEvent(key))
+	w.settle()
+}
+
+func (w *window) text(selector string) string {
+	w.t.Helper()
+	return strings.TrimSpace(ask(w, chromedp.Text(chromedp.CSS(selector))))
+}
+
+func (w *window) is(script string) bool {
+	w.t.Helper()
+	return ask(w, chromedp.Evaluate[bool](script))
+}
+
+func (w *window) expect(selector, text string) {
+	w.t.Helper()
+	if s := w.text(selector); !strings.Contains(s, text) {
+		w.t.Errorf("%s says %q, want %q", selector, s, text)
+	}
+}
+
+func (w *window) findJobs() {
+	w.t.Helper()
+	w.press("Find jobs")
+	w.do(chromedp.WaitVisible(chromedp.CSS(".lead")))
+	w.settle()
+}
+
+func TestFromTheSearchToTheStatus(t *testing.T) {
+	t.Parallel()
+	w := openWindow(t, size{1280, 800, false})
+	w.findJobs()
+	all := w.text("h1")
+
+	w.press("Platform Engineering Intern")
+	w.expect(".paper h2", "Platform Engineering Intern")
+	w.expect(".margin h3", "Ask them first")
+	w.press("Right to work")
+	w.expect(".ad mark[data-on]", "right to work in Germany")
+	if !w.is(`(() => { const box = document.querySelector('.ad mark[data-on]').getBoundingClientRect(); return box.top > 64 && box.bottom < innerHeight })()`) {
+		t.Error("the proof isn't in view")
+	}
+	w.key(kb.ArrowRight)
+	w.expect(".paper h2", "DevOps Intern")
+	w.key(kb.ArrowLeft)
+	w.expect(".paper h2", "Platform Engineering Intern")
+
+	w.press("Set status")
+	w.press("Applied")
+	w.expect(".notes", "Platform Engineering Intern: Applied")
+	w.expect(".bar .tools", "Applied")
+	w.press("Undo")
+	w.key(kb.Escape)
+	w.do(chromedp.WaitNotPresent(chromedp.CSS(".paper")))
+	w.expect("h1", all)
+
+	w.press("Select")
+	w.press("Backend Engineering Intern")
+	w.press("Go Developer Intern")
+	w.expect("h1", "2 selected")
+	w.press("Skip")
+	w.expect(".notes", "2 jobs: Skipped")
+	w.press("My jobs")
+	w.expect(".shelf", "Skipped")
+	w.press("Go Developer Intern")
+	w.mayFail.Store(true)
+	w.press("Undo")
+	w.do(chromedp.WaitNotPresent(chromedp.CSS(".paper")))
+	w.expect(".empty", "No saved jobs yet")
+
+	w.press("Search")
+	for range 2 {
+		w.press("Filter")
+		if !w.is("getComputedStyle(document.querySelector('.sheet')).opacity === '1'") {
+			t.Error("the sheet can't be seen")
+		}
+		w.key(kb.Escape)
+	}
+	w.press("Filter")
+	w.press("Can apply")
+	w.press("Show")
+	if w.is("!!document.querySelector('.lead')") {
+		t.Error("jobs that were filtered out stay")
+	}
+}
+
+func TestStopsWithItsWindow(t *testing.T) {
+	t.Parallel()
+	w := openWindow(t, size{1280, 800, false})
+	w.must(chromedp.Call(w.ctx, page.Close, cdp.Empty{}))
+	select {
+	case err := <-w.done:
+		if err != nil {
+			t.Error(err)
+		}
+	case <-time.After(longestStep):
+		t.Error("jobproof still runs without a window")
+	}
+}
+
+func TestSaysThatItStopped(t *testing.T) {
+	t.Parallel()
+	w := openWindow(t, size{1280, 800, false})
+	w.mayFail.Store(true)
+	w.stop()
+	w.do(chromedp.WaitVisible(chromedp.CSS(".empty h1")))
+	w.expect("h1", "jobproof has stopped")
+}
+
+func TestDesignRules(t *testing.T) {
+	for _, s := range []size{{320, 568, true}, {390, 844, true}, {844, 390, true}, {744, 1133, true}, {1024, 768, true}, {1280, 800, false}, {1920, 1080, false}, {640, 400, false}} {
+		t.Run(s.String(), func(t *testing.T) {
+			t.Parallel()
+			w := openWindow(t, s)
+			check := func(screen string) {
+				t.Helper()
+				for _, theme := range []string{"light", "dark"} {
+					w.must(chromedp.Call(w.ctx, emulation.SetEmulatedMedia, emulation.SetEmulatedMediaParams{Features: []*emulation.MediaFeature{{Name: "prefers-color-scheme", Value: theme}}}))
+					w.settle()
+					for _, x := range ask(w, chromedp.Evaluate[[]string](fmt.Sprintf("watcher.rules(%v)", s.touch))) {
+						t.Errorf("%s, %s: %s", screen, theme, x)
+					}
+				}
+			}
+			check("before a search")
+			w.findJobs()
+			check("search")
+			w.press("Filter")
+			check("filter")
+			w.key(kb.Escape)
+			w.press("DevOps Intern")
+			check("job")
+			if s.width < 744 {
+				w.press("Ask them first")
+				check("checks")
+			}
+			w.press("Right to work")
+			check("proof")
+			w.do(chromedp.Evaluate[chromedp.Void]("document.querySelector('.paper .scroll').scrollTo(0, 1e6)"))
+			check("below the ad")
+			w.key(kb.Escape)
+			w.key(kb.Escape)
+			w.press("Select")
+			w.press("Go Developer Intern")
+			check("select")
+			w.press("Status")
+			check("status")
+			w.press("To apply")
+			w.press("My jobs")
+			check("my jobs")
+			w.press("Profile")
+			check("profile")
+		})
+	}
+}

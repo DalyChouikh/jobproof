@@ -1,0 +1,151 @@
+package web
+
+import (
+	"cmp"
+	"context"
+	"encoding/json/v2"
+	"flag"
+	"fmt"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/DalyChouikh/jobproof/internal/application"
+	"github.com/DalyChouikh/jobproof/internal/check"
+	"github.com/DalyChouikh/jobproof/internal/profile"
+	"github.com/DalyChouikh/jobproof/internal/setup"
+	"github.com/DalyChouikh/jobproof/internal/source"
+	"github.com/DalyChouikh/jobproof/internal/source/sourcetest"
+)
+
+var demo = flag.Duration("demo", 0, "serve the page with invented jobs for this long, to look at it")
+
+func today() time.Time { return time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC) }
+
+// opening is one invented ad. What it leaves empty is what the user wants to hear.
+type opening struct {
+	title, company, place, host, posted     string
+	start, degree, skills, language, permit string
+	more, pay, team                         string
+}
+
+var openings = []opening{
+	{title: "Backend Engineering Intern", company: "Contoso", place: "Barcelona, Spain", host: "spain-devjobs.com", posted: "26 December 2026", pay: "You get 1,400 euros a month before tax.", team: "payments"},
+	{title: "Platform Engineering Intern", company: "Fabrikam", place: "Berlin, Germany", host: "germanydevjobs.com", posted: "24 December 2026", permit: "You need the right to work in Germany when you start.", team: "platform"},
+	{title: "Full-Stack Developer Intern", company: "Northwind Labs", place: "Lyon, France", host: "francedevjobs.com", posted: "27 December 2026", language: "We speak English every day, and good French helps with our customers.", team: "orders"},
+	{title: "Cloud Infrastructure Intern", company: "Tailspin", place: "Munich, Germany", host: "germanydevjobs.com", posted: "22 December 2026", skills: "You know Docker and Linux, and you have used Kubernetes, Terraform or AWS.", team: "hosting"},
+	{title: "Data Engineering Intern", company: "Litware", place: "Vienna, Austria", host: "germanydevjobs.com", posted: "21 December 2026", language: "German (B1), useful for calls with the people on site.", team: "reports"},
+	{title: "Go Developer Intern", company: "Wingtip", place: "Paris, France", host: "francedevjobs.com", posted: "20 December 2026", team: "routing"},
+	{title: "Software Engineering Intern", company: "Acme", place: "Madrid, Spain", host: "spain-devjobs.com", posted: "14 December 2026", more: "You are part of the on-call rotation for one week in your last two months.", team: "search"},
+	{title: "DevOps Intern", company: "Contoso", place: "Hamburg, Germany", host: "germanydevjobs.com", posted: "13 December 2026", permit: "Please tell us if you already hold a German work permit.", team: "release"},
+	{title: "Machine Learning Engineering Intern", company: "Fabrikam", place: "Munich, Germany", host: "germanydevjobs.com", posted: "7 December 2026", skills: "You know Python and SQL, and you have trained a model with PyTorch.", team: "ranking"},
+	{title: "Frontend Developer Intern", company: "Northwind Labs", place: "Toulouse, France", host: "francedevjobs.com", posted: "28 November 2026", skills: "You know TypeScript and React, and you care about how a page feels.", team: "checkout"},
+	{title: "Backend Developer Intern (m/f/d) for the Integration of Partner Systems", company: "Tailspin", place: "Cologne, Germany", host: "germanydevjobs.com", posted: "2 August 2026", team: "partner"},
+	{title: "Support Engineering Intern", company: "Litware", place: "Hamburg, Germany", host: "germanydevjobs.com", posted: "25 December 2026", language: "You speak fluent German, because our customers do.", team: "support"},
+	{title: "Software Developer Intern", company: "Wingtip", place: "Frankfurt, Germany", host: "germanydevjobs.com", posted: "23 December 2026", start: "The internship starts in January 2027 and lasts twelve months.", team: "booking"},
+	{title: "Embedded Software Intern", company: "Acme", place: "Stuttgart, Germany", host: "germanydevjobs.com", posted: "18 December 2026", degree: "You are enrolled at a German university for the whole internship.", team: "sensor"},
+}
+
+func (o opening) slug() string {
+	return strings.Map(func(r rune) rune {
+		if r >= 'a' && r <= 'z' {
+			return r
+		}
+		return '-'
+	}, strings.ToLower(o.company+" "+o.title))
+}
+
+func (o opening) page() string {
+	text := strings.Join([]string{
+		o.company + " builds software that teams use every day. You join the " + o.team + " team, a small group of engineers, and work on real features from the first week.",
+		"You plan your work with your mentor, write code that others review, and see it go live. Once a month you show the whole company what you built.",
+		"### What you bring",
+		"- " + cmp.Or(o.degree, "You are in the last year of a Master's or engineering degree."),
+		"- " + cmp.Or(o.skills, "You know Go or Java, SQL and Docker, and you have used Kubernetes or AWS."),
+		"- " + cmp.Or(o.language, "You write and speak English with ease, at B2 or better."),
+		"- A side project or a contribution to open source is a plus.",
+		"### What you get",
+		cmp.Or(o.start, "The internship starts in March 2027 and lasts six months."),
+		"A mentor, a laptop, and two days a week from home. Many of our interns stay with us after their degree.",
+		o.pay, cmp.Or(o.permit, "We sponsor visas for interns from outside the EU."), o.more,
+		"Send your resume and a few lines about a project that you are proud of. We answer every application within two weeks.",
+	}, "\n\n")
+	return fmt.Sprintf("# %s at %s\n\n> Open job at %s in %s.\n\nPosted %s. Last checked on the employer's career site: 27 December 2026.\n\n## Facts\n\n- Company: %s\n- Location: %s\n- Employment type: Internship\n\n## Job description\n\n%s", o.title, o.company, o.company, o.place, o.posted, o.company, o.place, text)
+}
+
+// sites stands in for the internet. Each answer takes as long as the wait.
+func sites(wait time.Duration) sourcetest.Sites {
+	pages := map[string]string{}
+	lists := map[string]string{}
+	for _, o := range openings {
+		at := "https://" + o.host + "/jobs/" + o.slug()
+		pages[o.host+"/jobs/"+o.slug()+".md"] = o.page()
+		lists[o.host] += "<url><loc>" + at + "</loc></url>"
+	}
+	all := sourcetest.Sites{}
+	for host, list := range lists {
+		pages[host+"/sitemaps/jobs.xml"] = "<urlset>" + list + "</urlset>"
+		all[host] = http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+			select {
+			case <-time.After(wait):
+			case <-q.Context().Done():
+			}
+			if page, ok := pages[host+q.URL.Path]; ok {
+				_, _ = w.Write([]byte(page))
+			} else {
+				w.WriteHeader(http.StatusNotFound)
+			}
+		})
+	}
+	return all
+}
+
+func invented(t *testing.T, wait time.Duration) Env {
+	t.Helper()
+	dir := t.TempDir()
+	u := &profile.Profile{
+		Looking: profile.Internship, Country: "TN", WorkIn: []string{"TN"}, Places: []string{"DE", "FR", "ES"}, Areas: []string{"backend", "cloud", "fullstack"}, Degree: "master",
+		Study: &profile.Study{School: "Tailspin University", Country: "TN", Until: "2027-09"}, Start: profile.Start{From: "2027-03", To: "2027-03"}, Length: profile.Length{Min: 4, Max: 6},
+		Languages: []profile.Language{{Name: "English", Level: "C1"}, {Name: "French", Level: "C1"}},
+		Skills:    []string{"Go", "Java", "SQL", "Docker", "Kubernetes", "Linux", "TypeScript"}, Rules: profile.DefaultRules(),
+		Resumes: []profile.Resume{{Name: "CV Backend.pdf", Area: "backend", Skills: []string{"Go", "Docker"}}},
+	}
+	if err := u.Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	var done []string
+	for _, q := range setup.Questions() {
+		done = append(done, q.ID)
+	}
+	b, err := json.Marshal(map[string]any{"done": done})
+	if err == nil {
+		err = os.WriteFile(filepath.Join(dir, "setup.json"), b, 0o600)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := source.New("test")
+	r.Now, r.Client.Transport = today, sites(wait)
+	return Env{Dir: dir, Version: "1.2.3", Now: today, Reader: r, Desk: &application.Desk{Dir: dir, Now: today, Agents: []check.Agent{}}, Show: func(link string) error {
+		t.Log("opens " + link)
+		return nil
+	}}
+}
+
+func TestDemo(t *testing.T) {
+	if *demo == 0 {
+		t.Skip("only with -demo 30m")
+	}
+	ctx, stop := signal.NotifyContext(t.Context(), os.Interrupt)
+	defer stop()
+	ctx, cancel := context.WithTimeout(ctx, *demo)
+	defer cancel()
+	env := invented(t, 300*time.Millisecond)
+	if err := Run(ctx, env, func(link string) { fmt.Println(link, env.Dir) }); err != nil {
+		t.Fatal(err)
+	}
+}
