@@ -25,7 +25,7 @@ var (
 
 	large = pattern.MustCompile(`(?i)^\s?(?:m|bn|b|mm|t|mio|mrd|mds?|million\w*|millones|milliards?|billion\w*|trillion\w*|milliarden|%|percent)\b|^\s?%`)
 
-	payWord = pattern.MustCompile(`(?i)(salar|salaire|gehalt|vergütung|entlohnung|verdienst|rémunér|gratification|indemnité de stage|compensation|\bpay\b|pay range|\bpaid\b|\bwages?\b|lohn\b|\bstipend\b|remunera|\bbrut\b|brutto|\bgross\b|\bbruto\b|\bOTE\b|on[- ]target|day rate|daily rate|hourly rate|tagessatz|\bTJM\b|base range)`)
+	payWord = pattern.MustCompile(`(?i)(salar|salaire|gehalt|vergütung|entlohnung|verdienst|rémunér|gratification|indemnité de stage|compensation|\bpay\b|pay range|\bpaid\b|\bwages?\b|lohn\b|\bstipend\b|remunera|\bbrut\b|brutto|\bgross\b|\bbefore tax(?:es)?\b|\byou(?:['’]ll| will| can)? earn\b|\bbruto\b|\bOTE\b|on[- ]target|day rate|daily rate|hourly rate|tagessatz|\bTJM\b|base range)`)
 	// other money in an ad: the company's, and what comes on top of the pay
 	otherMoney = pattern.MustCompile(`(?i)(rais(?:ed|ing)|fund|series [a-h]\b|revenue|turnover|\bARR\b|valu(?:ed|ation)|invest|chiffre d['’]affaires|umsatz|facturación|\bdeals?\b|contract value|budget|\bspen[dt]|\bsav(?:e|ed|ings?)\b|reimburs|expense|allowance|voucher|ticket|\bmeals?\b|lunch|\bfood\b|\bgym\b|sport|training|learning|education|equipment|home[- ]office|remote work|relocation|housing|transport|commut|mobility|internet|\bphone\b|well-?(?:ness|being)|bonus|bonif|prime\b|referral|\bequity\b|stock|\bshares?\b|donat|per (?:user|seat|customer|night)|\bcustomers?\b|\btransactions?\b|zuschuss|budget|weiterbildung|guthaben|remboursement|frais|mutuelle|chèque|cadeau|\bfee\b|\bfine\b|\bpremium\b|\bprice\b|\bcosts?\b|401)`)
 
