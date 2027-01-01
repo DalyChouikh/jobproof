@@ -1,74 +1,44 @@
 package tui
 
 import (
-	"context"
-	"errors"
-	"slices"
 	"strings"
 
 	"charm.land/bubbles/v2/key"
-	"charm.land/bubbles/v2/spinner"
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
 	"github.com/DalyChouikh/jobproof/internal/application"
 	"github.com/DalyChouikh/jobproof/internal/ask"
-	"github.com/DalyChouikh/jobproof/internal/check"
 	"github.com/DalyChouikh/jobproof/internal/when"
 	"github.com/DalyChouikh/jobproof/internal/writing"
 )
 
-const (
-	subjectLabel  = "Subject: "
-	aiNeedsAWhile = "This takes about a minute. If the check finds something, the AI gets one more try."
-)
+const subjectLabel = "Subject: "
 
 // draft shows one text with what the check found, and lets the user finish it.
 type draft struct {
-	env    Env
-	file   *application.Case
-	piece  *application.Piece
-	found  []writing.Finding
-	order  writing.Order
-	by     *check.AI
-	reader *reader
-	wait   spinner.Model
-	page   viewport.Model
-	proof  bool
-	making bool
-	made   *files
-	edit   *box
-	then   func(values []string) tea.Cmd // what the question in asking is for
-	asking
+	env   Env
+	look  *look
+	file  *application.Case
+	piece *application.Piece
+	found []writing.Finding
+	page  viewport.Model
+	proof bool
+	edit  *box
+	sure  *prompt
+	then  func(values []string) tea.Cmd // what the question in sure is for
 }
 
-type (
-	draftedMsg struct {
-		by    *reader
-		piece *application.Piece
-		err   error
-	}
-	keptTextMsg struct {
-		piece  *application.Piece
-		notice string
-	}
-	madeMsg struct {
-		piece *application.Piece
-		made  *application.Made
-		err   error
-	}
-)
+type keptTextMsg struct {
+	piece  *application.Piece
+	notice string
+}
 
 func newDraft(env Env, l *look, c *application.Case, p *application.Piece) *draft {
-	d := &draft{env: env, asking: asking{look: l}, file: c, order: p.Order, page: viewport.New(), wait: spinner.New(spinner.WithSpinner(spinner.MiniDot))}
+	d := &draft{env: env, look: l, file: c, page: viewport.New()}
 	d.show(p)
 	return d
-}
-
-// newOrder starts a new text, in place of the one for the same purpose.
-func newOrder(env Env, l *look, c *application.Case, o writing.Order, by *check.AI) *draft {
-	return &draft{env: env, asking: asking{look: l}, file: c, order: o, by: by, page: viewport.New(), wait: spinner.New(spinner.WithSpinner(spinner.MiniDot))}
 }
 
 func (d *draft) show(p *application.Piece) {
@@ -76,52 +46,7 @@ func (d *draft) show(p *application.Piece) {
 	d.found, _ = d.file.Check(p)
 }
 
-func (d *draft) start() tea.Cmd {
-	if d.piece != nil || d.reader != nil {
-		return nil
-	}
-	if old := d.file.Replaces(d.order); old != nil {
-		d.ask(ask.Sure("You have this text already. Replace it?", "The one from "+when.InWords(old.Day())+" is gone then.", "No, keep what I have", "Yes, write a new one"), func(v []string) tea.Cmd {
-			if v[0] == ask.No {
-				d.order = old.Order
-				d.show(old)
-				return nil
-			}
-			return d.write()
-		})
-		return nil
-	}
-	return d.write()
-}
-
-func (d *draft) write() tea.Cmd {
-	file, order := d.file, d.order
-	if d.by == nil {
-		p, err := file.Start(order)
-		if err != nil {
-			return tea.Sequence(leave(""), fail(err))
-		}
-		return d.replace(p)
-	}
-	ctx, r := newReader(d.by.Label())
-	by := d.by
-	d.reader = r
-	return tea.Batch(d.wait.Tick, func() tea.Msg {
-		defer close(r.done)
-		p, err := file.Draft(ctx, order, by)
-		return draftedMsg{r, p, err}
-	})
-}
-
-func (d *draft) quit() { d.reader.quit() }
-
-// replace saves a new text over the one for the same purpose.
-func (d *draft) replace(p *application.Piece) tea.Cmd {
-	if old := d.file.Piece(p.Order); old != nil {
-		p.ID = old.ID
-	}
-	return d.keep(p, "")
-}
+func (d *draft) start() tea.Cmd { return nil }
 
 func (d *draft) keep(p *application.Piece, notice string) tea.Cmd {
 	env, id := d.env, d.file.Job.ID
@@ -135,87 +60,28 @@ func (d *draft) keep(p *application.Piece, notice string) tea.Cmd {
 
 func (d *draft) update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
-	case draftedMsg:
-		if d.reader == nil || msg.by != d.reader {
-			return nil
-		}
-		d.reader.stop()
-		d.reader = nil
-		if msg.err != nil {
-			return tea.Sequence(d.askAgain(), fail(msg.err))
-		}
-		return d.replace(msg.piece)
 	case keptTextMsg:
-		if d.reader != nil || d.piece != nil && d.piece.ID != msg.piece.ID {
+		if d.piece.ID != msg.piece.ID {
 			return nil
 		}
 		d.file.Keep(msg.piece)
 		d.show(msg.piece)
-		if msg.notice != "" {
-			return say(msg.notice)
-		}
-		return nil
-	case madeMsg:
-		if !d.making || msg.piece != d.piece {
-			return nil
-		}
-		d.making = false
-		if errors.Is(msg.err, application.ErrChanged) {
-			d.ask(application.AskOver("Make a new file in its place?"), func(v []string) tea.Cmd {
-				if v[0] == ask.Yes {
-					return d.make(true)
-				}
-				return nil
-			})
-			return nil
-		}
-		if msg.err != nil {
-			return fail(msg.err)
-		}
-		d.made = newFiles(d.env, d.look, "Your letter is ready. Send it yourself, together with your resume.", msg.made, nil)
-		return nil
-	case spinner.TickMsg:
-		if d.reader == nil && !d.making {
-			return nil
-		}
-		var tick tea.Cmd
-		d.wait, tick = d.wait.Update(msg)
-		return tick
+		return say(msg.notice)
 	case tea.KeyPressMsg, tea.PasteMsg:
 		return d.input(msg)
 	}
 	return nil
 }
 
-// askAgain goes back to the last question, with every answer still there.
-func (d *draft) askAgain() tea.Cmd {
-	x := newCompose(d.env, d.look, d.file, d.order)
-	x.last()
-	return replace(x)
-}
-
 func (d *draft) input(msg tea.Msg) tea.Cmd {
 	switch {
-	case d.reader != nil:
-		if isEscape(msg) {
-			d.reader.stop()
-			d.reader = nil
-			return d.askAgain()
-		}
-		return nil
-	case d.made != nil:
-		open, closed := d.made.press(msg)
-		if closed {
-			d.made = nil
-		}
-		return open
+	case d.sure != nil:
+		return d.answered(msg)
 	case d.edit != nil:
 		return d.editing(msg)
-	case d.asker != nil:
-		return d.answered(msg)
 	}
 	press, ok := msg.(tea.KeyPressMsg)
-	if !ok || d.piece == nil {
+	if !ok {
 		return nil
 	}
 	if d.proof && press.String() != "p" && press.String() != "esc" {
@@ -243,7 +109,7 @@ func (d *draft) press(msg tea.KeyPressMsg) tea.Cmd {
 		if d.piece.Subject != "" {
 			text = subjectLabel + d.piece.Subject + "\n\n" + text
 		}
-		d.edit = newBox(d.look, &ask.Field{Ask: d.order.Kind.Label(), Input: ask.Pages, Picked: []string{text}})
+		d.edit = newBox(d.look, &ask.Field{Ask: d.piece.Order.Kind.Label(), Input: ask.Pages, Picked: []string{text}})
 	case "c":
 		done := "Copied the text."
 		if writing.ToFix(d.found) > 0 {
@@ -262,20 +128,13 @@ func (d *draft) press(msg tea.KeyPressMsg) tea.Cmd {
 			d.page.GotoTop()
 		}
 	case "f":
-		if d.order.Kind == writing.Letter && !d.making {
-			return d.askFile()
+		if d.piece.Order.Kind == writing.Letter {
+			return open(newFlow(d.env, d.look, d.file, d.env.Desk.File(d.file, d.piece, d.env.Show != nil)))
 		}
 	case "n":
-		return replace(newCompose(d.env, d.look, d.file, d.piece.Order))
+		return replace(newFlow(d.env, d.look, d.file, d.env.Desk.Compose(d.file, d.piece.Order)))
 	case "x":
-		hint := "You can't get it back."
-		if own := d.file.OwnLetter; d.order.Kind == writing.Letter && own != nil {
-			hint += " It also deletes " + own.Both() + "."
-			if own.Changed {
-				hint += " You changed that file yourself."
-			}
-		}
-		d.ask(ask.Sure("Remove this text?", hint, "No, keep it", "Yes, remove it"), func(v []string) tea.Cmd {
+		d.ask(d.file.AskRemove(d.piece), func(v []string) tea.Cmd {
 			if v[0] == ask.No {
 				return nil
 			}
@@ -291,56 +150,29 @@ func (d *draft) press(msg tea.KeyPressMsg) tea.Cmd {
 }
 
 func (d *draft) ask(f *ask.Field, then func([]string) tea.Cmd) {
-	d.asker, d.then = newPrompt(d.look, f), then
+	d.sure, d.then = newPrompt(d.look, f), then
 }
 
 func (d *draft) answered(msg tea.Msg) tea.Cmd {
-	var values []string
-	if d.then != nil {
-		if isEscape(msg) {
-			if d.asker.escape() {
-				return nil
-			}
-			d.asker = nil
-			if d.piece == nil {
-				return d.askAgain()
-			}
-			return nil
+	if isEscape(msg) {
+		if !d.sure.escape() {
+			d.sure = nil
 		}
-		var done bool
-		if values, done = d.asker.update(msg); !done {
-			return nil
-		}
-		then := d.then
-		d.asker, d.then = nil, nil
-		return then(values)
+		return nil
 	}
-	finished, back, err := d.answer(msg)
-	switch {
-	case err != nil:
-		return fail(err)
-	case back:
-		d.asker = nil
-	case finished:
-		d.asker = nil
-		return d.make(false)
+	values, done := d.sure.update(msg)
+	if !done {
+		return nil
 	}
-	return nil
-}
-
-// confirmable are words that jobproof can't prove, and the user can vouch for.
-func (d *draft) confirmable() []ask.Option {
-	var out []ask.Option
-	for _, f := range d.found {
-		if f.Fix && f.Words != "" && !strings.HasPrefix(f.Words, "[") && !slices.ContainsFunc(out, func(o ask.Option) bool { return o.Value == f.Words }) {
-			out = append(out, ask.Option{Value: f.Words, Label: oneLine(f.Words)})
-		}
-	}
-	return out
+	d.sure = nil
+	return d.then(values)
 }
 
 func (d *draft) askTrue() {
-	options := d.confirmable()
+	var options []ask.Option
+	for _, words := range writing.Confirmable(d.found) {
+		options = append(options, ask.Option{Value: words, Label: oneLine(words)})
+	}
 	if len(options) == 0 {
 		return
 	}
@@ -353,37 +185,18 @@ func (d *draft) askTrue() {
 	})
 }
 
-func (d *draft) askFile() tea.Cmd {
-	p, reach := d.file.Profile, d.file.Reach()
-	d.asking, d.then = newAsking(d.look, d.env.Desk.AskName(p, reach, false), d.env.Desk.AskReach(p, reach, false)), nil
-	if d.asker == nil {
-		return d.make(false)
-	}
-	return nil
-}
-
-func (d *draft) make(over bool) tea.Cmd {
-	d.making = true
-	env, file, piece := d.env, d.file, d.piece
-	return tea.Batch(d.wait.Tick, func() tea.Msg {
-		made, err := env.Desk.Letter(context.Background(), file, piece, over)
-		return madeMsg{piece, made, err}
-	})
-}
-
 func (d *draft) editing(msg tea.Msg) tea.Cmd {
-	before := d.edit.field.Picked[0]
 	if isEscape(msg) {
-		text := d.edit.area.Value()
-		d.edit = nil
-		if strings.TrimSpace(text) == strings.TrimSpace(before) {
+		if !d.edit.changed() {
+			d.edit = nil
 			return nil
 		}
 		d.ask(keepChanges(), func(v []string) tea.Cmd {
-			if v[0] == ask.Yes {
-				return d.saveEdit(text)
+			text := d.edit.text()
+			if d.edit = nil; v[0] == ask.No {
+				return nil
 			}
-			return nil
+			return d.saveEdit(text)
 		})
 		return nil
 	}
@@ -395,13 +208,8 @@ func (d *draft) editing(msg tea.Msg) tea.Cmd {
 	return d.saveEdit(values[0])
 }
 
-func keepChanges() *ask.Field {
-	return &ask.Field{Ask: "Keep your changes?", Options: []ask.Option{{Value: ask.Yes, Label: "Yes, keep them"}, {Value: ask.No, Label: "No, go back to the text before"}}}
-}
-
 func (d *draft) saveEdit(text string) tea.Cmd {
 	p := *d.piece
-	text = strings.TrimSpace(text)
 	if p.Subject != "" {
 		if first, rest, _ := strings.Cut(text, "\n"); strings.HasPrefix(first, strings.TrimSpace(subjectLabel)) {
 			p.Subject, text = strings.TrimSpace(strings.TrimPrefix(first, strings.TrimSpace(subjectLabel))), strings.TrimSpace(rest)
@@ -414,39 +222,27 @@ func (d *draft) saveEdit(text string) tea.Cmd {
 func (d *draft) keys() []key.Binding {
 	back := bind("esc", "back", "esc")
 	switch {
-	case d.reader != nil:
-		return []key.Binding{bind("esc", "stop", "esc")}
-	case d.made != nil:
-		return append(d.made.keys(), back)
+	case d.sure != nil:
+		return append(d.sure.keys(), back)
 	case d.edit != nil:
 		return []key.Binding{bind("tab", "save and check", "tab"), back}
-	case d.asker != nil:
-		return d.asking.keys()
-	case d.piece == nil:
-		return []key.Binding{back}
 	case d.proof:
 		return []key.Binding{bind("↑↓", "scroll", "up", "down"), bind("p", "back to the text", "p")}
 	}
 	subject, truth, proof, file := bind("u", "copy subject", "u"), bind("t", "that's true", "t"), bind("p", "where it's from", "p"), bind("f", "Word and PDF", "f")
 	subject.SetEnabled(d.piece.Subject != "")
-	truth.SetEnabled(len(d.confirmable()) > 0)
+	truth.SetEnabled(len(writing.Confirmable(d.found)) > 0)
 	proof.SetEnabled(len(d.piece.Proofs) > 0)
-	file.SetEnabled(d.order.Kind == writing.Letter)
+	file.SetEnabled(d.piece.Order.Kind == writing.Letter)
 	return []key.Binding{bind("↑↓", "scroll", "up", "down"), bind("e", "edit", "e"), bind("c", "copy", "c"), subject, file, truth, proof, bind("n", "start again", "n"), bind("x", "remove", "x"), back}
 }
 
 func (d *draft) view(width, height int) string {
 	switch {
-	case d.reader != nil:
-		return d.look.chosen.Render(d.wait.View()) + " " + d.reader.name + " is writing a first draft…\n\n" + d.look.hint(aiNeedsAWhile, width)
-	case d.made != nil:
-		return d.made.view(width, height)
+	case d.sure != nil:
+		return d.sure.view(width, height)
 	case d.edit != nil:
 		return d.edit.view(width, height)
-	case d.asker != nil:
-		return d.asker.view(width, height)
-	case d.piece == nil:
-		return ""
 	}
 	content := d.content(width)
 	if d.proof {
@@ -464,7 +260,7 @@ func (d *draft) view(width, height int) string {
 
 func (d *draft) content(width int) string {
 	p := d.piece
-	name := d.order.Kind.Label()
+	name := d.piece.Order.Kind.Label()
 	if q := oneLine(p.Order.Question); q != "" {
 		name += ": “" + q + "”"
 	}
@@ -487,7 +283,7 @@ func (d *draft) content(width int) string {
 		parts = append(parts, d.look.strong.Render("Look at this before it goes out")+"\n"+d.findings(width))
 	}
 	if b, err := d.file.Brief(p.Order); err == nil {
-		if len(b.Gaps) > 0 && !d.order.Kind.Ready() {
+		if len(b.Gaps) > 0 && !d.piece.Order.Kind.Ready() {
 			parts = append(parts, d.look.strong.Render("Be ready for this")+"\n"+lipgloss.NewStyle().Width(width).Render("The ad also names "+strings.Join(b.Gaps, ", ")+", which you don't have. They may ask about it."))
 		}
 		if tips := d.tips(b.Tips, width); tips != "" {
@@ -500,16 +296,13 @@ func (d *draft) content(width int) string {
 func (d *draft) state() string {
 	line := d.look.good.Render("✓") + " Nothing to fix. Read it once more, then send it yourself."
 	if n := writing.ToFix(d.found); n > 0 {
-		line = d.look.bad.Render("!") + " " + counted(n, "thing to fix", "things to fix") + ", listed below the text"
+		line = d.look.bad.Render("!") + " " + application.Left(d.found) + ", listed below the text"
 	}
 	if d.piece.By != "" {
 		line += "\n" + d.look.dim.Render("First draft by "+d.piece.By+".")
 	}
-	if own := d.file.OwnLetter; d.order.Kind == writing.Letter && own != nil {
+	if own := d.file.OwnLetter; d.piece.Order.Kind == writing.Letter && own != nil {
 		line += "\n" + d.look.dim.Render("As a file since "+when.InWords(own.Day())+": "+own.Name())
-	}
-	if d.making {
-		line += "\n" + d.look.chosen.Render(d.wait.View()) + " Making the files…"
 	}
 	return line
 }

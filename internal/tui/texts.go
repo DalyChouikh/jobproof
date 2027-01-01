@@ -9,16 +9,10 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/DalyChouikh/jobproof/internal/application"
-	"github.com/DalyChouikh/jobproof/internal/when"
 	"github.com/DalyChouikh/jobproof/internal/writing"
 )
 
 const kindColumn = 40
-
-var (
-	beforeApplying = []writing.Kind{writing.Letter, writing.Answer, writing.Application, writing.Question, writing.Email}
-	afterApplying  = []writing.Kind{writing.FollowUp, writing.Thanks, writing.NewDate, writing.Answer, writing.Email, writing.Withdraw, writing.Decline}
-)
 
 // texts lists what one job can need: the resume, and everything to write.
 type texts struct {
@@ -26,16 +20,8 @@ type texts struct {
 	look *look
 	id   int64
 	file *application.Case
-	rows []textRow
+	rows []application.Item
 	list scroll
-}
-
-// textRow opens the resume, a saved text, or a new one.
-type textRow struct {
-	kind  writing.Kind // empty for the resume
-	piece *application.Piece
-	note  string
-	now   bool // this is the moment for it
 }
 
 type caseMsg struct {
@@ -61,68 +47,13 @@ func (x *texts) update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case caseMsg:
 		if msg.id == x.id {
-			x.file = msg.file
-			x.arrange()
+			x.file, x.rows = msg.file, msg.file.Items()
+			x.list.move(0, len(x.rows))
 		}
 	case tea.KeyPressMsg:
 		return x.press(msg.String())
 	}
 	return nil
-}
-
-// arrange puts what fits the status of the job first.
-func (x *texts) arrange() {
-	c := x.file
-	x.rows = []textRow{{note: c.ResumeNote(), now: c.Need.Needed && c.Job.AppliedOn == "" && c.OwnResume == nil}}
-	order := append(append([]writing.Kind{}, beforeApplying...), writing.FollowUp, writing.Thanks, writing.NewDate, writing.Withdraw, writing.Decline)
-	if c.Job.AppliedOn != "" {
-		order = append(append([]writing.Kind{}, afterApplying...), writing.Letter, writing.Application, writing.Question)
-	}
-	var now, later []textRow
-	for _, k := range order {
-		again := k == writing.Answer || k == writing.Email // a job can have several of these
-		saved := false
-		for i := range c.Pieces {
-			if p := &c.Pieces[i]; p.Order.Kind == k {
-				later, saved = append(later, textRow{kind: k, piece: p, note: x.state(p)}), true
-			}
-		}
-		if saved && !again {
-			continue
-		}
-		row := textRow{kind: k}
-		for _, s := range c.Suggestions {
-			if s.Kind == k {
-				row.note, row.now = s.Why, true
-			}
-		}
-		if row.now {
-			now = append(now, row)
-		} else {
-			later = append(later, row)
-		}
-	}
-	x.rows = append(append(x.rows, now...), later...)
-	x.list.move(0, len(x.rows))
-}
-
-func (x *texts) state(p *application.Piece) string {
-	day := when.InWords(p.Day())
-	found, err := x.file.Check(p)
-	if err != nil {
-		return day
-	}
-	if n := writing.ToFix(found); n > 0 {
-		return fmt.Sprintf("%s, %s", day, counted(n, "thing to fix", "things to fix"))
-	}
-	return day + ", ready"
-}
-
-func counted(n int, one, many string) string {
-	if n == 1 {
-		return "1 " + one
-	}
-	return fmt.Sprintf("%d %s", n, many)
 }
 
 func (x *texts) press(name string) tea.Cmd {
@@ -138,12 +69,12 @@ func (x *texts) press(name string) tea.Cmd {
 			return nil
 		}
 		switch r := x.rows[x.list.at]; {
-		case r.kind == "":
-			return open(newMaking(x.env, x.look, x.file))
-		case r.piece != nil:
-			return open(newDraft(x.env, x.look, x.file, r.piece))
+		case r.Kind == "":
+			return open(newFlow(x.env, x.look, x.file, x.env.Desk.Tailor(x.file, x.env.Show != nil)))
+		case r.Piece != nil:
+			return open(newDraft(x.env, x.look, x.file, r.Piece))
 		default:
-			return open(newCompose(x.env, x.look, x.file, writing.Order{Kind: r.kind}))
+			return open(newFlow(x.env, x.look, x.file, x.env.Desk.Compose(x.file, writing.Order{Kind: r.Kind})))
 		}
 	}
 	return nil
@@ -159,10 +90,10 @@ func (x *texts) view(width, height int) string {
 	}
 	head := x.look.title.Render("What do you need for this job?") + "\n" + x.look.hint(joined(x.file.Posting.Title, x.file.Posting.Company), width) + "\n"
 	foot := ""
-	if r := x.rows[x.list.at]; r.now {
-		foot = "\n\n" + x.look.item(x.look.unsure.Render("→"), r.note, width)
-	} else if r.kind == "" {
-		foot = "\n\n" + x.look.item(x.look.good.Render("✓"), r.note, width)
+	if r := x.rows[x.list.at]; r.Now {
+		foot = "\n\n" + x.look.item(x.look.unsure.Render("→"), r.Why, width)
+	} else if r.Why != "" {
+		foot = "\n\n" + x.look.item(x.look.good.Render("✓"), r.Why, width)
 	}
 	from, to := x.list.window(len(x.rows), height-lipgloss.Height(head)-lipgloss.Height(foot))
 	var out []string
@@ -175,35 +106,17 @@ func (x *texts) view(width, height int) string {
 	return head + "\n" + strings.Join(out, "\n") + foot
 }
 
-func (x *texts) row(r textRow, chosen bool, width int) string {
-	name, note := "Resume to send", ""
-	switch {
-	case r.kind == "" && r.now:
-		note = "one for this job helps"
-	case r.kind == "" && x.file.OwnResume != nil:
-		name, note = "✓ "+name, "made "+when.InWords(x.file.OwnResume.Day())
-	case r.kind == "":
-		note = x.file.Need.Send
-	case r.piece != nil:
-		name, note = r.kind.Label(), r.note
-		if q := oneLine(r.piece.Order.Question); q != "" {
-			name = "“" + q + "”"
-		}
+func (x *texts) row(r application.Item, chosen bool, width int) string {
+	name, note, style := r.Name, r.Note, x.look.dim
+	if r.Ready {
 		name = "✓ " + name
-	default:
-		name = r.kind.Label()
-		if r.now {
-			note = "now"
-		}
+	}
+	if r.Now {
+		note, style = "→ "+note, x.look.unsure
 	}
 	name = fmt.Sprintf("%-*s", kindColumn, short(name, kindColumn-1))
 	if chosen {
 		name = x.look.chosen.Render(name)
-	}
-	style := x.look.dim
-	if r.now {
-		style = x.look.unsure
-		note = "→ " + note
 	}
 	return x.look.row(chosen, name+style.Render(short(oneLine(note), width-kindColumn-margin)))
 }

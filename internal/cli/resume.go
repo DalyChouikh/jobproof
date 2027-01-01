@@ -77,7 +77,7 @@ func (a *App) resume(args []string) error {
 	}
 	if own := c.OwnResume; own != nil && !*replace {
 		theirs := ""
-		if own.Changed {
+		if own.Changed() {
 			theirs = ", and you changed it yourself"
 		}
 		return fmt.Errorf("you have a resume for this job from %s%s: %s. Add --replace to make a new one in its place", when.InWords(own.Day()), theirs, own.Word)
@@ -139,7 +139,7 @@ func resumeData(c *application.Case) map[string]any {
 		out["read_again"] = readAgain + " --json"
 	}
 	if m := c.OwnResume; m != nil {
-		out["made_for_this_job"] = map[string]any{"file": m.Name(), "path": m.Word, "on": m.Day(), "changed_by_user": m.Changed}
+		out["made_for_this_job"] = map[string]any{"file": m.Name(), "path": m.Word, "on": m.Day(), "changed_by_user": m.Changed()}
 	}
 	return out
 }

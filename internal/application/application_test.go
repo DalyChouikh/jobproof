@@ -307,7 +307,7 @@ func TestOneResumeForOneJob(t *testing.T) {
 	}
 	d.Printer = printer{}
 	c = open(t, d, c.Job.ID)
-	if c.OwnResume == nil || c.OwnResume.Changed || c.OwnResume.Word != made.Word {
+	if c.OwnResume == nil || c.OwnResume.Changed() || c.OwnResume.Word != made.Word {
 		t.Fatalf("it remembers %+v", c.OwnResume)
 	}
 	if _, err = d.Resume(ctx, c, c.Plan().Suggest(), false); err != nil {
@@ -321,7 +321,7 @@ func TestOneResumeForOneJob(t *testing.T) {
 		t.Fatal(err)
 	}
 	c = open(t, d, c.Job.ID)
-	if _, err := d.Resume(ctx, c, c.Plan().Suggest(), false); !errors.Is(err, ErrChanged) || !c.OwnResume.Changed {
+	if _, err := d.Resume(ctx, c, c.Plan().Suggest(), false); !errors.Is(err, ErrChanged) || !c.OwnResume.Changed() {
 		t.Errorf("the user's own changes: %v", err)
 	}
 	if b, _ := os.ReadFile(made.Word); string(b) != "changed in Word" {

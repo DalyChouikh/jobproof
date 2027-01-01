@@ -57,12 +57,15 @@ const (
 )
 
 // OwnFile is a letter or a resume that jobproof made for this job.
-type OwnFile struct {
-	store.File
-	Changed bool // by the user, since it was made
-}
+type OwnFile struct{ store.File }
 
 func (f *OwnFile) Name() string { return filepath.Base(f.Word) }
+
+// Changed looks at the file again each time, because the user can have it open in Word.
+func (f *OwnFile) Changed() bool {
+	b, err := os.ReadFile(f.Word)
+	return err == nil && sum(b) != f.Sum
+}
 
 const longestName = 120 // characters; Windows stops at 260 for the whole path
 
@@ -95,8 +98,7 @@ func own(st *store.Store, job int64, kind string) (*OwnFile, error) {
 	if !exists(f.Word) && !exists(f.PDF) {
 		return nil, nil
 	}
-	b, err := os.ReadFile(f.Word)
-	return &OwnFile{File: *f, Changed: err == nil && sum(b) != f.Sum}, nil
+	return &OwnFile{*f}, nil
 }
 
 func exists(path string) bool {
@@ -271,7 +273,7 @@ func (d *Desk) print(ctx context.Context, page *paper.Page) (*output, error) {
 
 // put writes the files, moves the earlier ones out of their way, and remembers them.
 func (d *Desk) put(c *Case, files *output, before *OwnFile, over bool) (*Made, error) {
-	if before != nil && before.Changed && !over {
+	if before != nil && before.Changed() && !over {
 		return nil, ErrChanged
 	}
 	st, err := store.Open(d.Dir, d.Now)
@@ -298,9 +300,9 @@ func (d *Desk) put(c *Case, files *output, before *OwnFile, over bool) (*Made, e
 	}
 	old.drop()
 	if files.kind == resumeFile {
-		c.OwnResume = &OwnFile{File: f}
+		c.OwnResume = &OwnFile{f}
 	} else {
-		c.OwnLetter = &OwnFile{File: f}
+		c.OwnLetter = &OwnFile{f}
 	}
 	return made, st.Record(c.Job.ID, files.did, filepath.Base(made.Word))
 }
@@ -315,9 +317,10 @@ func (d *Desk) write(p *profile.Profile, name string, files *output) (*Made, err
 	if d.Spare != "" && d.Spare != first {
 		if made, again := save(d.Spare, name, files); again == nil {
 			if p.Folder == "" {
-				if err := d.KeepFolder(p, d.Spare); err != nil {
+				if err := d.keepFolder(d.Spare); err != nil {
 					return nil, err
 				}
+				p.Folder = d.Spare
 			}
 			made.Notes = append(made.Notes, fmt.Sprintf("I can't write in %s, so the files are in %s. Windows can block programs that it doesn't know there. You can choose another folder in your profile.", first, d.Spare))
 			return made, nil
@@ -420,7 +423,7 @@ func (d *Desk) removeFile(c *Case, f *OwnFile, did string, over bool) error {
 	switch {
 	case f == nil:
 		return errors.New("there is no file for this job that I made")
-	case f.Changed && !over:
+	case f.Changed() && !over:
 		return ErrChanged
 	}
 	old := &aside{}
@@ -453,22 +456,17 @@ func (d *Desk) Folder() (string, error) {
 // ChooseFolder takes a folder that jobproof can write in. Without a path, the usual one is
 // back.
 func (d *Desk) ChooseFolder(path string) error {
-	p, err := profile.Load(d.Dir)
-	if err != nil {
-		return err
-	}
 	if path = strings.TrimSpace(path); path != "" {
 		path = document.Clean(path)
 		if err := writable(path); err != nil {
 			return fmt.Errorf("I can't write in %s. The computer said: %w", path, err)
 		}
 	}
-	return d.KeepFolder(p, path)
+	return d.keepFolder(path)
 }
 
-func (d *Desk) KeepFolder(p *profile.Profile, path string) error {
-	p.Folder = path
-	return p.Save(d.Dir)
+func (d *Desk) keepFolder(path string) error {
+	return d.change(func(p *profile.Profile) { p.Folder = path })
 }
 
 func writable(folder string) error {

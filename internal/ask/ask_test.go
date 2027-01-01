@@ -87,7 +87,11 @@ func TestQuestionsGoOnAndBack(t *testing.T) {
 		t.Error("the last question can open again")
 	}
 	asks("three")
-	if InOrder(question("none", func() bool { return false })).Field() != nil {
+	never := question("never", func() bool { return false })
+	if InOrder(never).Field() != nil {
 		t.Error("no question is left")
+	}
+	if q = InOrder(never, question("one", always)); !q.First() || q.Back() {
+		t.Error("a question that isn't asked comes before the first one")
 	}
 }
