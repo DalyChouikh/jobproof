@@ -24,7 +24,10 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: go vet ./...
-      - run: go test ./...
+      # Two packages start many browsers, and together they are too much for the Mac.
+      - run: go test $(go list ./... | grep -v /internal/web)
+        shell: bash
+      - run: go test ./internal/web
       - run: go run ./cmd/jobproof version
 
   page:
