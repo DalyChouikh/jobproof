@@ -168,6 +168,10 @@
   color: var(--soft);
 }
 
+.more .button {
+  justify-self: start;
+}
+
 .facts {
   display: grid;
   gap: 12px;

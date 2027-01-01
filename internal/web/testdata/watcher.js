@@ -62,7 +62,7 @@ window.watcher = (() => {
     const buttons = [...front().querySelectorAll('button, label, a')].filter(shown)
     const button = buttons.find(one => nameOf(one) === name) ?? buttons.find(one => nameOf(one).startsWith(name))
     if (!button) return { problem: `no button ${name}, only ${buttons.map(nameOf).join(' | ')}` }
-    button.scrollIntoView({ block: 'nearest' })
+    button.scrollIntoView({ block: 'center' })
     await frame()
     const box = boxOf(button)
     const at = { x: box.left + box.width / 2, y: box.top + box.height / 2 }

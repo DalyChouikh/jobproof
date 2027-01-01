@@ -3,6 +3,7 @@ package web
 import (
 	"encoding/json/v2"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/DalyChouikh/jobproof/internal/verdict"
@@ -75,7 +76,7 @@ func TestFindDecideAndTakeBack(t *testing.T) {
 	}
 
 	two := []string{found.Jobs[0].Link, found.Jobs[1].Link}
-	d := get[UndoID](v.visitor, "decide", Decision{Picked: Picked{Links: two}, Status: "To apply"})
+	d := get[Decided](v.visitor, "decide", Decision{Picked: Picked{Links: two}, Status: "To apply"})
 	if left := get[*Found](v.visitor, "found", None{}); len(left.Jobs) != len(found.Jobs)-2 || left.AlreadyMine != 2 {
 		t.Errorf("%d jobs, %d known", len(left.Jobs), left.AlreadyMine)
 	}
@@ -87,10 +88,23 @@ func TestFindDecideAndTakeBack(t *testing.T) {
 	if j := get[Job](v.visitor, "lead", Link{mine.Jobs[0].Link}); j.ID != first {
 		t.Errorf("the link of a result leads to %+v after it was saved", j)
 	}
-	applied := get[UndoID](v.visitor, "decide", Decision{Picked: Picked{IDs: []int64{first, mine.Jobs[1].ID}}, Status: "Applied", Note: "through their site"})
-	if j := get[Job](v.visitor, "job", JobID{first}); j.Status != "Applied" || j.Notes == "" || len(j.History) < 2 {
+	applied := get[Decided](v.visitor, "decide", Decision{Picked: Picked{IDs: []int64{first, mine.Jobs[1].ID}}, Status: "Applied"})
+	if j := get[Job](v.visitor, "job", JobID{first}); j.Status != "Applied" || len(j.History) < 2 {
 		t.Errorf("%+v", j)
 	}
+	noted := get[Decided](v.visitor, "addNote", NewNote{d.IDs, " they wrote back\n"})
+	if j := get[Job](v.visitor, "job", JobID{d.IDs[0]}); j.Status != "Applied" || !strings.HasSuffix(j.Notes, ": they wrote back") {
+		t.Errorf("%+v", j)
+	}
+	for _, wrong := range []NewNote{{d.IDs, " "}, {[]int64{first, 999}, "they wrote back"}} {
+		if status, body := v.ask("addNote", wrong, nil); status != http.StatusUnprocessableEntity {
+			t.Errorf("%+v: %d %s", wrong, status, body)
+		}
+	}
+	if j := get[Job](v.visitor, "job", JobID{first}); strings.Count(j.Notes, "they wrote back") != 1 {
+		t.Errorf("a failed note stays: %q", j.Notes)
+	}
+	get[None](v.visitor, "undo", UndoID{noted.Undo})
 	get[None](v.visitor, "undo", UndoID{applied.Undo})
 	if j := get[Job](v.visitor, "job", JobID{first}); j.Status != "To apply" || j.Notes != "" {
 		t.Errorf("%+v", j)

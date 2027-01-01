@@ -66,19 +66,19 @@ function CheckSheet({ first }: { first: Step }) {
   const work = useWork(({ id }) => step.at === 'reading' && id === step.work)
 
   const read = async (link: string) => {
-    const started = await attempt(call('check', { link, window: windowId }))
+    const started = await attempt(() => call('check', { link, window: windowId }))
     if (started) setStep({ at: 'reading', work: started.id })
   }
   const take = async (text: string, link?: string) => {
     if (!link && isLink(text)) return read(text)
-    const fields = await attempt(call('details', { text, link }))
+    const fields = await attempt(() => call('details', { text, link }))
     if (fields) setStep({ at: 'details', text, link, fields })
   }
 
   if (step.at === 'details') {
     const { text, link, fields } = step
     const check = async (answers: string[][]) => {
-      const job = await attempt(call('checkText', { text, link, answers, window: windowId }))
+      const job = await attempt(() => call('checkText', { text, link, answers, window: windowId }))
       if (!job) return
       closeSheet()
       go({ tab, job: job.id })
@@ -103,7 +103,7 @@ function CheckSheet({ first }: { first: Step }) {
           title="Reading the job"
           about={work?.link}
           slowly="This page is slow, or needs a browser. It can take up to a minute."
-          onStop={() => void attempt(call('stop', { id: step.work }))}
+          onStop={() => void attempt(() => call('stop', { id: step.work }))}
         />
       </Turn>
     )

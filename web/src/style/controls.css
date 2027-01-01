@@ -234,6 +234,31 @@ textarea {
   scrollbar-width: thin;
 }
 
+.finder {
+  position: relative;
+  display: flex;
+  align-items: center;
+  max-width: 440px;
+}
+
+.finder .icon:first-child {
+  position: absolute;
+  left: 12px;
+  color: var(--soft);
+  pointer-events: none;
+}
+
+.finder input {
+  min-height: var(--control);
+  padding: 8px 48px 8px 40px;
+  border-radius: 20px;
+}
+
+.finder .bare {
+  position: absolute;
+  right: 0;
+}
+
 .trouble {
   padding-inline-start: 12px;
   border-inline-start: 4px solid var(--marker);

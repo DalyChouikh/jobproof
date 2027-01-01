@@ -338,7 +338,10 @@ func (s *Store) SetStatus(id int64, status, note string) (*Change, error) {
 	if j.AppliedOn == "" && appliedStatuses[status] {
 		j.AppliedOn = s.today()
 	}
-	detail := old.Status + " → " + status
+	detail := status
+	if status != old.Status {
+		detail = old.Status + " → " + status
+	}
 	if note != "" {
 		j.Notes = strings.TrimSpace(j.Notes + "\n" + s.today() + ": " + note)
 		detail += ": " + note
@@ -351,6 +354,15 @@ func (s *Store) SetStatus(id int64, status, note string) (*Change, error) {
 		c.event, err = s.event(tx, id, "status", detail)
 		return err
 	})
+}
+
+// AddNote leaves the status as it is.
+func (s *Store) AddNote(id int64, note string) (*Change, error) {
+	j, err := s.Get(id)
+	if err != nil {
+		return nil, err
+	}
+	return s.SetStatus(id, j.Status, note)
 }
 
 // decide saves what the user decides about a job.

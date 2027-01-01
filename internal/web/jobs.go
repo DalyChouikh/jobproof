@@ -179,7 +179,7 @@ func viewOf(r *check.Record, age string) Job {
 		Checked: r.Checked, Links: r.Links, Notes: when.InWords(j.Notes), Days: daysOf(j),
 	}
 	for _, e := range r.History {
-		out.History = append(out.History, Dated{e.What, when.InWords(spelled.Replace(e.Detail)), when.InWords(e.Day())})
+		out.History = append(out.History, Dated{sentence.Capital(e.What), sentence.Capital(when.InWords(spelled.Replace(e.Detail))), when.InWords(e.Day())})
 	}
 	if !r.Checked {
 		return out
@@ -262,8 +262,15 @@ type (
 	Decision struct {
 		Picked
 		Status Status `json:"status"`
-		Note   string `json:"note,omitzero"`
 		Window string `json:"window"`
+	}
+	NewNote struct {
+		IDs  []int64 `json:"ids"`
+		Text string  `json:"text"`
+	}
+	Decided struct {
+		Undo int64   `json:"undo"`
+		IDs  []int64 `json:"ids"`
 	}
 	UndoID struct {
 		Undo int64 `json:"undo"`
@@ -271,10 +278,10 @@ type (
 )
 
 // decide gives jobs a status. A job that a search found comes into the list with it.
-func (s *server) decide(_ context.Context, in Decision) (UndoID, error) {
+func (s *server) decide(_ context.Context, in Decision) (Decided, error) {
 	status, err := store.Status(string(in.Status))
 	if err != nil {
-		return UndoID{}, err
+		return Decided{}, err
 	}
 	var changes []*store.Change
 	var kept *check.Assessment
@@ -284,40 +291,70 @@ func (s *server) decide(_ context.Context, in Decision) (UndoID, error) {
 	if len(in.Links) > 0 {
 		c, err := s.checker()
 		if err != nil {
-			return UndoID{}, err
+			return Decided{}, err
 		}
 		for _, link := range in.Links {
 			a, err := s.lead(link)
 			if err != nil {
 				undo()
-				return UndoID{}, err
+				return Decided{}, err
 			}
-			change, err := c.Take(a.Posting, status, in.Note)
+			change, err := c.Take(a.Posting, status, "")
 			if err != nil {
 				undo()
-				return UndoID{}, err
+				return Decided{}, err
 			}
 			changes, kept = append(changes, change), &a
 		}
 	}
-	if err := s.tracker(func(st *store.Store) error {
-		for _, id := range in.IDs {
-			change, err := st.SetStatus(id, status, in.Note)
-			if err != nil {
-				return errors.Join(err, takeBack(st, changes))
-			}
-			changes = append(changes, change)
-		}
-		return nil
-	}); err != nil {
-		return UndoID{}, err
+	mine, err := s.changeEach(in.IDs, func(st *store.Store, id int64) (*store.Change, error) { return st.SetStatus(id, status, "") })
+	if err != nil {
+		undo()
+		return Decided{}, err
 	}
+	changes = append(changes, mine...)
 	s.leaveOut(in.Links)
-	s.work.jobsChanged()
+	out := s.decided(changes)
 	if len(in.Links) == 1 && status == store.ToApply {
 		s.readIfAlways(*kept, changes[0].Job, in.Window)
 	}
-	return UndoID{s.undos.add(changes)}, nil
+	return out, nil
+}
+
+func (s *server) addNote(_ context.Context, in NewNote) (Decided, error) {
+	text := strings.TrimSpace(in.Text)
+	if text == "" {
+		return Decided{}, errors.New("the note is empty")
+	}
+	changes, err := s.changeEach(in.IDs, func(st *store.Store, id int64) (*store.Change, error) { return st.AddNote(id, text) })
+	if err != nil {
+		return Decided{}, err
+	}
+	return s.decided(changes), nil
+}
+
+// changeEach changes all of these jobs or none.
+func (s *server) changeEach(ids []int64, change func(*store.Store, int64) (*store.Change, error)) (changes []*store.Change, err error) {
+	err = s.tracker(func(st *store.Store) error {
+		for _, id := range ids {
+			c, err := change(st, id)
+			if err != nil {
+				return errors.Join(err, takeBack(st, changes))
+			}
+			changes = append(changes, c)
+		}
+		return nil
+	})
+	return changes, err
+}
+
+func (s *server) decided(changes []*store.Change) Decided {
+	s.work.jobsChanged()
+	out := Decided{Undo: s.undos.add(changes)}
+	for _, c := range changes {
+		out.IDs = append(out.IDs, c.Job.ID)
+	}
+	return out
 }
 
 func (s *server) undo(_ context.Context, in UndoID) (None, error) {

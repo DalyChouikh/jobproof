@@ -31,14 +31,20 @@ export function Turn({ children, onSend }: TurnProps) {
 }
 
 /** What didn't work is said where the user is looking, and not in a note. */
+/** One attempt at a time, so a button that is pressed twice sends once. */
 export function useTrouble() {
   const [trouble, setTrouble] = useState('')
-  const attempt = async <T,>(work: Promise<T>): Promise<T | undefined> => {
+  const busy = useRef(false)
+  const attempt = async <T,>(work: () => Promise<T>): Promise<T | undefined> => {
+    if (busy.current) return
+    busy.current = true
     setTrouble('')
     try {
-      return await work
+      return await work()
     } catch (problem) {
       setTrouble((problem as Error).message)
+    } finally {
+      busy.current = false
     }
   }
   return { trouble, attempt }
