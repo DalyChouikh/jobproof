@@ -196,7 +196,7 @@ func (p *prompt) keys() []key.Binding {
 	move := bind("↑↓", "move", "up", "down")
 	switch {
 	case p.field.Typed():
-		return []key.Binding{bind("enter", "continue", "enter")}
+		return []key.Binding{bind("enter", goesOn(p.field, p.input.Value()), "enter")}
 	case !p.field.Many && p.canEscape():
 		return []key.Binding{move, bind("enter", "choose", "enter"), bind("esc", "clear search", "esc")}
 	case !p.field.Many:

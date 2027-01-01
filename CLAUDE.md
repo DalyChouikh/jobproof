@@ -26,6 +26,7 @@ Subjects are `type: what changed`, in the imperative, because the release change
 ## Terminal interface
 
 - Built with Charm v2, imported from `charm.land/...`. The old `github.com/charmbracelet/...` paths are v1 and don't mix with it.
+- **Words earn their place**, here and on the page. A question has one short hint at most, and only for what the user needs to decide. What a control does, its label says.
 - **Select over type.** Offer a select, multi-select, confirm or filterable list whenever the answers can be listed. Free text is for what can't be, such as a link or a note.
 - Every screen works from the keyboard alone, shows its keys, fits 80 columns, and stays readable without colour (`NO_COLOR`).
 - `--json` output and piped input never open an interactive screen. Agents depend on both.

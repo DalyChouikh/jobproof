@@ -14,7 +14,7 @@ import { TalkTurn, useTalk } from '../ui/talk'
 import { Trouble, Turn } from '../ui/turn'
 import { Findings } from './findings'
 
-const answersStay = 'Your answers are saved. I ask the rest when you come back.'
+const answersStay = 'Your answers are saved.'
 
 function Progress({ at, of }: { at: number; of: number }) {
   return (
@@ -67,9 +67,7 @@ function Ready({ about, onFind, onClose }: { about?: string; onFind: () => void;
     <Turn>
       <Mark of="can_apply" big />
       <h2>I know what to look for now</h2>
-      <p>
-        {about} You can change every answer in your profile. Next, I can look on the job sites for ads that fit you.
-      </p>
+      <p>{about}</p>
       <div className="ends">
         <Action onClick={onClose}>Not now</Action>
         <Action primary icon="find" onClick={onFind}>

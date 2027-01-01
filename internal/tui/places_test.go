@@ -113,7 +113,7 @@ func TestPlaces(t *testing.T) {
 	p.sees("Job sites I look in", "Press a to add your own", "▌ [✓] Companies in your list", "[✓] Himalayas", "remote jobs", "a add a site", "space on or off")
 	p.misses("x remove")
 	p.do("a")
-	p.sees("Which site?", "a search you made there")
+	p.sees("Which site?", "to a search there")
 	p.do("https://acme.example.com/jobs", "enter")
 	p.sees("I found no list")
 	p.do("enter", board+"/jobs", "enter", "enter")

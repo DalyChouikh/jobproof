@@ -44,9 +44,9 @@ const State = ({ text: { toFix, state, next } }: { text: Text }) => (
   </div>
 )
 
-const About = ({ text: { by, file }, trouble }: { text: Text; trouble: string }) => (
+const About = ({ text: { by, file }, saved, trouble }: { text: Text; saved: boolean; trouble: string }) => (
   <div className="about">
-    {trouble ? <Trouble text={trouble} /> : <p>Change the text as you like. Each change is saved and checked.</p>}
+    {trouble ? <Trouble text={trouble} /> : <p>{saved ? 'Saved' : 'Saving…'}</p>}
     {by && <p>First draft by {by}.</p>}
     {file && <p className="path">As a file: {file}</p>}
   </div>
@@ -111,7 +111,7 @@ function Page({ route: { tab, job: id, text: number }, first }: PageProps) {
   const head = (
     <>
       {!narrow && state}
-      <About text={written} trouble={trouble} />
+      <About text={written} saved={written.saved} trouble={trouble} />
       {nowhere.map(nth => (
         <Fragment key={keyAt(nth)}>{remarkAt(nth)}</Fragment>
       ))}
@@ -152,7 +152,7 @@ function Page({ route: { tab, job: id, text: number }, first }: PageProps) {
               <Action onClick={() => void copy(subject, 'Copied the subject.')}>Copy the subject</Action>
             </div>
           )}
-          <Editor label={name} text={body} places={places} field={field} onChange={body => change({ body })} />
+          <Editor label="Edit the text" text={body} places={places} field={field} onChange={body => change({ body })} />
           <div className="ends">
             {files && narrow && <Action onClick={makeFiles}>Word and PDF</Action>}
             <Action onClick={() => void make(kind)}>Start again</Action>

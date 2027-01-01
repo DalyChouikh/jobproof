@@ -164,7 +164,7 @@ func historyPlan(p *profile.Profile, now time.Time) plan {
 		field: func(got [][]string) *ask.Field {
 			if len(got) == 0 {
 				return &ask.Field{
-					Ask: "Which jobs, projects and studies can you show?", Hint: "Unpick what is wrong. To add one, type its title, such as: Backend intern, Northwind Labs. I ask the rest next.",
+					Ask: "Which jobs, projects and studies can you show?", Hint: "Unpick what is wrong. To add one, type its title.",
 					Options: options, Many: true, Add: true, Optional: true, Picked: picked,
 				}
 			}
@@ -184,7 +184,7 @@ func historyPlan(p *profile.Profile, now time.Time) plan {
 				}
 				return &ask.Field{Ask: "And when did it end?", Options: slices.DeleteFunc(past(ask.Option{Value: string(career.Now), Label: "It's still going on"}), func(o ask.Option) bool { return o.Value < got[len(got)-1][0] })}
 			}
-			return &ask.Field{Ask: "Which skills did you use for “" + title + "”?", Hint: "They are the proof when a job asks for them.", Options: named(terms.Skills()), Many: true, Add: true, Optional: true, Alias: terms.Skill}
+			return &ask.Field{Ask: "Which skills did you use for “" + title + "”?", Options: named(terms.Skills()), Many: true, Add: true, Optional: true, Alias: terms.Skill}
 		},
 		answer: func(got [][]string) answer {
 			a := &history{resumes: p.Resumes}
@@ -258,7 +258,7 @@ func (a *links) save(p *profile.Profile) { p.Links = a.Links }
 func linksPlan(p *profile.Profile) plan {
 	return plan{
 		field: only(&ask.Field{
-			Ask: "Which links do you show employers?", Hint: "Such as your GitHub or your portfolio. Type one to add it, or pick nothing.",
+			Ask: "Which links do you show employers?", Hint: "Such as your GitHub or your portfolio.",
 			Options: named(p.Links), Many: true, Add: true, Optional: true, Picked: p.Links,
 		}),
 		answer: func(got [][]string) answer { return &links{slices.Clone(got[0])} },

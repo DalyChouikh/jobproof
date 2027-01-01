@@ -203,7 +203,7 @@ func homePlan(p *profile.Profile) plan {
 			},
 			func(got [][]string) *ask.Field {
 				f := &ask.Field{
-					Ask: "Where can you already work without a permit?", Hint: "Pick every country. Most people have only their own.",
+					Ask: "Where can you already work without a permit?", Hint: "For most people, it's only their own country.",
 					Options: countries(ask.Option{Value: place.EU, Label: "Any EU country, as an EU citizen"}), Many: true, Picked: got[0], Alias: place.Code,
 				}
 				if got[0][0] == p.Country && len(p.WorkIn) > 0 {
@@ -270,7 +270,7 @@ func timingPlan(p *profile.Profile, now time.Time) plan {
 			return &ask.Field{Ask: "What is the first month you can start?", Options: monthsFrom(when.Of(now.Year(), int(now.Month()))), Picked: filled(string(p.Start.From))}
 		},
 		func(got [][]string) *ask.Field {
-			return &ask.Field{Ask: "And the last month you could start?", Hint: "Pick the same month if only that one works.", Options: monthsFrom(when.Month(got[0][0])), Picked: filled(string(p.Start.To))}
+			return &ask.Field{Ask: "And the last month you could start?", Options: monthsFrom(when.Month(got[0][0])), Picked: filled(string(p.Start.To))}
 		},
 	}
 	if internship(p) {
@@ -311,7 +311,7 @@ func languagesPlan(p *profile.Profile) plan {
 	return plan{
 		field: func(got [][]string) *ask.Field {
 			if len(got) == 0 {
-				return &ask.Field{Ask: "Which languages do you speak?", Hint: "I ask your level for each one next.", Options: named(terms.Languages()), Many: true, Add: true, Picked: names, Alias: terms.Language}
+				return &ask.Field{Ask: "Which languages do you speak?", Options: named(terms.Languages()), Many: true, Add: true, Picked: names, Alias: terms.Language}
 			}
 			if i := len(got) - 1; i < len(got[0]) {
 				name := got[0][i]
@@ -340,7 +340,7 @@ func named(values []string) []ask.Option {
 func placesPlan(p *profile.Profile) plan {
 	return plan{
 		field: only(&ask.Field{
-			Ask: "Where do you want to work?", Hint: "Pick as many as you like.", Many: true, Picked: p.Places, Alias: place.Code,
+			Ask: "Where do you want to work?", Many: true, Picked: p.Places, Alias: place.Code,
 			Options: countries(ask.Option{Value: "remote", Label: "Remote"}, ask.Option{Value: "anywhere", Label: "Any country"}, ask.Option{Value: place.EU, Label: "Any EU country"}),
 		}),
 		answer: func(got [][]string) answer { return &places{got[0]} },
@@ -350,7 +350,7 @@ func placesPlan(p *profile.Profile) plan {
 func skillsPlan(p *profile.Profile) plan {
 	return plan{
 		field: only(&ask.Field{
-			Ask: "Which skills could you talk about in an interview?", Hint: "Only those you can answer questions about.",
+			Ask:     "Which skills could you talk about in an interview?",
 			Options: named(terms.Skills()), Many: true, Add: true, Picked: p.Skills, Alias: terms.Skill,
 		}),
 		answer: func(got [][]string) answer { return &skills{slices.Clone(got[0])} },
@@ -374,7 +374,7 @@ func neverPlan(p *profile.Profile) plan {
 	saved = append(saved, p.Rules.Never...)
 	return plan{
 		field: only(&ask.Field{
-			Ask: "Is there anything you never want?", Hint: "Type a company or a word to add it. Pick nothing if everything is fine.",
+			Ask: "Is there anything you never want?", Hint: "You can also type a company or a word.",
 			Options: options, Many: true, Optional: true, Add: true, Picked: saved,
 			Alias: func(typed string) string { return areaPrefix + terms.AreaNamed(typed) },
 		}),

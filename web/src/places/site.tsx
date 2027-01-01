@@ -10,7 +10,7 @@ export const siteTitle = 'Search a site'
 
 const askSite = (link: string): Field => ({
   ask: 'Which site?',
-  hint: 'Paste the link of its list of jobs, of a search you made there, or of one job.',
+  hint: 'A link to its list of jobs, to a search there, or to one job.',
   example: 'https://jobs.example.com/jobs',
   picked: [link],
 })
@@ -61,7 +61,6 @@ function SiteSheet({ started }: { started?: Promise<WorkID> }) {
       <Turn key="busy">
         <Busy
           title="Finding out how to look for jobs there"
-          about="I read what the site allows, find its list of jobs, and open a few of them to be sure."
           onStop={() => trying && void attempt(() => call('stop', { id: trying }))}
         />
       </Turn>

@@ -37,10 +37,7 @@ export function JobSites() {
   return (
     <section className="group" aria-label="Job sites">
       <div className="fact aside">
-        <div>
-          <b>Job sites I look in</b>
-          <span>A site is asked only when it has jobs for the countries you want.</span>
-        </div>
+        <b>Job sites I look in</b>
         <Action aria-haspopup="dialog" onClick={({ currentTarget }) => addSite(currentTarget)}>
           Add
         </Action>

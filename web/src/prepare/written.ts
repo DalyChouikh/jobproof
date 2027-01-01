@@ -10,6 +10,7 @@ export function useWritten(at: TextID, first: Text) {
   const [checked, setChecked] = useState(first)
   const [draft, setDraft] = useState({ subject: first.subject, body: first.text })
   const [trouble, setTrouble] = useState('')
+  const [saved, setSaved] = useState(true)
   const unsaved = useRef<typeof draft>(undefined)
   const line = useRef(Promise.resolve(true))
 
@@ -33,6 +34,7 @@ export function useWritten(at: TextID, first: Text) {
     unsaved.current = undefined
     const saved = await inLine(() => call('saveText', { ...at, ...now }))
     if (!saved) unsaved.current ??= now
+    setSaved(!unsaved.current)
     return saved
   }
   useEffect(() => {
@@ -53,10 +55,12 @@ export function useWritten(at: TextID, first: Text) {
     ...checked,
     ...draft,
     trouble,
+    saved,
     save,
     change(part: Partial<typeof draft>) {
       unsaved.current = { ...draft, ...part }
       setDraft(unsaved.current)
+      setSaved(false)
     },
     async confirm(words: string) {
       if (await save()) await inLine(() => call('confirmWords', { ...at, words }))

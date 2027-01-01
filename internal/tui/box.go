@@ -71,7 +71,17 @@ func (b *box) update(msg tea.Msg) (values []string, done bool) {
 
 func (b *box) escape() bool { return false }
 
-func (b *box) keys() []key.Binding { return []key.Binding{bind(b.next(), "continue", b.next())} }
+// goesOn names the key that sends a typed answer, also when the answer can stay empty.
+func goesOn(f *ask.Field, typed string) string {
+	if f.Optional && strings.TrimSpace(typed) == "" {
+		return "skip"
+	}
+	return "continue"
+}
+
+func (b *box) keys() []key.Binding {
+	return []key.Binding{bind(b.next(), goesOn(b.field, b.text()), b.next())}
+}
 
 func (b *box) view(width, height int) string {
 	head := b.look.title.Width(width).Render(b.field.Ask)

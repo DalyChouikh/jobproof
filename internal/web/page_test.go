@@ -631,7 +631,7 @@ func (w *window) letAIWrite() {
 	w.expect(question, "What do you want to talk about?")
 	w.press("Continue")
 	w.expect(question, "What should they know")
-	w.press("Continue")
+	w.press("Skip")
 	w.expect(question, "Who reads it?")
 	w.press("I don't know a name")
 	w.expect(question, "Who writes the first draft?")

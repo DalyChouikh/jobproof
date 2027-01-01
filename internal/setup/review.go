@@ -84,7 +84,7 @@ func (s *Session) AskToReadAgain(tell func(string)) ask.Question {
 		Field: func() *ask.Field {
 			return &ask.Field{
 				Ask:     "Shall I read your resume files again?",
-				Hint:    "This jobproof finds more in them: the place, the tools and the links of each job and project, your certificates, your headline and your summary. A resume for a job needs that. You see everything before I save it.",
+				Hint:    "I find more in them now, such as places, tools, links and certificates. You see it before I save it.",
 				Options: []ask.Option{{Value: ask.Yes, Label: "Yes, show me what you find"}, {Value: ask.No, Label: "No, keep what I have"}},
 			}
 		},

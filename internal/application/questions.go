@@ -23,7 +23,7 @@ func (d *Desk) AskName(p *profile.Profile, reach Reach, again bool) ask.Question
 			if name == "" {
 				name = reach.Name
 			}
-			return &ask.Field{Ask: "What is your name?", Hint: "It goes at the end of your letters and on top of a resume. I keep it on this computer and give it to no AI.", Example: "Sami Ben Ali", Picked: []string{name}}
+			return &ask.Field{Ask: "What is your name?", Hint: "For your letters and resumes. No AI gets it.", Example: "Sami Ben Ali", Picked: []string{name}}
 		},
 		Take: func(v []string) error {
 			p.Contact.Name = v[0]
@@ -40,12 +40,12 @@ func (d *Desk) AskReach(p *profile.Profile, reach Reach, again bool) ask.Questio
 			if had != "" && !again {
 				return nil
 			}
-			f := &ask.Field{Ask: "How can they reach you?", Hint: "This goes next to your name. No AI gets it. Your resume says these: leave out what you don't want there, and type what is missing.", Many: true, Add: true, Picked: ways(p.Contact)}
+			f := &ask.Field{Ask: "How can they reach you?", Hint: "For your letters and resumes. No AI gets it.", Many: true, Add: true, Picked: ways(p.Contact)}
 			if len(f.Picked) == 0 {
 				f.Picked = slices.Clone(reach.Ways)
 			}
 			if len(reach.Ways) == 0 {
-				f.Hint = "This goes next to your name. No AI gets it. Type your email and press enter, then a phone number or a town if you like."
+				f.Hint = "An email, a phone number, a town. No AI gets them."
 			}
 			for _, w := range reach.Ways {
 				f.Options = append(f.Options, ask.Option{Value: w, Label: w})
@@ -97,7 +97,7 @@ func (d *Desk) AskFolder(now string) []ask.Question {
 	return []ask.Question{
 		{
 			Field: func() *ask.Field {
-				f := &ask.Field{Ask: "Where do your letters and resumes go?", Hint: "If Windows blocks a folder, choose another one here, or allow jobproof under “Controlled folder access” in Windows Security.", Options: []ask.Option{{Value: usualFolder, Label: folderLabel("The usual one", d.Files)}}}
+				f := &ask.Field{Ask: "Where do your letters and resumes go?", Hint: "If Windows blocks a folder, pick another one.", Options: []ask.Option{{Value: usualFolder, Label: folderLabel("The usual one", d.Files)}}}
 				if d.Spare != "" && d.Spare != d.Files {
 					f.Options = append(f.Options, ask.Option{Value: spareFolder, Label: folderLabel("In your home", d.Spare)})
 				}
@@ -147,7 +147,7 @@ func (d *Desk) AskSample(saved string) []ask.Question {
 	return []ask.Question{
 		{
 			Field: func() *ask.Field {
-				f := &ask.Field{Ask: "Do you have a text that you wrote yourself?", Hint: "An old letter, a message or a post, without help from an AI. Your AI reads it to write the way you do. It takes no fact from it, and I send it only together with a draft that you ask for.", Options: []ask.Option{{Value: pasteOwn, Label: "Paste or type it"}, {Value: fromFile, Label: "Take it from a file"}}, Picked: []string{how}}
+				f := &ask.Field{Ask: "Do you have a text that you wrote yourself?", Hint: "An old letter, a message or a post. Your AI gets it with each draft, to write the way you do.", Options: []ask.Option{{Value: pasteOwn, Label: "Paste or type it"}, {Value: fromFile, Label: "Take it from a file"}}, Picked: []string{how}}
 				if saved != "" {
 					f.Ask, f.Options[0].Label = "What about the text of your own?", "See it and change it"
 					f.Options = append(f.Options, ask.Option{Value: forgetIt, Label: "Forget it"})

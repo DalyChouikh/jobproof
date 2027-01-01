@@ -14,14 +14,14 @@ const (
 )
 
 func AskSite(typed string) *ask.Field {
-	return &ask.Field{Ask: "Which site?", Hint: "Paste the link of its list of jobs, of a search you made there, or of one job.", Example: "https://jobs.example.com/jobs", Picked: []string{typed}}
+	return &ask.Field{Ask: "Which site?", Hint: "A link to its list of jobs, to a search there, or to one job.", Example: "https://jobs.example.com/jobs", Picked: []string{typed}}
 }
 
 // Offer comes after a job from a new site.
 func Offer(site string) *ask.Field {
 	return &ask.Field{
 		Ask:  "Look for jobs on " + site + " too?",
-		Hint: "This job is from there, and I don't search it yet. I try it first and show you what I find.",
+		Hint: "I try it first, and show you what I find.",
 		Options: []ask.Option{
 			{Value: TryIt, Label: "Yes, try it"},
 			{Value: NotNow, Label: "Not now"},
