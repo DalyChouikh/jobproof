@@ -31,10 +31,11 @@ type patience struct {
 	quiet               time.Duration
 	quietWhenEmpty      time.Duration
 	untilNoiseIsIgnored time.Duration
+	untilRead           time.Duration
 	total               time.Duration
 }
 
-var usual = patience{untilStarted: 30 * time.Second, untilAnswered: 20 * time.Second, quiet: 700 * time.Millisecond, quietWhenEmpty: 3 * time.Second, untilNoiseIsIgnored: 9 * time.Second, total: 25 * time.Second}
+var usual = patience{untilStarted: 30 * time.Second, untilAnswered: 20 * time.Second, quiet: 700 * time.Millisecond, quietWhenEmpty: 3 * time.Second, untilNoiseIsIgnored: 9 * time.Second, untilRead: 9 * time.Second, total: 25 * time.Second}
 
 type Browser struct {
 	programs []program
@@ -152,7 +153,7 @@ func (b *Browser) open(ctx context.Context, path, link string) (address, content
 	if err := b.patience.settle(ctx, &t); err != nil {
 		return "", "", err
 	}
-	reading, cancel := context.WithTimeout(ctx, b.patience.untilNoiseIsIgnored)
+	reading, cancel := context.WithTimeout(ctx, b.patience.untilRead)
 	defer cancel()
 	shown, err := chromedp.Run(reading, chromedp.Evaluate[struct{ Address, Content string }](contentScript))
 	return shown.Address, shown.Content, err
@@ -217,7 +218,7 @@ func (p patience) settle(ctx context.Context, t *traffic) error {
 		case <-ctx.Done():
 			return ctx.Err()
 		case now := <-tick.C:
-			look, cancel := context.WithTimeout(ctx, p.untilNoiseIsIgnored)
+			look, cancel := context.WithTimeout(ctx, p.untilRead)
 			seen, err := chromedp.Run(look, chromedp.Evaluate[struct {
 				Loaded bool
 				Text   int
