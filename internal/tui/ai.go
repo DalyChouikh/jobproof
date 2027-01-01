@@ -32,18 +32,8 @@ func newChooser(env Env, l *look, saved profile.AI) *few {
 	return newFew(l, "Saved. You can change it in your profile.", check.AskAI(env.Desk.Agents, saved, env.Desk.SaveAI)...)
 }
 
-// labelOf names the AI that the user chose, also when it's gone from this computer.
-func labelOf(agents []check.Agent, ai profile.AI) string {
-	for _, a := range agents {
-		if a.ID() == ai.Use {
-			return check.With(a, ai.Models[a.ID()]).Label()
-		}
-	}
-	return ai.Use
-}
-
 func aiSentence(agents []check.Agent, ai profile.AI) string {
-	switch name := labelOf(agents, ai); {
+	switch name := check.LabelOf(agents, ai); {
 	case ai.Use == "":
 		return "Nobody, only quick checks."
 	case ai.Always:

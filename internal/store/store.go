@@ -342,7 +342,7 @@ func (s *Store) SetStatus(id int64, status, note string) (*Change, error) {
 	}
 	c := &Change{Job: &j, before: old}
 	return c, s.transact(func(tx *sql.Tx) (err error) {
-		if err := decide(tx, &j); err != nil {
+		if err := decide(tx, &j); err != nil || status == old.Status && note == "" {
 			return err
 		}
 		c.event, err = s.event(tx, id, "status", detail)

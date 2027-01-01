@@ -210,8 +210,9 @@ func (c *Checker) Again(j *store.Job) (Assessment, bool) {
 // Keep puts a posting that a search found in the tracker.
 func (c *Checker) Keep(p *posting.Posting) (*Outcome, error) { return c.quick(p) }
 
-// Skip remembers that the user doesn't want this job, so that no search shows it again.
-func (c *Checker) Skip(p *posting.Posting) (*store.Change, error) {
+// Take puts a posting in the tracker with the user's decision on it. A job that they skip
+// is there too, so that no search shows it again.
+func (c *Checker) Take(p *posting.Posting, status, note string) (*store.Change, error) {
 	o, err := c.quick(p)
 	if err != nil {
 		return nil, err
@@ -221,7 +222,7 @@ func (c *Checker) Skip(p *posting.Posting) (*store.Change, error) {
 		return nil, err
 	}
 	defer st.Close()
-	change, err := st.SetStatus(o.Job.ID, store.Skipped, "")
+	change, err := st.SetStatus(o.Job.ID, status, note)
 	if err != nil {
 		return nil, err
 	}

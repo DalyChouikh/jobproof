@@ -221,7 +221,7 @@ func (j *job) note(width int) string {
 	if j.record.NeedsReading() {
 		how += "\nPress a for the full check"
 		if j.ai.Use != "" {
-			how += " with " + labelOf(j.env.Desk.Agents, j.ai)
+			how += " with " + check.LabelOf(j.env.Desk.Agents, j.ai)
 		}
 		how += "."
 	}

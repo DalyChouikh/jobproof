@@ -17,6 +17,7 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/score"
 	"github.com/DalyChouikh/jobproof/internal/source"
 	"github.com/DalyChouikh/jobproof/internal/source/sourcetest"
+	"github.com/DalyChouikh/jobproof/internal/store"
 	"github.com/DalyChouikh/jobproof/internal/verdict"
 )
 
@@ -138,7 +139,7 @@ func TestKnownAndClosedJobsAreLeftOut(t *testing.T) {
 	if _, err := c.Keep(first.Jobs[0].Posting); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.Skip(first.Jobs[1].Posting); err != nil {
+	if _, err := c.Take(first.Jobs[1].Posting, store.Skipped, ""); err != nil {
 		t.Fatal(err)
 	}
 	if r := d.search(); len(r.Jobs) != 1 || r.Known != 2 || r.Closed != 1 {
@@ -165,6 +166,35 @@ func TestASiteIsAskedOnceAnHour(t *testing.T) {
 	d.clock = d.clock.Add(11 * time.Minute)
 	if d.search(); d.asked["himalayas.app"].Load() == asked {
 		t.Error("an old answer is used")
+	}
+}
+
+func TestLast(t *testing.T) {
+	d := sitDown(t)
+	last := func() *Result {
+		s, err := New(d.dir, d.reader, d.now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := s.Last()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	if r := last(); r != nil {
+		t.Fatalf("nothing was searched yet: %+v", r)
+	}
+	d.lists["himalayas.app"] = himalayas(job("Acme", "Backend Intern", ""), job("Contoso", "Backend Intern", ""))
+	found := d.search()
+	asked := d.asked["himalayas.app"].Load()
+	d.clock = d.clock.Add(5 * time.Hour)
+	r := last()
+	if r == nil || len(r.Jobs) != len(found.Jobs) || len(r.Jobs) == 0 || d.now().Sub(r.At) != 5*time.Hour || len(r.Reports) != len(found.Reports) {
+		t.Fatalf("%+v", r)
+	}
+	if d.asked["himalayas.app"].Load() != asked {
+		t.Error("it must not ask a site")
 	}
 }
 

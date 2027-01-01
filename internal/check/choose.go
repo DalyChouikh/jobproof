@@ -63,6 +63,16 @@ func AskAI(agents []Agent, saved profile.AI, save func(profile.AI) error) []ask.
 	}
 }
 
+// LabelOf names the AI that the user chose, also when it's gone from this computer.
+func LabelOf(agents []Agent, ai profile.AI) string {
+	for _, a := range agents {
+		if a.ID() == ai.Use {
+			return With(a, ai.Models[a.ID()]).Label()
+		}
+	}
+	return ai.Use
+}
+
 func whichAI(agents []Agent, saved profile.AI) *ask.Field {
 	f := &ask.Field{Ask: "Which AI should read the jobs?", Picked: []string{saved.Use}}
 	f.Hint = "I start the program you already use, under your own account. For a check I send it the text of the ad and nothing about you. Fixed rules still make the decision."

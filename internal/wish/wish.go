@@ -44,7 +44,10 @@ func Of(u *profile.Profile, now time.Time) Wish {
 
 var kinds = map[string]string{profile.Internship: "Internships", profile.FirstJob: "First jobs", profile.Freelance: "Freelance work"}
 
-func (w Wish) String() string {
+func (w Wish) String() string { return strings.Join(w.Parts(), " · ") }
+
+// Parts says in a few words what the user looks for.
+func (w Wish) Parts() []string {
 	parts := []string{cmp.Or(kinds[w.Looking], "Jobs")}
 	if !w.any() {
 		var areas []string
@@ -63,7 +66,7 @@ func (w Wish) String() string {
 	for _, a := range w.NeverAreas {
 		parts = append(parts, "no "+terms.AreaLabel(a))
 	}
-	return strings.Join(parts, " · ")
+	return parts
 }
 
 // Fits is only about what a user looks for. If they can apply is up to the verdict.
