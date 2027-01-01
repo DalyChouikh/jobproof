@@ -24,33 +24,31 @@ export function Beside({ label, head, notes, text }: BesideProps) {
   const box = useRef<HTMLElement>(null)
   const list = useRef<HTMLUListElement>(null)
   const top = useRef<HTMLDivElement>(null)
-  const [tops, setTops] = useState<number[]>([])
-  const places = notes.map(({ place }) => place).join()
+  const [{ tops, end }, place] = useState<{ tops: number[]; end: number }>({ tops: [], end: 0 })
+  const marks = notes.map(({ place }) => place).join()
 
   useLayoutEffect(() => {
     const sides = box.current!.parentElement!
     const arrange = () => {
       const origin = sides.getBoundingClientRect().top
-      let free = top.current!.offsetHeight + gap
-      const wanted = places ? places.split(',') : []
-      setTops(
-        wanted.map((place, nth) => {
-          const mark = sides.querySelector(`[data-starts~="${place}"]`)!
-          const start = Math.max(free, mark.getBoundingClientRect().top - origin - textOffset)
-          free = start + (list.current!.children[nth] as HTMLElement).offsetHeight + gap
-          return start
-        }),
-      )
+      let end = top.current!.offsetHeight + gap
+      const tops = (marks ? marks.split(',') : []).map((mark, nth) => {
+        const at = sides.querySelector(`[data-starts~="${mark}"]`)!.getBoundingClientRect().top
+        const start = Math.max(end, at - origin - textOffset)
+        end = start + (list.current!.children[nth] as HTMLElement).offsetHeight + gap
+        return start
+      })
+      place({ tops, end })
     }
     arrange()
     const watcher = new ResizeObserver(arrange)
     watcher.observe(sides)
     watcher.observe(top.current!)
     return () => watcher.disconnect()
-  }, [text, places])
+  }, [text, marks])
 
   return (
-    <aside ref={box} className="margin glides" aria-label={label}>
+    <aside ref={box} className="margin glides" aria-label={label} style={{ minHeight: end }}>
       <Glide />
       <div ref={top}>{head}</div>
       <ul ref={list} className="beside">

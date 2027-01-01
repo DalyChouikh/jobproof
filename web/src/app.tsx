@@ -168,6 +168,11 @@ function Home() {
     <section className="home" aria-label="Jobs" inert={isOpen(route)}>
       <div className="scroll" key={route.tab}>
         <div className="fade" />
+        {!narrow && (
+          <div className="brand">
+            <span>job</span>proof
+          </div>
+        )}
         <div className="sheetless">
           <header className="title">
             <Title />
@@ -182,9 +187,6 @@ function Home() {
         </div>
       ) : (
         <div className="bar top">
-          <div className="brand">
-            <span>job</span>proof
-          </div>
           <Tabs inline />
           <div className="tools">
             <CheckButton />
