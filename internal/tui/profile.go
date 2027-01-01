@@ -2,184 +2,103 @@ package tui
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/DalyChouikh/jobproof/internal/ask"
+	"github.com/DalyChouikh/jobproof/internal/application"
 	"github.com/DalyChouikh/jobproof/internal/setup"
 )
 
 const (
 	progressWidth = 22
 	nameColumn    = 12
-	nothing       = "Nothing"
 )
 
-// interview asks the setup questions. With one set, it asks only that question,
-// and goes on only if its answer opened new ones.
+// interview asks the questions of the setup.
 type interview struct {
-	env      Env
-	look     *look
-	session  *setup.Session
-	guide    *setup.Guide
-	one      bool
-	opened   string // the question that greets the user
-	sentence string // waits for a yes
+	env     Env
+	look    *look
+	session *setup.Session
+	*setup.Interview
+	one bool
 	*prompt
 }
 
 func newInterview(env Env, l *look, s *setup.Session) (*interview, error) {
-	q, _, _ := s.Next()
-	i := &interview{env: env, look: l, session: s, opened: q.ID}
-	return i, i.ask(q.ID)
+	x, err := s.Interview()
+	i := &interview{env: env, look: l, session: s, Interview: x}
+	i.turn()
+	return i, err
 }
 
-func newChange(l *look, s *setup.Session, id string) (*interview, error) {
-	i := &interview{look: l, session: s, one: true}
-	return i, i.ask(id)
+func newChange(env Env, l *look, s *setup.Session, id string) (*interview, error) {
+	x, err := s.Change(id)
+	i := &interview{env: env, look: l, session: s, Interview: x, one: true}
+	i.turn()
+	return i, err
 }
 
-func (i *interview) ask(id string) error {
-	g, err := i.session.Guide(id)
-	if err != nil {
-		return err
+// turn draws the question whose turn it is. It returns false when there is none.
+func (i *interview) turn() bool {
+	f := i.Field()
+	if f != nil {
+		i.prompt = newPrompt(i.look, f)
 	}
-	i.guide = g
-	i.next()
-	return nil
-}
-
-// next returns false when the question has no field left.
-func (i *interview) next() bool {
-	i.sentence = ""
-	f := i.guide.Field()
-	if f == nil {
-		return false
-	}
-	i.prompt = newPrompt(i.look, f)
-	return true
+	return f != nil
 }
 
 // start also runs when the user comes back from what their resume says, which can
 // have answered the question on the screen.
 func (i *interview) start() tea.Cmd {
-	q, _, _ := i.session.Next()
-	switch {
-	case i.one:
+	if i.one {
 		return nil
-	case q == nil:
-		return i.finish()
-	case q.ID != i.guide.Question().ID:
-		return i.asks(q.ID)
 	}
-	i.next()
-	return nil
-}
-
-func (i *interview) asks(id string) tea.Cmd {
-	if err := i.ask(id); err != nil {
+	if err := i.Continue(); err != nil {
 		return fail(err)
 	}
-	return nil
+	return i.goOn()
 }
 
-func (i *interview) update(msg tea.Msg) tea.Cmd {
-	if isEscape(msg) {
-		return i.back()
-	}
-	values, done := i.prompt.update(msg)
-	if !done {
-		return nil
-	}
-	if i.sentence != "" {
-		if values[0] == ask.Yes {
-			return i.save()
-		}
-		return i.reopen()
-	}
-	i.guide.Take(values)
-	if i.next() {
-		return nil
-	}
-	if !i.guide.NeedsYes() {
-		return i.save()
-	}
-	understood, err := i.guide.Sentence()
-	if err != nil {
-		return i.again(err)
-	}
-	i.sentence = understood
-	i.prompt = newPrompt(i.look, &ask.Field{Ask: "Is that right?", Options: []ask.Option{{Value: ask.Yes, Label: "Yes, save it"}, {Value: ask.No, Label: "No, change it"}}})
-	return nil
-}
-
-// again goes back one field only, so the values before it stay.
-func (i *interview) again(err error) tea.Cmd {
-	if i.guide.Back() {
-		i.next()
-	}
-	return fail(err)
-}
-
-func (i *interview) reopen() tea.Cmd {
-	for i.guide.Back() {
-	}
-	i.next()
-	return nil
-}
-
-func (i *interview) back() tea.Cmd {
-	if i.prompt.escape() {
-		return nil
-	}
-	if i.guide.Back() {
-		i.next()
-		return nil
-	}
-	if i.one {
-		return leave("")
-	}
-	list := i.session.Questions()
-	at := i.at(list)
-	if at == 0 {
-		return leave("")
-	}
-	return i.asks(list[at-1].ID)
-}
-
-func (i *interview) at(list []*setup.Question) int {
-	return slices.IndexFunc(list, func(q *setup.Question) bool { return q.ID == i.guide.Question().ID })
-}
-
-func (i *interview) save() tea.Cmd {
-	if err := i.session.Save(i.guide); err != nil {
-		return i.again(err)
-	}
-	fromFile := i.guide.Question().Kind == setup.File && len(i.session.Waiting()) > 0
-	q, _, _ := i.session.Next()
+func (i *interview) goOn() tea.Cmd {
 	switch {
-	case fromFile && i.one:
+	case i.turn():
+		return nil
+	case i.Found() && i.one:
 		return replace(newFound(i.env, i.look, i.session))
-	case fromFile:
+	case i.Found():
 		return open(newFound(i.env, i.look, i.session))
 	case i.one:
 		return leave("Saved.")
-	case q != nil:
-		return i.asks(q.ID)
 	}
-	return i.finish()
-}
-
-func (i *interview) finish() tea.Cmd {
 	done := "All set. Press c to check a job."
 	if limits := setup.Limits(i.session.Profile()); limits != "" {
 		done += " Note: " + limits
 	}
 	return leave(done)
+}
+
+func (i *interview) update(msg tea.Msg) tea.Cmd {
+	if isEscape(msg) {
+		switch {
+		case i.prompt.escape():
+			return nil
+		case i.Back():
+			return i.goOn()
+		}
+		return leave("")
+	}
+	values, done := i.prompt.update(msg)
+	if !done {
+		return nil
+	}
+	if err := i.Take(values); err != nil {
+		i.turn()
+		return fail(err)
+	}
+	return i.goOn()
 }
 
 func (i *interview) keys() []key.Binding {
@@ -193,32 +112,16 @@ func (i *interview) keys() []key.Binding {
 	return keys
 }
 
-func (i *interview) greeting(at int) string {
-	switch {
-	case i.session.Profile().Looking == "":
-		return "Hello! A few questions about you, then I can check any job. Everything stays on this computer."
-	case at == 0:
-		return "I can read your resume now, and I only ask what I don't know yet. Your other answers and your jobs are kept."
-	}
-	return "Welcome back. I only ask what I don't know yet. Your other answers and your jobs are kept."
-}
-
 func (i *interview) view(width, height int) string {
 	var head []string
-	if !i.one {
-		list := i.session.Questions()
-		at := i.at(list)
-		of := len(list)
-		if i.session.Profile().Looking == "" { // this answer decides which questions follow
-			of = len(setup.Questions())
-		}
-		if i.guide.Question().ID == i.opened {
-			head = append(head, i.look.dim.Width(width).Render(i.greeting(at)), "")
-		}
-		head = append(head, i.look.bar(at+1, of, progressWidth)+i.look.dim.Render(fmt.Sprintf("  %d of %d", at+1, of)), "")
+	if greeting := i.Greeting(); greeting != "" {
+		head = append(head, i.look.dim.Width(width).Render(greeting), "")
 	}
-	if i.sentence != "" {
-		head = append(head, i.look.dim.Render("I understood:"), i.look.strong.Width(width).Render(i.sentence), "")
+	if at, of := i.Step(); of > 0 {
+		head = append(head, i.look.bar(at, of, progressWidth)+i.look.dim.Render(fmt.Sprintf("  %d of %d", at, of)), "")
+	}
+	if s := i.Understood(); s != "" {
+		head = append(head, i.look.dim.Render("I understood:"), i.look.strong.Width(width).Render(s), "")
 	}
 	if len(head) == 0 {
 		return i.prompt.view(width, height)
@@ -232,81 +135,54 @@ type about struct {
 	env     Env
 	look    *look
 	session *setup.Session
-	folder  string // for letters and resumes
+	rows    []application.Told
 	list    scroll
-}
-
-type aboutRow struct {
-	name, ask, answer string
-	change            func() (screen, error)
 }
 
 func newProfile(env Env, l *look) *about { return &about{env: env, look: l} }
 
 func (a *about) start() tea.Cmd {
 	s, err := a.env.setup()
+	if err == nil {
+		a.session = s
+		a.rows, err = a.env.Desk.Told(s)
+	}
 	if err != nil {
 		return fail(err)
 	}
-	if a.folder, err = a.env.Desk.Folder(); err != nil {
-		return fail(err)
-	}
-	a.session = s
 	return nil
 }
 
-func (a *about) rows() []aboutRow {
-	answers := map[string]string{}
-	for _, line := range a.session.Summary() {
-		answers[line[0]] = oneLine(line[1])
-	}
-	var out []aboutRow
-	for _, q := range a.session.Questions() {
-		answer := answers[q.ID]
-		if answer == "" {
-			answer = nothing
-		}
-		out = append(out, aboutRow{title(q.ID), q.Ask, answer, func() (screen, error) { return a.change(q.ID) }})
-	}
-	const saved = "Saved."
-	p, desk := a.session.Profile(), a.env.Desk
-	return append(out,
-		aboutRow{"AI", "Which AI should read the jobs, and with which model?", aiSentence(desk.Agents, p.AI), func() (screen, error) { return newChooser(a.env, a.look, p.AI), nil }},
-		aboutRow{"Contact", "What goes on top of your letters and resumes?", contactSentence(p.Contact), func() (screen, error) {
-			reach := desk.Reach(p)
-			return newFew(a.look, saved, desk.AskName(p, reach, true), desk.AskReach(p, reach, true)), nil
-		}},
-		aboutRow{"Own text", "A text you wrote yourself, for drafts that sound like you", sampleSentence(p.Sample), func() (screen, error) { return newFew(a.look, saved, desk.AskSample(p.Sample)...), nil }},
-		aboutRow{"Folder", "Where do your letters and resumes go?", a.folder, func() (screen, error) { return newFew(a.look, saved, desk.AskFolder(a.folder)...), nil }},
-	)
-}
+func (a *about) chosen() application.Told { return a.rows[min(a.list.at, len(a.rows)-1)] }
 
-func (a *about) change(id string) (screen, error) {
-	i, err := newChange(a.look, a.session, id)
-	if err != nil {
-		return nil, err
+func (a *about) change() tea.Cmd {
+	id := a.chosen().ID
+	more, err := a.env.Desk.AskAgain(id, a.session.Profile())
+	switch {
+	case err != nil:
+		return fail(err)
+	case more != nil:
+		return open(newFew(a.look, "Saved.", more...))
 	}
-	i.env = a.env
-	return i, nil
+	i, err := newChange(a.env, a.look, a.session, id)
+	if err != nil {
+		return fail(err)
+	}
+	return open(i)
 }
 
 func (a *about) update(msg tea.Msg) tea.Cmd {
 	press, ok := msg.(tea.KeyPressMsg)
-	if !ok || a.session == nil {
+	if !ok || a.rows == nil {
 		return nil
 	}
-	rows := a.rows()
 	switch press.String() {
 	case "up", "k":
-		a.list.wrap(-1, len(rows))
+		a.list.wrap(-1, len(a.rows))
 	case "down", "j":
-		a.list.wrap(1, len(rows))
+		a.list.wrap(1, len(a.rows))
 	case "enter":
-		s, err := rows[min(a.list.at, len(rows)-1)].change()
-		if err != nil {
-			return fail(err)
-		}
-		return open(s)
+		return a.change()
 	case "esc", "left", "q":
 		return leave("")
 	}
@@ -318,28 +194,27 @@ func (a *about) keys() []key.Binding {
 }
 
 func (a *about) view(width, height int) string {
-	if a.session == nil {
+	if a.rows == nil {
 		return ""
 	}
-	rows := a.rows()
-	chosen := rows[min(a.list.at, len(rows)-1)]
+	chosen := a.chosen()
 	head := a.look.title.Render("What you told me") + "\n"
-	foot := "\n" + a.look.dim.Width(width).Render(chosen.ask) + "\n" + lipgloss.NewStyle().Width(width).Render(chosen.answer) +
+	foot := "\n" + a.look.dim.Width(width).Render(chosen.Ask) + "\n" + lipgloss.NewStyle().Width(width).Render(oneLine(chosen.Answer)) +
 		"\n\n" + a.look.dim.Width(width).Render("Your files: "+a.session.Dir())
 	room := height - lipgloss.Height(head) - lipgloss.Height(foot)
-	if len(rows) > room {
+	if len(a.rows) > room {
 		room-- // for "more"
 	}
-	from, to := a.list.window(len(rows), room)
+	from, to := a.list.window(len(a.rows), room)
 	var lines []string
 	for i := from; i < to; i++ {
-		name := fmt.Sprintf("%-*s", nameColumn, rows[i].name)
+		name := fmt.Sprintf("%-*s", nameColumn, a.rows[i].Name)
 		if i == a.list.at {
 			name = a.look.chosen.Render(name)
 		}
-		lines = append(lines, a.look.row(i == a.list.at, name+short(rows[i].answer, width-nameColumn-margin)))
+		lines = append(lines, a.look.row(i == a.list.at, name+short(oneLine(a.rows[i].Answer), width-nameColumn-margin)))
 	}
-	if s := more(a.look, len(rows)-to); s != "" {
+	if s := more(a.look, len(a.rows)-to); s != "" {
 		lines = append(lines, s)
 	}
 	return head + "\n" + strings.Join(lines, "\n") + "\n" + foot

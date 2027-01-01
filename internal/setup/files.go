@@ -145,19 +145,19 @@ func filesPlan(p *profile.Profile) plan {
 			case len(got) == 0:
 				return &ask.Field{
 					Ask: "Where is your resume?", Hint: "I read it on this computer and show you what I found before I save anything. PDF, Word (.docx), OpenDocument or text.", Picked: how,
-					Options: []ask.Option{{Value: findFile, Label: "Find it for me, by file name, in Desktop, Documents and Downloads"}, {Value: giveFile, Label: "I'll give you its path"}, {Value: noFile, Label: "I have no resume file"}},
+					Options: []ask.Option{{Value: findFile, Label: "Find it for me, by file name, in Desktop, Documents and Downloads"}, {Value: giveFile, Label: "I'll show you the file"}, {Value: noFile, Label: "I have no resume file"}},
 				}
 			case len(got) > 1 || got[0][0] == noFile:
 				return nil
 			case got[0][0] == giveFile:
-				return &ask.Field{Ask: "What is its path?", Hint: "For several, add one after the other.", Input: ask.File, Many: true, Add: true, Picked: have}
+				return &ask.Field{Ask: "Which file is it?", Hint: "You can give me several, one after the other.", Input: ask.File, Many: true, Add: true, Picked: have}
 			}
 			if !searched {
 				options, searched = found(document.Find()), true
 			}
 			f := &ask.Field{Ask: "Which of these are your resumes?", Hint: "Pick each one that you send to employers.", Input: ask.File, Options: options, Many: true, Add: true, Picked: have}
 			if len(options) == 0 {
-				f.Ask, f.Hint = "I found no file that is named like a resume", "Type or drop its path instead."
+				f.Ask, f.Hint = "I found no file that is named like a resume", "Show me the file instead."
 			}
 			return f
 		},

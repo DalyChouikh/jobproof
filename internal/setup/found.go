@@ -52,6 +52,9 @@ func (s *Session) waitingAnswer(q *Question) (answer, bool) {
 
 // ConfirmAll saves everything that waits and has nothing missing.
 func (s *Session) ConfirmAll() error {
+	if err := s.read(); err != nil {
+		return err
+	}
 	for _, w := range s.Waiting() {
 		if w.Missing != "" {
 			continue
@@ -65,12 +68,18 @@ func (s *Session) ConfirmAll() error {
 
 // Refuse forgets everything that waits, so the profile stays as it is.
 func (s *Session) Refuse() error {
+	if err := s.read(); err != nil {
+		return err
+	}
 	s.state.Pending = nil
 	return s.write()
 }
 
 // ReadAgain reads the same files as before, and puts what is new in line for a yes.
 func (s *Session) ReadAgain() error {
+	if err := s.read(); err != nil {
+		return err
+	}
 	var a files
 	var gone []profile.Resume
 	for _, r := range s.p.Resumes {
@@ -118,6 +127,9 @@ func (a *files) misread(before []profile.Resume) []string {
 
 // KeepReading leaves the resumes as an older jobproof read them.
 func (s *Session) KeepReading() error {
+	if err := s.read(); err != nil {
+		return err
+	}
 	for i := range s.p.Resumes {
 		s.p.Resumes[i].Reader = career.Version
 	}
@@ -283,6 +295,12 @@ func (s *Session) ReadWith(ctx context.Context, ai AI) (*Second, error) {
 }
 
 func (s *Session) Take(second *Second) error {
+	if err := s.read(); err != nil {
+		return err
+	}
+	if !second.reads(s.p.Resumes) {
+		return errors.New("your resume files changed while it was reading them. Let it read them again")
+	}
 	(&files{found: second.found}).save(s.p)
 	if err := s.p.Save(s.dir); err != nil {
 		return err
@@ -291,6 +309,12 @@ func (s *Session) Take(second *Second) error {
 		return err
 	}
 	return s.write()
+}
+
+func (x *Second) reads(now []profile.Resume) bool {
+	return !slices.ContainsFunc(x.found, func(f resumeFile) bool {
+		return !slices.ContainsFunc(now, func(r profile.Resume) bool { return r.Path == f.Path })
+	})
 }
 
 // Unread names the parts of the resumes that are there, but that the fixed rules

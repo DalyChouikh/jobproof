@@ -244,9 +244,9 @@ func dragging(f *ask.Field) string {
 	case f.Input == ask.File && len(f.Options) > 0:
 		return "Not here? Type or drop its path."
 	case f.Input == ask.File:
-		return "You can drag the file into this window."
+		return "Type its path, or drag the file into this window."
 	case f.Input == ask.Folder:
-		return "You can drag the folder into this window."
+		return "Type its path, or drag the folder into this window."
 	}
 	return ""
 }

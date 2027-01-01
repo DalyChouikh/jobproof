@@ -63,3 +63,16 @@ func (s *Sources) AddAs(t *source.Trial, kind string) (said string, err error) {
 func (s *Sources) Leave(site string) (said string, err error) {
 	return "I won't ask about " + site + " again.", s.DontAsk(site)
 }
+
+// Turn looks in a place, or leaves it out, and tells the user.
+func (s *Sources) Turn(name string, on bool) (said string, err error) {
+	if on {
+		return "I look in " + name + " again.", s.Switch(name, true)
+	}
+	return "I leave out " + name + " from now on.", s.Switch(name, false)
+}
+
+// Drop forgets a place that the user added, and tells them.
+func (s *Sources) Drop(name string) (said string, err error) {
+	return "Removed " + name + ".", s.Remove(name)
+}

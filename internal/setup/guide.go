@@ -118,6 +118,9 @@ func (s *Session) Save(g *Guide) error {
 	if err != nil {
 		return err
 	}
+	if err := s.read(); err != nil {
+		return err
+	}
 	return s.keep(g.question, a)
 }
 

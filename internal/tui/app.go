@@ -117,16 +117,16 @@ func newApp(env Env) (*app, error) {
 	if err != nil {
 		return nil, err
 	}
-	switch q, _, _ := s.Next(); {
-	case q != nil:
+	switch s.Opens() {
+	case setup.OpenQuestions:
 		interview, err := newInterview(env, a.look, s)
 		if err != nil {
 			return nil, err
 		}
 		a.stack = append(a.stack, interview)
-	case len(s.Waiting()) > 0:
+	case setup.OpenFindings:
 		a.stack = append(a.stack, newFound(env, a.look, s))
-	case s.Profile().Outdated():
+	case setup.OfferReading:
 		a.stack = append(a.stack, newAgain(env, a.look, s))
 	}
 	return a, nil

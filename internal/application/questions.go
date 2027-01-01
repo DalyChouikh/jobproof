@@ -167,7 +167,7 @@ func (d *Desk) AskSample(saved string) []ask.Question {
 				case pasteOwn:
 					return &ask.Field{Ask: "Your own text", Hint: "Take out names and numbers that an AI shouldn't see.", Input: ask.Pages, Picked: []string{saved}}
 				case fromFile:
-					return &ask.Field{Ask: "What is its path?", Hint: "PDF, Word, OpenDocument or text.", Input: ask.File, Example: "~/Documents/Letter 2025.docx"}
+					return &ask.Field{Ask: "Which file is it?", Hint: "PDF, Word, OpenDocument or text.", Input: ask.File, Example: "~/Documents/Letter 2025.docx"}
 				}
 				return nil
 			},
