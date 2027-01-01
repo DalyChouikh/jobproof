@@ -13,7 +13,7 @@
   padding: 24px 0 0;
 }
 
-.asking :is(.turn, .body) {
+.asking :is(.turn, .body, .body:has(.long)) {
   flex: 1;
 }
 

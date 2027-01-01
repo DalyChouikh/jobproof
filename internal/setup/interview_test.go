@@ -92,6 +92,9 @@ func TestInterviewStopsForWhatItFound(t *testing.T) {
 	if i.Field() != nil || !i.Found() {
 		t.Fatalf("goes on with %+v", i.Field())
 	}
+	if got := i.Stages()[:2]; got[0] != (Stage{string(Papers), 1, 2}) || got[1].At != 0 {
+		t.Errorf("counts what it found to %+v", got)
+	}
 	if f := s.AskFound(false); len(f.Options) != 1 || s.Opens() != OpenQuestions {
 		t.Errorf("%+v, opens %s", f.Options, s.Opens())
 	}
