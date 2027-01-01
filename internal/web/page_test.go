@@ -443,7 +443,7 @@ func TestClosesAJobBeforeTheBrowserWentBack(t *testing.T) {
 	w.findJobs()
 	w.press("Ask first")
 	w.press("DevOps Intern")
-	w.do(chromedp.Evaluate[chromedp.Void]("history.back = () => void setTimeout(() => History.prototype.back.call(history), 300)"))
+	w.goBackLate()
 	w.do(chromedp.KeyEvent(kb.Escape))
 	w.shortcut("/")
 	w.do(chromedp.KeyEvent("platform"))
@@ -529,6 +529,12 @@ func TestAddsTheSiteOfAJob(t *testing.T) {
 	if w.is(fmt.Sprintf("document.body.innerText.includes(%q)", offered)) {
 		t.Error("offers a site that it searches already")
 	}
+}
+
+// goBackLate makes the browser as slow as it can be on a busy computer.
+func (w *window) goBackLate() {
+	w.t.Helper()
+	w.do(chromedp.Evaluate[chromedp.Void]("history.back = () => void setTimeout(() => History.prototype.back.call(history), 300)"))
 }
 
 const part = ".part" // of the profile
@@ -729,6 +735,7 @@ func TestKeepsTheResumesInOneList(t *testing.T) {
 	w.press("Add a file")
 	w.choose(resumeFile)
 	w.expect(".asking h2", "Here is what I found")
+	w.goBackLate()
 	w.press("Keep what I have")
 	w.expect(part, "3 files")
 }
