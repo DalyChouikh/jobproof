@@ -18,9 +18,12 @@ import (
 	_ "github.com/ncruces/go-sqlite3/driver" // SQLite in pure Go
 )
 
-const Skipped = "Skipped"
+const (
+	ToApply = "To apply"
+	Skipped = "Skipped"
+)
 
-var Statuses = []string{"To apply", "Applied", "Screening", "Interview", "Technical test", "Offer", "Accepted", "Rejected", "Withdrawn", Skipped, "Closed"}
+var Statuses = []string{ToApply, "Applied", "Screening", "Interview", "Technical test", "Offer", "Accepted", "Rejected", "Withdrawn", Skipped, "Closed"}
 
 var appliedStatuses = map[string]bool{"Applied": true, "Screening": true, "Interview": true, "Technical test": true, "Offer": true, "Accepted": true, "Rejected": true, "Withdrawn": true}
 
@@ -237,7 +240,7 @@ func (s *Store) Check(j *Job) (bool, error) {
 	j.CheckedOn = s.today()
 	if old == nil {
 		if j.Status == "" {
-			j.Status = "To apply"
+			j.Status = ToApply
 		}
 		if j.AddedOn == "" {
 			j.AddedOn = s.today()
