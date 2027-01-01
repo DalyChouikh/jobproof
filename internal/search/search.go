@@ -93,6 +93,35 @@ type answer struct {
 
 // Run asks every job site at once. It tells each time that one of them is done.
 func (s *Search) Run(ctx context.Context, tell func([]Report)) (*Result, error) {
+	return s.with(func(st *store.Store, boards []source.Board) (*Result, error) {
+		answers, reports, err := s.ask(ctx, boards, tell)
+		if err != nil {
+			return nil, err
+		}
+		return s.result(st, answers, reports)
+	})
+}
+
+// Last is what the sites said the last time, however long ago, decided on today. It asks
+// no site, and returns nil when there is nothing for this wish.
+func (s *Search) Last() (*Result, error) {
+	return s.with(func(st *store.Store, boards []source.Board) (*Result, error) {
+		var answers []answer
+		var reports []Report
+		saved := s.load()
+		for _, b := range boards {
+			if a, ok := s.answerOf(saved, b); ok {
+				answers, reports = append(answers, a), append(reports, reportOf(b, a))
+			}
+		}
+		if answers == nil {
+			return nil, nil
+		}
+		return s.result(st, answers, reports)
+	})
+}
+
+func (s *Search) with(do func(*store.Store, []source.Board) (*Result, error)) (*Result, error) {
 	st, err := store.Open(s.dir, s.now)
 	if err != nil {
 		return nil, err
@@ -106,11 +135,10 @@ func (s *Search) Run(ctx context.Context, tell func([]Report)) (*Result, error) 
 	if err != nil {
 		return nil, err
 	}
-	boards := slices.DeleteFunc(s.reader.Boards(s.wish, links, sources.Sites), func(b source.Board) bool { return !sources.On(b.Name) })
-	answers, reports, err := s.ask(ctx, boards, tell)
-	if err != nil {
-		return nil, err
-	}
+	return do(st, slices.DeleteFunc(s.reader.Boards(s.wish, links, sources.Sites), func(b source.Board) bool { return !sources.On(b.Name) }))
+}
+
+func (s *Search) result(st *store.Store, answers []answer, reports []Report) (*Result, error) {
 	out := &Result{Reports: reports, At: s.now(), Since: s.wish.Since}
 	var found []*posting.Posting
 	for _, a := range answers {
@@ -185,7 +213,7 @@ func (s *Search) ask(ctx context.Context, boards []source.Board, tell func([]Rep
 		reports[i] = Report{Name: b.Name, Home: b.Home, Slow: b.Slow}
 		go func() {
 			defer func() { done <- i }()
-			if a, ok := s.fresh(saved, b); ok {
+			if a, ok := s.answerOf(saved, b); ok && a.Problem == "" && s.now().Sub(a.At) < freshFor {
 				answers[i] = a
 				return
 			}
@@ -197,8 +225,7 @@ func (s *Search) ask(ctx context.Context, boards []source.Board, tell func([]Rep
 	tell(slices.Clone(reports))
 	for range boards {
 		i := <-done
-		a := answers[i]
-		reports[i].Done, reports[i].Jobs, reports[i].Unread, reports[i].Problem = true, len(a.Jobs), a.Unread, a.Problem
+		reports[i] = reportOf(boards[i], answers[i])
 		tell(slices.Clone(reports))
 	}
 	if ctx.Err() != nil {
@@ -210,9 +237,13 @@ func (s *Search) ask(ctx context.Context, boards []source.Board, tell func([]Rep
 	return answers, reports, s.save(append(slices.Clone(answers), slices.DeleteFunc(saved, asked)...))
 }
 
-func (s *Search) fresh(saved []answer, b source.Board) (answer, bool) {
+func reportOf(b source.Board, a answer) Report {
+	return Report{Name: b.Name, Home: b.Home, Slow: b.Slow, Done: true, Jobs: len(a.Jobs), Unread: a.Unread, Problem: a.Problem}
+}
+
+func (s *Search) answerOf(saved []answer, b source.Board) (answer, bool) {
 	for _, a := range saved {
-		if a.Board == b.Name && a.Problem == "" && a.Wish == s.key+b.Asks && s.now().Sub(a.At) < freshFor {
+		if a.Board == b.Name && a.Wish == s.key+b.Asks {
 			return a, true
 		}
 	}
