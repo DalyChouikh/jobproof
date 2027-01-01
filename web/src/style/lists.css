@@ -20,12 +20,17 @@
 
 .lead {
   --accent: #fff;
-  --on-accent: #10162f;
+  --deep: #fff;
+  --on-deep: #10162f;
   --ink: #fff;
   --soft: #d3d9ff;
   --pen: #fff;
   --fill: rgb(255 255 255 / 0.14);
   --glow: rgb(255 255 255 / 0.14);
+  --clear: rgb(255 255 255 / 0.14);
+  --gleam: rgb(255 255 255 / 0.3);
+  --shine: rgb(255 255 255 / 0.16);
+  --edge: transparent;
   display: grid;
   gap: 24px;
   padding: 32px;
@@ -166,8 +171,8 @@
 }
 
 .swiped button:last-child {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--deep);
+  color: var(--on-deep);
 }
 
 .dots {

@@ -1,11 +1,14 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	_ "embed"
 	"errors"
 	"fmt"
+	"image/png"
 	"iter"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -537,6 +540,13 @@ func TestChangesTheProfile(t *testing.T) {
 
 	w.press("Look in Arbeitnow")
 	w.do(chromedp.WaitVisible(chromedp.CSS("[aria-label='Look in Arbeitnow'][aria-checked=false]")))
+	w.settle()
+	w.do(chromedp.Evaluate[chromedp.Void](`{
+		const { fetch } = window
+		const waits = new Promise(goOn => (window.goOn = goOn))
+		window.fetch = async (...request) => (await waits, fetch(...request))
+		document.querySelector("[aria-label='Look in Arbeitnow']").click()
+	}`), chromedp.WaitVisible(chromedp.CSS("[aria-label='Look in Arbeitnow'][aria-checked=true]")), chromedp.Evaluate[chromedp.Void]("goOn()"))
 	w.press("Add")
 	w.send(newJob)
 	w.reads("What is this site?")
@@ -749,6 +759,68 @@ func (w *window) checkRules(screen string, touch bool) {
 			w.t.Errorf("%s, %s: %s", screen, theme, x)
 		}
 	}
+}
+
+func (w *window) hover(name string) (words page.Viewport) {
+	w.t.Helper()
+	w.settle()
+	at := asked(w, chromedp.Evaluate[struct {
+		Left, Top, Width, Height float64
+		Problem                  string
+	}](fmt.Sprintf("watcher.words(%q)", name), chromedp.EvalAwaitPromise))
+	if at.Problem != "" {
+		w.t.Fatal(at.Problem)
+	}
+	w.must(chromedp.Call(w.ctx, input.DispatchMouseEvent, input.DispatchMouseEventParams{Type: input.DispatchMouseEventTypeMouseMoved, X: at.Left + at.Width/2, Y: at.Top + at.Height/2}))
+	w.settle()
+	return page.Viewport{X: at.Left, Y: at.Top, Width: at.Width, Height: at.Height, Scale: 2}
+}
+
+// contrast is between the darkest and the lightest spot of a part of the window.
+func (w *window) contrast(of page.Viewport) float64 {
+	w.t.Helper()
+	photo, err := chromedp.Call(w.ctx, page.CaptureScreenshot, page.CaptureScreenshotParams{Clip: &of})
+	w.must(photo, err)
+	picture, err := png.Decode(bytes.NewReader(photo.Data))
+	w.must(picture, err)
+	linear := func(c uint32) float64 {
+		if v := float64(c) / 0xffff; v > 0.04045 {
+			return math.Pow((v+0.055)/1.055, 2.4)
+		} else {
+			return v / 12.92
+		}
+	}
+	darkest, lightest := 1.0, 0.0
+	for y := picture.Bounds().Min.Y; y < picture.Bounds().Max.Y; y++ {
+		for x := picture.Bounds().Min.X; x < picture.Bounds().Max.X; x++ {
+			r, g, b, _ := picture.At(x, y).RGBA()
+			light := 0.2126*linear(r) + 0.7152*linear(g) + 0.0722*linear(b)
+			darkest, lightest = min(darkest, light), max(lightest, light)
+		}
+	}
+	return (lightest + 0.05) / (darkest + 0.05)
+}
+
+func TestWordsStayReadableUnderThePointer(t *testing.T) {
+	t.Parallel()
+	w := openWindow(t, size{1280, 800, false})
+	w.findJobs()
+	check := func(names ...string) {
+		t.Helper()
+		for _, theme := range []string{"light", "dark"} {
+			for _, glass := range []string{"liquid", "solid"} {
+				w.do(chromedp.Evaluate[chromedp.Void](fmt.Sprintf("Object.assign(document.documentElement.dataset, { theme: %q, glass: %q })", theme, glass)))
+				for _, name := range names {
+					if got := w.contrast(w.hover(name)); got < 4.5 {
+						t.Errorf("%s in %s with %s glass has a contrast of %.1f", name, theme, glass, got)
+					}
+				}
+			}
+		}
+	}
+	check("Check a job", "My jobs", "Search", "Filter", "See why", "DevOps Intern")
+	w.press("DevOps Intern")
+	check("Open the ad", "Skip", "Ask them", "Right to work")
 }
 
 func TestDesignRulesOfTheSetup(t *testing.T) {

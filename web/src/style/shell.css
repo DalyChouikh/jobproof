@@ -23,7 +23,6 @@
   overscroll-behavior: contain;
   outline: none;
   scroll-padding: 72px 0 96px;
-  scrollbar-width: thin;
 }
 
 .fade {
@@ -220,7 +219,6 @@
   box-shadow:
     0 0 0 0.5px var(--edge),
     0 32px 80px -16px var(--cast);
-  scrollbar-width: thin;
 }
 
 .sheet:has(.turn) {
@@ -264,7 +262,7 @@
   margin-inline: -12px;
 }
 
-.options li > *,
+.options li > :is(button, label),
 .options [role='option'] {
   position: relative;
   display: flex;
@@ -291,18 +289,6 @@
   flex: 1;
 }
 
-.options [role='option'] > * {
-  width: auto;
-  min-height: 0;
-  padding: 0;
-  border-radius: 0;
-}
-
-.options [role='option'] > .tick {
-  width: 24px;
-  border-radius: 50%;
-}
-
 .options [data-at] {
   background: var(--fill);
 }
@@ -311,7 +297,6 @@
   max-height: 320px;
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
 }
 
 .options input {

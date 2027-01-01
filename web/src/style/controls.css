@@ -23,8 +23,12 @@
 }
 
 .button {
-  background-color: var(--fill);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rim) 40%, transparent);
+  background-color: var(--clear);
+  box-shadow:
+    inset 0 1px 0 var(--gleam),
+    inset 0 0 0 1px color-mix(in srgb, var(--gleam) 48%, transparent),
+    0 0 0 0.5px var(--edge),
+    0 4px 12px -6px var(--cast);
 }
 
 .round {
@@ -62,13 +66,17 @@
 }
 
 .primary {
-  --shine: rgb(255 255 255 / 0.18);
-  --glass: color-mix(in srgb, var(--accent) 92%, transparent);
-  color: var(--on-accent);
+  --shine: rgb(255 255 255 / 0.16);
+  --gleam: rgb(255 255 255 / 0.5);
+  --rim: rgb(255 255 255 / 0.72);
+  --sheen: linear-gradient(rgb(255 255 255 / 0.2), transparent 56%);
+  --glass: color-mix(in srgb, var(--deep) 80%, transparent);
+  --glass-solid: var(--deep);
+  color: var(--on-deep);
 }
 
 .button.primary {
-  background-color: var(--accent);
+  background-color: var(--deep);
 }
 
 .glass.primary::after {
@@ -88,8 +96,8 @@
   min-width: 20px;
   height: 20px;
   border-radius: 16px;
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--deep);
+  color: var(--on-deep);
   font-size: 13px;
   line-height: 16px;
 }
@@ -148,9 +156,9 @@ mark[data-on] {
 }
 
 .tick[data-on] {
-  background: var(--accent);
+  background: var(--deep);
   box-shadow: none;
-  color: var(--on-accent);
+  color: var(--on-deep);
 }
 
 .segments {
@@ -258,12 +266,13 @@ mark[data-on] {
   height: 24px;
   margin-inline-start: 2px;
   border-radius: 50%;
-  background: var(--content);
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
   transition: translate 0.25s var(--out);
 }
 
 [role='switch'][aria-checked='true']::before {
-  background: var(--accent);
+  background: var(--deep);
 }
 
 [role='switch'][aria-checked='true'] i {
@@ -290,7 +299,6 @@ textarea {
   field-sizing: content;
   overflow-wrap: anywhere;
   resize: none;
-  scrollbar-width: thin;
 }
 
 .finder {
@@ -304,7 +312,7 @@ textarea {
   max-width: none;
 }
 
-.finder .icon:first-child {
+.finder > .icon {
   position: absolute;
   left: 12px;
   color: var(--soft);
