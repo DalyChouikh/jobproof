@@ -52,7 +52,9 @@
 
   --control: 40px;
   --segment: 32px;
-  --gap: 12px;
+  --space: 8px;
+  --inset: 16px;
+  --edges: 16px;
   --side: 32px;
   --out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -88,5 +90,6 @@
 @media (max-width: 743px) {
   :root {
     --side: 16px;
+    --inset: 8px;
   }
 }

@@ -85,7 +85,7 @@ export function FilterSheet() {
           const own = facets.filter(facet => facet.group === group)
           return (
             own.length > 0 && (
-              <section key={group}>
+              <section className="facet" key={group}>
                 <b>{titles[group]}</b>
                 <Chips name={titles[group]} facets={own} picked={picked} onPick={pick} />
               </section>

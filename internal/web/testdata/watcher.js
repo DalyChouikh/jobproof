@@ -1,13 +1,16 @@
 // What the tests of the page know about a page: where its buttons are, when it's still, and the rules of its design.
 window.watcher = (() => {
-  const grid = 4
+  const apart = 8
+  const halfStep = 4
   const textSizes = ['13px/16px', '15px/20px', '15px/24px', '17px/24px', '17px/28px', '22px/28px', '28px/32px', '48px/48px']
   const textContrast = 4.5
   const signContrast = 3
   const stillFrames = 4
   const sides = ['Top', 'Right', 'Bottom', 'Left']
   const asks = '.sheet, .asking .page'
-  const spaces = ['rowGap', 'columnGap', ...sides.map(side => `padding${side}`)]
+  const controls = 'button, label:has(input), [role=option], textarea, input:not([type=checkbox], [type=radio])'
+  const floating = '.sheet, .bar, .dock, .notes, .swiped'
+  const spaces = ['rowGap', 'columnGap', 'marginTop', 'marginBottom', ...sides.map(side => `padding${side}`)]
 
   const boxOf = element => element.getBoundingClientRect()
   const shown = element => {
@@ -147,8 +150,8 @@ window.watcher = (() => {
   }
 
   const meet = (one, other) =>
-    Math.min(one[2], other[2]) - Math.max(one[0], other[0]) > grid &&
-    Math.min(one[3], other[3]) - Math.max(one[1], other[1]) > grid
+    Math.min(one[2], other[2]) - Math.max(one[0], other[0]) > halfStep &&
+    Math.min(one[3], other[3]) - Math.max(one[1], other[1]) > halfStep
 
   function* crossed(elements) {
     const scrolled = all('.scroll').some(({ scrollTop }) => scrollTop > 0)
@@ -160,6 +163,56 @@ window.watcher = (() => {
     for (const [nth, [element, lines]] of texts.entries()) {
       const under = texts.slice(nth + 1).find(([, others]) => lines.some(line => others.some(other => meet(line, other))))
       if (under) yield `“${element.textContent.slice(0, 32)}” lies on “${under[0].textContent.slice(0, 32)}”`
+    }
+  }
+
+  /** The part of an element that its scrolling parents leave in view, as left, top, right and bottom. */
+  function viewOf(element) {
+    let { left, top, right, bottom } = boxOf(element)
+    for (let at = element.parentElement; at; at = at.parentElement) {
+      if (getComputedStyle(at).overflowY === 'visible') continue
+      const limits = boxOf(at)
+      left = Math.max(left, limits.left)
+      top = Math.max(top, limits.top)
+      right = Math.min(right, limits.right)
+      bottom = Math.min(bottom, limits.bottom)
+    }
+    return [left, top, right, bottom]
+  }
+
+  /** A control, or anything else with a shape of its own, such as a card. */
+  function isItem(element) {
+    if (element.matches(controls)) return !element.matches('.cite')
+    const style = getComputedStyle(element)
+    const filled = colour(style.backgroundColor)[3] > 0 || element.matches('.glass')
+    const shaped = filled && parseFloat(style.borderRadius) > 0 && style.display !== 'inline'
+    return shaped && boxOf(element).height >= 24 && !element.closest(`${controls}, .glide`)
+  }
+
+  /** What floats or is scrolled may come near to anything else. */
+  function layerOf(element) {
+    let at = element.parentElement
+    while (at && !at.matches(floating) && !at.scrollTop) at = at.parentElement
+    return at
+  }
+
+  const within = (one, other) => one.every((edge, i) => (i < 2 ? edge >= other[i] - 1 : edge <= other[i] + 1))
+
+  /** Items that touch look like one, above all when both are filled. A text keeps away from them, too. */
+  function* crowded(elements) {
+    const items = elements
+      .map(element => ({ element, item: isItem(element) }))
+      .filter(({ element, item }) => item || (ownTexts(element).length > 0 && !element.closest(controls)))
+      .map(one => ({ ...one, layer: layerOf(one.element), box: viewOf(one.element) }))
+      .filter(({ box: [left, top, right, bottom] }) => right - left > 1 && bottom - top > 1)
+    for (const [nth, { element, item, layer, box }] of items.entries()) {
+      for (const next of items.slice(nth + 1)) {
+        if (next.layer !== layer || !(item || next.item) || within(box, next.box) || within(next.box, box)) continue
+        const gaps = [0, 1].map(i => Math.max(box[i], next.box[i]) - Math.min(box[i + 2], next.box[i + 2]))
+        if (Math.min(...gaps) > -1 || Math.max(...gaps) >= apart - 0.5) continue
+        const names = [element, next.element].map(one => `${one.localName}.${[...one.classList].join('.')} “${nameOf(one).slice(0, 24)}”`)
+        yield `${Math.max(...gaps).toFixed(1)} px between ${names.join(' and ')}`
+      }
     }
   }
 
@@ -184,7 +237,10 @@ window.watcher = (() => {
 
   function* broken(element, smallest) {
     const style = getComputedStyle(element)
-    for (const space of spaces) if (parseFloat(style[space]) % grid) yield `${space} ${style[space]}`
+    for (const space of spaces) {
+      const size = Math.abs(parseFloat(style[space]))
+      if (size % apart && size !== halfStep) yield `${space} ${style[space]}`
+    }
     if (ownTexts(element).length > 0) {
       const size = `${style.fontSize}/${style.lineHeight}`
       if (!textSizes.includes(size)) yield `text size ${size}`
@@ -203,7 +259,7 @@ window.watcher = (() => {
       const ratio = contrast(colour(style.stroke), behind(element))
       if (ratio < signContrast) yield `contrast ${ratio.toFixed(1)}`
     }
-    if (element.matches('button, label:has(input), [role=option], textarea, input:not([type=checkbox], [type=radio])') && !element.matches('.cite')) {
+    if (element.matches(controls) && !element.matches('.cite')) {
       const { width, height } = boxOf(element)
       if (width < smallest || height < smallest) yield `target ${Math.round(width)} × ${Math.round(height)}`
       if (!nameOf(element)) yield 'no name'
@@ -225,7 +281,7 @@ window.watcher = (() => {
     const seen = all('.app, .app *').filter(
       element => !element.closest('.hidden, [aria-hidden=true]') || element.matches('.mark'),
     )
-    const found = new Set(crossed(seen))
+    const found = new Set([...crossed(seen), ...crowded(seen)])
     for (const element of seen) {
       const kind = [element.localName, ...element.classList].join('.')
       for (const problem of broken(element, touch ? 43.5 : 31.5)) found.add(`${kind}: ${problem}`)

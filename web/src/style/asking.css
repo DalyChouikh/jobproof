@@ -168,7 +168,7 @@
   display: grid;
   grid-template-columns: 160px minmax(0, 1fr);
   gap: 4px 16px;
-  padding: 12px 0;
+  padding: 8px 0;
 }
 
 .recap dt {
@@ -213,12 +213,11 @@
   .stages li[aria-current] > span {
     position: absolute;
     display: block;
-    inset: 20px auto auto var(--inner);
+    inset: 24px auto auto var(--inner);
   }
 
   .parts-ahead {
     grid-template-columns: 1fr;
-    gap: 12px;
   }
 
   .sample {

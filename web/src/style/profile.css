@@ -7,12 +7,12 @@
 
 .group.aside {
   margin-bottom: 24px;
-  padding: 12px 12px 12px 20px;
+  padding: 16px 16px 16px 24px;
 }
 
 .sections {
   position: sticky;
-  top: 88px;
+  top: 96px;
   display: grid;
   gap: 16px;
   justify-items: start;
@@ -24,7 +24,6 @@
 
 .sections .face {
   min-height: 48px;
-  padding-block: 8px;
 }
 
 .sections .face > i {
@@ -52,7 +51,7 @@
 }
 
 .sections .bare {
-  margin-inline-start: -4px;
+  margin-inline-start: -16px;
   color: var(--accent);
 }
 
@@ -103,7 +102,7 @@
 .face.setting {
   display: grid;
   grid-template-columns: 184px minmax(0, 1fr) 20px;
-  min-height: 56px;
+  min-height: calc(var(--control) + 8px);
 }
 
 .setting > span {
@@ -119,16 +118,17 @@
 }
 
 .group > .bare {
-  margin-inline-start: -4px;
+  justify-self: start;
+  margin-inline-start: -8px;
   color: var(--accent);
 }
 
 .programs h4 {
-  padding: 8px 8px 4px;
+  padding: 8px 8px 0;
 }
 
 .programs .face {
-  min-height: 56px;
+  min-height: calc(var(--control) + 8px);
 }
 
 .programs .face > b {
@@ -145,7 +145,7 @@
 }
 
 .chosen > div {
-  padding: 0 0 8px 36px;
+  padding: 8px 0 0 40px;
 }
 
 .chosen .aside {
@@ -166,11 +166,11 @@
 }
 
 :is(.sheet, .asking) .programs .list {
-  margin-inline: -12px;
+  margin-inline: calc(var(--inset) * -1);
 }
 
 :is(.sheet, .asking) .programs .face {
-  padding-inline: 12px;
+  padding-inline: var(--inset);
 }
 
 .todo {
@@ -216,6 +216,10 @@
     position: static;
   }
 
+  .sections .bare {
+    margin-inline-start: 0;
+  }
+
   .sections .list {
     margin: 0;
     padding: 8px;
@@ -229,12 +233,12 @@
   }
 
   .group.aside {
-    padding: 12px;
+    padding: 16px;
   }
 
   .face.setting {
     grid-template-columns: minmax(0, 1fr) 20px;
-    gap: 4px 12px;
+    gap: 4px 16px;
   }
 
   .setting > span {

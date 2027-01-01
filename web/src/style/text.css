@@ -80,8 +80,8 @@
 
 .remark {
   display: grid;
+  gap: var(--space);
   justify-items: start;
-  padding-bottom: 8px;
 }
 
 .remark .check {
@@ -89,12 +89,12 @@
 }
 
 .remark > :not(.check) {
-  margin-inline-start: 44px;
+  margin-inline-start: 48px;
 }
 
 .remark .bare {
   height: var(--segment);
   padding: 0 8px;
-  margin-inline-start: 36px;
+  margin-inline-start: 40px;
   color: var(--accent);
 }

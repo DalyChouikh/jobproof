@@ -1,7 +1,7 @@
 .sheetless {
   max-width: 1120px;
   margin: 0 auto;
-  padding-top: calc(var(--control) + 48px);
+  padding-top: calc(var(--control) + 56px);
 }
 
 .title {
@@ -63,7 +63,7 @@
 .lead .answer {
   display: flex;
   flex: 1 1 320px;
-  gap: 12px;
+  gap: 16px;
   align-items: center;
   margin: 0;
   color: inherit;
@@ -83,8 +83,10 @@
   scrollbar-width: none;
 }
 
-.heads .segments button {
-  padding-inline: 16px;
+@media (min-width: 744px) {
+  .heads .segments button {
+    padding-inline: 16px;
+  }
 }
 
 .heads .segments span {
@@ -132,7 +134,7 @@
   gap: 8px;
   align-items: center;
   height: var(--segment);
-  padding: 0 12px;
+  padding: 0 16px;
   border-radius: 24px;
   background: var(--fill);
   white-space: nowrap;
@@ -170,7 +172,7 @@
 
 .shelf {
   padding-top: 24px;
-  scroll-margin-top: calc(var(--control) + 32px);
+  scroll-margin-top: calc(var(--control) + 40px);
 }
 
 .shelf .lead {
@@ -179,7 +181,7 @@
 
 .pager {
   display: flex;
-  gap: 4px;
+  gap: var(--space);
   align-items: center;
   justify-content: center;
   padding-top: 16px;
@@ -201,10 +203,6 @@
   font-weight: 600;
 }
 
-.list {
-  margin-inline: -12px;
-}
-
 .row {
   position: relative;
   overflow: hidden;
@@ -214,11 +212,11 @@
 .face {
   position: relative;
   display: flex;
-  gap: 12px;
+  gap: 16px;
   align-items: center;
   width: 100%;
-  min-height: 64px;
-  padding: 12px;
+  min-height: 56px;
+  padding: 8px var(--inset);
   border-radius: 16px;
 }
 
@@ -271,7 +269,7 @@
 }
 
 .shelf .swipes .face {
-  padding-inline-end: 12px;
+  padding-inline-end: var(--inset);
 }
 
 .shelf .words:not(:has(+ .why)) {
@@ -333,7 +331,7 @@
   height: 40px;
   border-radius: 24px;
   background: var(--fill);
-  inset-inline-end: 12px;
+  inset-inline-end: 8px;
   opacity: 0;
   translate: 0 -50%;
 }
@@ -391,7 +389,7 @@
 
 .sites li {
   display: flex;
-  gap: 12px;
+  gap: 16px;
   align-items: center;
   min-height: 40px;
   padding: 4px 8px;
@@ -452,14 +450,10 @@
 
 .places li {
   display: flex;
-  gap: 4px;
+  gap: var(--space);
   align-items: center;
-  min-height: 56px;
-  padding: 4px 8px;
-}
-
-.places [role='switch'] {
-  margin-inline-start: 8px;
+  min-height: 48px;
+  padding-inline: 8px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -470,16 +464,12 @@
 
 @media (max-width: 743px) {
   .sheetless {
-    padding-top: calc(var(--control) + 24px);
+    padding-top: calc(var(--control) + 32px);
   }
 
   .heads {
     align-items: stretch;
     flex-direction: column;
-  }
-
-  .heads .segments button {
-    padding-inline: 8px;
   }
 
   .heads .segments span {
@@ -498,8 +488,8 @@
 
   .shelf .face {
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: 4px 12px;
-    padding-inline-end: 12px;
+    gap: 4px 16px;
+    padding-inline-end: var(--inset);
   }
 
   .shelf .face:has(> .mark, > .tick) {

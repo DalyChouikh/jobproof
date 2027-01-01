@@ -23,7 +23,7 @@
   overscroll-behavior: contain;
   outline: none;
   scrollbar-gutter: stable;
-  scroll-padding: 72px 0 96px;
+  scroll-padding: 80px 0 96px;
 }
 
 .fade {
@@ -46,10 +46,10 @@
 .bar {
   position: absolute;
   z-index: 3;
-  top: var(--gap);
+  top: var(--edges);
   display: flex;
-  gap: 8px;
-  inset-inline: var(--gap);
+  gap: var(--space);
+  inset-inline: var(--edges);
   pointer-events: none;
 }
 
@@ -80,7 +80,10 @@
 .brand {
   position: absolute;
   z-index: 2;
-  inset: 28px auto auto 24px;
+  display: flex;
+  align-items: center;
+  height: 48px;
+  inset: var(--edges) auto auto 24px;
   font-size: 22px;
   font-weight: 600;
   line-height: 28px;
@@ -96,6 +99,7 @@
 
 .tabs {
   display: flex;
+  gap: var(--space);
   height: 64px;
   padding: 4px;
   border-radius: 32px;
@@ -136,10 +140,6 @@
   line-height: 16px;
 }
 
-.tabs.inline button:not(:has(.icon)) {
-  padding-inline: 16px;
-}
-
 .tabs.inline {
   height: auto;
   border-radius: 24px;
@@ -150,7 +150,7 @@
   gap: 8px;
   width: auto;
   height: var(--control);
-  padding: 0 16px 0 12px;
+  padding: 0 16px;
   border-radius: 24px;
   font-size: 15px;
   line-height: 20px;
@@ -158,6 +158,7 @@
 
 .pair {
   display: flex;
+  gap: var(--space);
 }
 
 .dock {
@@ -178,11 +179,11 @@
 
 .dock.picks .glass {
   align-items: center;
-  padding: 4px 4px 4px 20px;
+  padding: 4px 4px 4px 24px;
 }
 
 .dock.picks span {
-  padding-inline-end: 12px;
+  padding-inline-end: 8px;
   color: var(--soft);
   font-variant-numeric: tabular-nums;
 }
@@ -199,9 +200,9 @@
 
 .note {
   display: flex;
-  gap: 12px;
+  gap: 16px;
   align-items: center;
-  max-width: min(640px, calc(100% - 24px));
+  max-width: min(640px, calc(100% - 32px));
   min-height: 48px;
   padding: 4px 4px 4px 16px;
   pointer-events: auto;
@@ -263,7 +264,7 @@
   flex: none;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 12px 0 24px;
+  padding: 16px 16px 0 24px;
   touch-action: none;
 }
 
@@ -326,12 +327,17 @@
   justify-content: flex-end;
 }
 
+.turn > .segments {
+  flex: none;
+  margin: 16px var(--inner) 0;
+}
+
 .turn > .ends {
   padding: 8px var(--inner) 24px;
 }
 
 .ends > .apart {
-  margin-inline: -12px auto;
+  margin-inline: -16px auto;
 }
 
 .tally {
@@ -340,19 +346,29 @@
   font-variant-numeric: tabular-nums;
 }
 
-.options {
-  margin-inline: -12px;
+:is(.list, .options, .checks, .places) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space);
+}
+
+:is(.list, .options, .checks, .places) > li {
+  flex: none;
+}
+
+:is(.list, .options) {
+  margin-inline: calc(var(--inset) * -1);
 }
 
 .options li > :is(button, label),
 .options [role='option'] {
   position: relative;
   display: flex;
-  gap: 12px;
+  gap: 16px;
   align-items: center;
   width: 100%;
-  min-height: 48px;
-  padding-inline: 12px;
+  min-height: var(--control);
+  padding-inline: var(--inset);
   border-radius: 16px;
 }
 
@@ -364,18 +380,6 @@
 
 .options .words > * {
   white-space: normal;
-}
-
-.answers li + li::before {
-  content: '';
-  position: absolute;
-  height: 1px;
-  background: var(--line);
-  inset-inline: 12px;
-}
-
-.answers li {
-  position: relative;
 }
 
 .answers .icon {
