@@ -105,7 +105,9 @@ func (w Wish) kind(title, label string) bool {
 func (w Wish) work(title string) bool {
 	role := terms.Role(title)
 	switch areas := terms.AreasIn(role); {
-	case !terms.Software(title):
+	case w.names(title):
+		return true
+	case !terms.Software(title) || w.OnlyOwnAreas():
 		return false
 	case w.any():
 		return true
@@ -116,6 +118,23 @@ func (w Wish) work(title string) bool {
 	}
 	areas := terms.AreasIn(title)
 	return len(areas) == 0 || w.wants(areas)
+}
+
+// names tells whether a title has the user's own words for a kind of work.
+func (w Wish) names(title string) bool { return len(terms.OwnAreasIn(title, w.Areas)) > 0 }
+
+// OnlyOwnAreas says that none of the kinds of work is one that jobproof knows by itself.
+func (w Wish) OnlyOwnAreas() bool { return len(w.Areas) > 0 && len(w.OwnAreas()) == len(w.Areas) }
+
+// OwnAreas are the kinds of work that the user named in their own words.
+func (w Wish) OwnAreas() []string {
+	var out []string
+	for _, a := range w.Areas {
+		if terms.IsOwnArea(a) {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 func (w Wish) any() bool { return len(w.Areas) == 0 || slices.Contains(w.Areas, general) }
@@ -138,11 +157,11 @@ const (
 func (w Wish) Order(address string) Order {
 	words := strings.ReplaceAll(address, "-", " ")
 	switch {
-	case !w.kind(words, "") || !terms.Technical(words):
+	case !w.kind(words, "") || !terms.Technical(words) && !w.names(words):
 		return Skip
 	case slices.ContainsFunc(w.NeverAreas, func(area string) bool { return terms.About(words, area) }):
 		return Later
-	case terms.Software(words) && (w.any() || w.wants(terms.AreasIn(words))):
+	case w.names(words) || terms.Software(words) && (w.any() || w.wants(terms.AreasIn(words))):
 		return First
 	}
 	return Later

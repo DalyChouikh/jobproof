@@ -77,7 +77,10 @@ func (r *Reader) searchHimalayas(ctx context.Context, w wish.Wish) Haul {
 // himalayasQuestions asks for every kind of work in every place, because the site
 // takes one of each at a time.
 func himalayasQuestions(w wish.Wish) []url.Values {
-	words := []string{"software"}
+	words := w.OwnAreas()
+	if !w.OnlyOwnAreas() {
+		words = append(words, "software")
+	}
 	for _, a := range w.Areas {
 		if x := himalayasWords[a]; x != "" {
 			words = append(words, x)

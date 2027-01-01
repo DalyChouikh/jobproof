@@ -88,20 +88,26 @@ func TestEuresQuestions(t *testing.T) {
 		looking string
 		places  []string
 		want    string
+		areas   []string
 	}{
-		"internship":           {profile.Internship, []string{"AT", "GR"}, "at+el internship 1, at+el words 1, at+el internship 2, at+el words 2, at+el internship 3"},
-		"first job":            {profile.FirstJob, []string{"AT", "DE"}, "at words 1, de words 1, at 1, de 1, at words 2"},
-		"job":                  {profile.Job, []string{"AT", "DE"}, "at 1, de 1, at 2, de 2, at 3"},
-		"freelance everywhere": {profile.Freelance, []string{"anywhere"}, "selfemployed 1, selfemployed 2, selfemployed 3, selfemployed 4, selfemployed 5"},
+		"internship":           {profile.Internship, []string{"AT", "GR"}, "at+el internship 1, at+el words 1, at+el internship 2, at+el words 2, at+el internship 3", nil},
+		"first job":            {profile.FirstJob, []string{"AT", "DE"}, "at words 1, de words 1, at 1, de 1, at words 2", nil},
+		"job":                  {profile.Job, []string{"AT", "DE"}, "at 1, de 1, at 2, de 2, at 3", nil},
+		"freelance everywhere": {profile.Freelance, []string{"anywhere"}, "selfemployed 1, selfemployed 2, selfemployed 3, selfemployed 4, selfemployed 5", nil},
+		"an own kind, too":     {profile.Internship, []string{"AT"}, "at internship words in any job 1, at internship 1, at words 1, at internship words in any job 2, at internship 2", []string{"backend", "Robotics"}},
+		"only an own kind":     {profile.Job, []string{"AT"}, "at words in any job 1, at words in any job 2, at words in any job 3, at words in any job 4, at words in any job 5", []string{"Robotics"}},
 	} {
 		r, asked := euresSite(t, many(), many(), many(), many(), many())
-		search(t, r, "EURES", wish.Wish{Looking: tt.looking, Places: tt.places})
+		search(t, r, "EURES", wish.Wish{Looking: tt.looking, Places: tt.places, Areas: tt.areas})
 		var got []string
 		for _, q := range *asked {
 			parts := []string{strings.Join(q.LocationCodes, "+")}
 			parts = append(parts, q.PositionOfferingCode...)
 			if len(q.Keywords) > 0 {
 				parts = append(parts, "words")
+			}
+			if len(q.OccupationUris) == 0 {
+				parts = append(parts, "in any job")
 			}
 			got = append(got, strings.TrimSpace(strings.Join(append(parts, fmt.Sprint(q.Page)), " ")))
 		}

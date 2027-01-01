@@ -10,6 +10,7 @@ import (
 	"unicode"
 
 	"github.com/DalyChouikh/jobproof/internal/pattern"
+	"github.com/DalyChouikh/jobproof/internal/quote"
 )
 
 //go:embed skills.txt
@@ -175,6 +176,25 @@ func AreaLabel(id string) string {
 		}
 	}
 	return id
+}
+
+// IsOwnArea tells a kind of work that the user named in their own words from one of Areas.
+func IsOwnArea(area string) bool {
+	return !slices.ContainsFunc(Areas, func(a Area) bool { return a.ID == area })
+}
+
+var unhyphened = strings.NewReplacer("-", " ")
+
+// OwnAreasIn returns the kinds of work in the user's own words that a title names.
+func OwnAreasIn(title string, areas []string) []string {
+	var out []string
+	title = unhyphened.Replace(title)
+	for _, a := range areas {
+		if IsOwnArea(a) && !contains(out, a) && quote.Names(title, unhyphened.Replace(a)) {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 var areaRE = []struct {
