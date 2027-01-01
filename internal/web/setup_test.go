@@ -77,7 +77,7 @@ func TestSetupFromAFile(t *testing.T) {
 		t.Errorf("a newcomer sees %q", v.opens())
 	}
 	talk := get[Talk](v.visitor, "interview", None{})
-	if talk.Greeting == "" || !talk.First || talk.At != 1 || talk.Of < 10 || len(talk.Field.Options) != 3 {
+	if talk.Greeting == "" || !talk.First || len(talk.Stages) != 4 || talk.Stages[0].At != 0 || talk.Asked != "files" || len(talk.Field.Options) != 3 {
 		t.Fatalf("%+v", talk)
 	}
 	talk = get[Talk](v.visitor, "answer", Answer{talk.ID, []string{"give"}})
@@ -108,10 +108,7 @@ func TestSetupFromAFile(t *testing.T) {
 	if m := get[Matches](v.visitor, "matching", Typed{skills.ID, "kuber"}); !m.New || len(m.Options) != 1 || m.Options[0].Value != "Kubernetes" {
 		t.Errorf("%+v", m)
 	}
-	if yes := get[Talk](v.visitor, "answer", Answer{skills.ID, []string{"Go", "Zig"}}); !strings.Contains(yes.Understood, "Zig") {
-		t.Errorf("%+v", yes)
-	}
-	if said := get[Talk](v.visitor, "answer", Answer{skills.ID, []string{ask.Yes}}); said.Field != nil || said.Said == "" {
+	if said := get[Talk](v.visitor, "answer", Answer{skills.ID, []string{"Go", "Zig"}}); said.Field != nil || said.Said == "" {
 		t.Errorf("%+v", said)
 	}
 	if said := get[Said](v.visitor, "settle", Choice{setup.SaveFound}).Text; said == "" || v.opens() != setup.OpenQuestions {
@@ -120,7 +117,7 @@ func TestSetupFromAFile(t *testing.T) {
 	if p, err := profile.Load(v.dir); err != nil || !slices.Equal(p.Skills, []string{"Go", "Zig"}) || len(p.Languages) == 0 {
 		t.Errorf("%+v %v", p, err)
 	}
-	if next := get[Talk](v.visitor, "interview", None{}); next.Field == nil || next.At != 2 {
+	if next := get[Talk](v.visitor, "interview", None{}); next.Field == nil || next.Stages[0].At != next.Stages[0].Of || next.Asked != "looking" {
 		t.Errorf("%+v", next)
 	}
 }
@@ -137,15 +134,9 @@ func TestAnswerAgainWhenItIsNotUnderstood(t *testing.T) {
 		t.Errorf("%+v %+v", talk, talk.Field)
 	}
 	answer("1500")
-	for talk.Problem == "" && talk.Understood == "" {
-		answer(talk.Field.Options[0].Value)
-	}
-	if !strings.Contains(talk.Understood, "1500") && !strings.Contains(talk.Understood, "1,500") {
-		t.Fatalf("%+v", talk)
-	}
-	answer(ask.Yes)
 	told := get[Profile](v.visitor, "told", None{})
-	if i := slices.IndexFunc(told.Told, func(x application.Told) bool { return x.ID == "pay" }); talk.Field != nil || !strings.Contains(told.Told[i].Answer, "month") || told.Folder != v.dir {
+	pay := slices.IndexFunc(told.Sections[0].Rows, func(x application.Told) bool { return x.ID == "pay" })
+	if talk.Field != nil || told.Sections[0].Rows[pay].Brief != "€1,500 a month" || told.Folder != v.dir {
 		t.Errorf("%+v %+v", talk, told)
 	}
 	v.refused("change", ToldID{"shoes"}, "shoes")
@@ -167,7 +158,7 @@ func TestFoundJobsFollowTheProfile(t *testing.T) {
 	defer hangUp()
 	next()
 	talk := get[Talk](v.visitor, "change", ToldID{"languages"})
-	for _, values := range [][]string{{"French"}, {"C1"}, {ask.Yes}} {
+	for _, values := range [][]string{{"French"}, {"C1"}} {
 		talk = get[Talk](v.visitor, "answer", Answer{talk.ID, values})
 	}
 	if !next().Changed {

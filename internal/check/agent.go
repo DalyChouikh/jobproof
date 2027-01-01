@@ -11,11 +11,12 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/profile"
 )
 
-// Model is one that the user can choose for an AI program. Without an ID, the program
-// takes the one that it's set to.
+// Model is one that the user can choose for an AI program.
 type Model struct {
-	ID   string
-	Name string
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	About string `json:"about,omitzero"`
+	Usual bool   `json:"usual"` // jobproof takes it when the user chose none
 }
 
 // Answer names the model when the program tells which one it used.
@@ -29,9 +30,11 @@ type Agent interface {
 	Name() string
 	Installed() bool
 	Caution() string
-	// Models has the usual one first. It's empty when the user picks the model inside the
-	// program.
+	// Models are the ones that jobproof knows, or those that the program named in Look. The
+	// usual one is first, unless the program doesn't have it any more.
 	Models() []Model
+	Look(ctx context.Context) Readiness
+	Setup() Setup
 	Ask(ctx context.Context, model, prompt, schema string) (*Answer, error)
 }
 
@@ -44,12 +47,8 @@ type AI struct {
 // With takes the usual model when the user chose none, and any other name as it is, because
 // new models come out faster than new versions of jobproof.
 func With(a Agent, model string) AI {
-	models := a.Models()
-	if len(models) == 0 {
-		return AI{Agent: a}
-	}
 	if model == "" {
-		return AI{a, models[0]}
+		return AI{a, a.Models()[0]}
 	}
 	return AI{a, ModelNamed(a, model)}
 }
@@ -59,11 +58,24 @@ const OwnChoice = "own"
 
 // ModelNamed also finds a model by the name people say, such as "Opus 5.6".
 func ModelNamed(a Agent, name string) Model {
-	i := slices.IndexFunc(a.Models(), func(m Model) bool { return strings.EqualFold(m.ID, name) || strings.EqualFold(m.Name, name) })
+	models := a.Models()
+	i := slices.IndexFunc(models, func(m Model) bool { return strings.EqualFold(m.ID, name) })
 	if i < 0 {
-		return Model{name, name}
+		i = slices.IndexFunc(models, func(m Model) bool { return strings.EqualFold(m.Name, name) })
 	}
-	return a.Models()[i]
+	if i < 0 {
+		return Model{ID: name, Name: NameOf(name)}
+	}
+	return models[i]
+}
+
+// WithOwnModel lists the models, also the chosen one when the program doesn't name it.
+func (a AI) WithOwnModel() []Model {
+	models := a.Models()
+	if slices.ContainsFunc(models, func(m Model) bool { return m.ID == a.Model.ID }) {
+		return models
+	}
+	return append(slices.Clip(models), a.Model)
 }
 
 // Label is the program and its model, such as "Claude Code (Opus 5.6)".
@@ -106,11 +118,21 @@ func object(answer []byte) []byte {
 // jobproof can have a newer one.
 func Remember(saved profile.AI, by AI) profile.AI {
 	id := by.Model.ID
-	if models := by.Models(); len(models) > 0 && id == models[0].ID {
+	if by.Model.Usual {
 		id = ""
 	}
 	return saved.WithModel(by.ID(), id)
 }
+
+// Use remembers the AI as the one that reads the jobs.
+func Use(saved profile.AI, by AI, always bool) profile.AI {
+	ai := Remember(saved, by)
+	ai.Use, ai.Always = by.ID(), always
+	return ai
+}
+
+// UseNone keeps the models, for when the user comes back to an AI.
+func UseNone(saved profile.AI) profile.AI { return profile.AI{Models: saved.Models} }
 
 // Installed lists the AIs on this computer with the models that the user chose.
 func Installed(agents []Agent, models map[string]string) []AI {

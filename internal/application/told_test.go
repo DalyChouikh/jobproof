@@ -18,7 +18,7 @@ func (careful) ID() string            { return "careful" }
 func (careful) Name() string          { return "Careful AI" }
 func (careful) Installed() bool       { return true }
 func (careful) Caution() string       { return "Read this first." }
-func (careful) Models() []check.Model { return nil }
+func (careful) Models() []check.Model { return []check.Model{{ID: "one", Usual: true}} }
 
 type plain struct{ careful }
 
@@ -36,20 +36,24 @@ func TestToldHasEveryAnswer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(all) != len(s.Questions())+4 {
-		t.Errorf("%d rows for %d questions", len(all), len(s.Questions()))
+	rows := 0
+	for _, section := range all {
+		rows += len(section.Rows)
+		for _, x := range section.Rows {
+			if x.Name == "" || x.Ask == "" || x.Answer == "" {
+				t.Errorf("%+v has a gap", x)
+			}
+			questions, err := d.AskAgain(x.ID, s.Profile())
+			if err != nil {
+				t.Error(err)
+			}
+			if _, err := s.Change(x.ID); x.ID != ToldAI && (err == nil) == (questions != nil) {
+				t.Errorf("%s can't be changed, or in two ways", x.ID)
+			}
+		}
 	}
-	for _, x := range all {
-		if x.Name == "" || x.Ask == "" || x.Answer == "" {
-			t.Errorf("%+v has a gap", x)
-		}
-		questions, err := d.AskAgain(x.ID, s.Profile())
-		if err != nil {
-			t.Error(err)
-		}
-		if _, err := s.Change(x.ID); (err == nil) == (questions != nil) {
-			t.Errorf("%s can't be changed, or in two ways", x.ID)
-		}
+	if rows != len(s.Questions())+4 {
+		t.Errorf("%d rows for %d questions", rows, len(s.Questions()))
 	}
 }
 

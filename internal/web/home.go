@@ -49,6 +49,7 @@ type (
 	}
 	Start struct {
 		Version    string        `json:"version"`
+		SetupBegun bool          `json:"setupBegun"`
 		SetupDone  bool          `json:"setupDone"`
 		Opens      setup.Opening `json:"opens"`
 		LookingFor []string      `json:"lookingFor"`
@@ -62,7 +63,7 @@ func (s *server) start(context.Context, None) (Start, error) {
 	if err != nil {
 		return Start{}, err
 	}
-	out := Start{Version: s.env.Version, SetupDone: session.Finished(), Opens: session.Opens(), Look: s.look()}
+	out := Start{Version: s.env.Version, SetupBegun: session.Begun(), SetupDone: session.Finished(), Opens: session.Opens(), Look: s.look()}
 	if out.SetupDone {
 		p := session.Profile()
 		for _, part := range wish.Of(p, s.env.Now()).Parts() {

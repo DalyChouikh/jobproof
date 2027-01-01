@@ -154,21 +154,21 @@ func TestWholeChat(t *testing.T) {
 	in := strings.Join([]string{
 		"none",
 		"1",
-		"tunisia", "yes",
-		"ISSAT Sousse", "ISSAT Sousse until 2027", "y",
-		"1",
-		"feb to april 2027, 4 to 6 months", "no", "march to april 2027, 4 to 6 months", "yes",
-		"english B2, french B1", "ok",
-		"back", "english B2, french B1, arabic native", "yes",
-		"master",
 		"1, 3, 4",
 		"germany, eu, remote", "yes",
 		"3",
+		"feb to april 2027, 4 to 6 months", "no", "march to april 2027, 4 to 6 months", "yes",
 		"1500", "1500 euros a month", "yes",
+		"nothing", "yes",
+		"tunisia", "yes",
+		"ISSAT Sousse", "ISSAT Sousse until 2027", "y",
+		"1",
+		"master",
+		"english B2, french B1", "ok",
+		"back", "english B2, french B1, arabic native", "yes",
 		"Go, TypeScript, React", "yes",
 		"Backend intern at Northwind Labs, June to August 2026", "yes",
 		"github.com/sami-exemple", "yes",
-		"nothing", "yes",
 	}, "\n") + "\n"
 	var out bytes.Buffer
 	done, err := s.Chat(strings.NewReader(in), &out, Style{})
@@ -189,11 +189,11 @@ func TestWholeChat(t *testing.T) {
 
 func TestStopAndContinue(t *testing.T) {
 	s := open(t)
-	if done, err := s.Chat(strings.NewReader("none\n1\ntunisia\nyes\nquit\n"), &bytes.Buffer{}, Style{}); done || err != nil {
+	if done, err := s.Chat(strings.NewReader("none\n1\n1\ngermany\nyes\nquit\n"), &bytes.Buffer{}, Style{}); done || err != nil {
 		t.Fatal(done, err)
 	}
 	again, _ := Open(s.dir, now)
-	if q, step, _ := again.Next(); q == nil || q.ID != "study" || step != 4 {
+	if q, step, _ := again.Next(); q == nil || q.ID != "office" || step != 5 {
 		t.Errorf("continues at the wrong question: %+v step %d", q, step)
 	}
 }

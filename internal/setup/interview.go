@@ -6,16 +6,16 @@ import (
 	"github.com/DalyChouikh/jobproof/internal/ask"
 )
 
-// Interview asks the questions that are still open, one after another, or a single one
-// again. It saves an answer only after a yes to what it understood.
+// Interview asks the questions that are still open, one after another, all of them once
+// more, or a single one.
 type Interview struct {
-	session    *Session
-	guide      *Guide
-	one        bool
-	opened     string // the question that greets the user
-	field      *ask.Field
-	understood string // waits for a yes
-	found      bool
+	session *Session
+	guide   *Guide
+	one     bool
+	again   bool
+	opened  string // the question that greets the user
+	field   *ask.Field
+	found   bool
 }
 
 // Interview has no field when every question is answered.
@@ -25,6 +25,18 @@ func (s *Session) Interview() (*Interview, error) {
 		i.opened = q.ID
 	}
 	return i, i.Continue()
+}
+
+// Review asks the questions after this one again, with the saved answers picked. Without an
+// ID, it starts at the first.
+func (s *Session) Review(after string) (*Interview, error) {
+	list := s.Questions()
+	at := slices.IndexFunc(list, func(q *Question) bool { return q.ID == after }) + 1
+	i := &Interview{session: s, again: true}
+	if at == len(list) {
+		return i, nil
+	}
+	return i, i.ask(list[at].ID)
 }
 
 // Change asks one question again. The old answer stays until the new one is saved.
@@ -37,19 +49,28 @@ func (s *Session) Change(id string) (*Interview, error) {
 // was found in their files.
 func (i *Interview) Field() *ask.Field { return i.field }
 
-// Understood is what a yes would save.
-func (i *Interview) Understood() string { return i.understood }
-
 // Found says that the user's files answered more, which the user should see first.
 func (i *Interview) Found() bool { return i.found }
 
 // Continue goes on to the next open question, also after the findings answered some.
 func (i *Interview) Continue() error {
 	i.found = false
-	if q, _, _ := i.session.Next(); q != nil {
+	if q := i.following(); q != nil {
 		return i.ask(q.ID)
 	}
 	i.field = nil
+	return nil
+}
+
+func (i *Interview) following() *Question {
+	if !i.again {
+		q, _, _ := i.session.Next()
+		return q
+	}
+	list := i.session.Questions()
+	if at := i.place(list) + 1; at < len(list) {
+		return list[at]
+	}
 	return nil
 }
 
@@ -69,7 +90,7 @@ func (i *Interview) next() bool {
 	if f == nil {
 		return false
 	}
-	i.field, i.understood = f, ""
+	i.field = f
 	return true
 }
 
@@ -77,42 +98,19 @@ func (i *Interview) Take(values []string) error {
 	if err := i.field.Check(values); err != nil {
 		return err
 	}
-	if i.understood != "" {
-		if values[0] == ask.Yes {
-			return i.save()
-		}
-		for i.guide.Back() {
-		}
-		i.next()
-		return nil
-	}
 	i.guide.Take(values)
 	if i.next() {
 		return nil
 	}
-	if !i.guide.NeedsYes() {
-		return i.save()
-	}
-	understood, err := i.guide.Sentence()
-	if err != nil {
-		return i.again(err)
-	}
-	i.understood = understood
-	i.field = &ask.Field{Ask: "Is that right?", Options: []ask.Option{{Value: ask.Yes, Label: "Yes, save it"}, {Value: ask.No, Label: "No, change it"}}}
-	return nil
-}
-
-// again goes back one field only, so the values before it stay.
-func (i *Interview) again(err error) error {
-	if i.guide.Back() {
-		i.next()
-	}
-	return err
+	return i.save()
 }
 
 func (i *Interview) save() error {
 	if err := i.session.Save(i.guide); err != nil {
-		return i.again(err)
+		if i.guide.Back() { // one field only, so the values before it stay
+			i.next()
+		}
+		return err
 	}
 	i.found = i.guide.Question().Kind == File && len(i.session.Waiting()) > 0
 	if i.found || i.one {
@@ -141,21 +139,56 @@ func (i *Interview) before() *Question {
 	return nil
 }
 
-func (i *Interview) place(list []*Question) int {
-	return slices.IndexFunc(list, func(q *Question) bool { return q.ID == i.guide.question.ID })
+// Asked is the question on the screen, or the last one.
+func (i *Interview) Asked() string {
+	if i.guide == nil {
+		return ""
+	}
+	return i.guide.question.ID
 }
 
-// Step is the place of the question, counted from 1. A single question has none.
-func (i *Interview) Step() (at, of int) {
+// AsksAI says that the choice of the AI comes after the questions.
+func (i *Interview) AsksAI() bool { return !i.one && (i.again || i.session.p.AI.Use == "") }
+
+func (i *Interview) place(list []*Question) int {
+	return slices.IndexFunc(list, func(q *Question) bool { return q.ID == i.Asked() })
+}
+
+// Stage is a part of the setup, with how many of its questions are behind the user.
+type Stage struct {
+	Name string `json:"name"`
+	At   int    `json:"at"`
+	Of   int    `json:"of"`
+}
+
+// Stages has none for a single question.
+func (i *Interview) Stages() []Stage {
 	if i.one {
-		return 0, 0
+		return nil
 	}
+	var out []Stage
 	list := i.session.Questions()
-	of = len(list)
-	if i.session.p.Looking == "" { // this answer decides which questions follow
-		of = len(Questions())
+	here := i.place(list)
+	switch {
+	case i.found:
+		here++
+	case i.field == nil:
+		here = len(list)
 	}
-	return i.place(list) + 1, of
+	for at, q := range list {
+		if len(out) == 0 || out[len(out)-1].Name != string(q.Group) {
+			out = append(out, Stage{Name: string(q.Group)})
+		}
+		stage := &out[len(out)-1]
+		stage.Of++
+		if at < here {
+			stage.At++
+		}
+	}
+	if i.AsksAI() {
+		out = append(out, Stage{Name: "AI", Of: 1})
+	}
+	return out
 }
 
 // Greeting comes with the first question only.

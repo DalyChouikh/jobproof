@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -19,11 +21,11 @@ import (
 )
 
 const (
-	longestAnswer     = 3 * time.Minute
-	longestLoginCheck = 15 * time.Second
-	longestCleanup    = 15 * time.Second
-	timeToStop        = 2 * time.Second
-	longestReason     = 300
+	longestAnswer  = 3 * time.Minute
+	longestLook    = 12 * time.Second
+	longestCleanup = 15 * time.Second
+	timeToStop     = 2 * time.Second
+	longestReason  = 300
 
 	role = "You help one person with a job application. Read what you are given, and answer only with the form."
 )
@@ -31,18 +33,34 @@ const (
 type Agent struct {
 	id, name, program string
 	caution           string
-	models            []check.Model
-	command           func(dir, model, schema string) (args, env []string, err error)
-	question          func(prompt, schema string) string
+	models            []check.Model // until the program names its own
+	setup             check.Setup
+	install           map[string]string // by operating system
+	command           func(q question) (*command, error)
 	answer            func(out []byte) (answer []byte, problem string)
 	usedModel         func(out []byte, asked string) string
 	usage             string
 	loginCheck        []string
+	needsNoLogin      bool
+	listModels        func(ctx context.Context, program string) []check.Model
 	genuine           func(program string) bool
-	forget            func(ctx context.Context, program string, out []byte)
+
+	named atomic.Pointer[[]check.Model]
 }
 
-var all = []*Agent{claude, codex, opencode, antigravity}
+type question struct {
+	ctx                   context.Context
+	program, dir          string // dir is empty, and only for this question
+	model, prompt, schema string
+}
+
+type command struct {
+	args, env []string
+	prompt    string
+	forget    func(ctx context.Context, out []byte) // removes what the program keeps
+}
+
+var all = []*Agent{claude, codex, opencode, copilot, antigravity}
 
 func All() []*Agent { return all }
 
@@ -50,19 +68,42 @@ func (a *Agent) ID() string      { return a.id }
 func (a *Agent) Name() string    { return a.name }
 func (a *Agent) Caution() string { return a.caution }
 
-func (a *Agent) Models() []check.Model { return a.models }
+func (a *Agent) Models() []check.Model {
+	if named := a.named.Load(); named != nil {
+		return *named
+	}
+	return a.models
+}
 
 func (a *Agent) Installed() bool {
 	_, err := a.find()
 	return err == nil
 }
 
-func (a *Agent) find() (program string, err error) {
-	program, err = exec.LookPath(a.program)
-	if err != nil || a.genuine != nil && !a.genuine(program) {
-		return "", fmt.Errorf("I can't find %s on this computer", a.name)
+func (a *Agent) find() (string, error) {
+	for _, dir := range append([]string{""}, installFolders()...) {
+		program, err := exec.LookPath(filepath.Join(dir, a.program))
+		if err == nil && (a.genuine == nil || a.genuine(program)) {
+			return program, nil
+		}
 	}
-	return program, nil
+	return "", fmt.Errorf("I can't find %s on this computer", a.name)
+}
+
+// installFolders are where the official installers put these programs. A program that was
+// installed while jobproof runs is found only there, because PATH stays as it was.
+func installFolders() []string {
+	var out []string
+	if home, err := os.UserHomeDir(); err == nil {
+		out = append(out, filepath.Join(home, ".local", "bin"), filepath.Join(home, ".opencode", "bin"))
+	}
+	if roaming := os.Getenv("APPDATA"); roaming != "" {
+		out = append(out, filepath.Join(roaming, "npm"))
+	}
+	if local := os.Getenv("LOCALAPPDATA"); local != "" {
+		out = append(out, filepath.Join(local, "Microsoft", "WinGet", "Links"), filepath.Join(local, "agy", "bin"), filepath.Join(local, "Programs", "OpenAI", "Codex", "bin"))
+	}
+	return out
 }
 
 func (a *Agent) Ask(ctx context.Context, model, prompt, schema string) (*check.Answer, error) {
@@ -75,16 +116,14 @@ func (a *Agent) Ask(ctx context.Context, model, prompt, schema string) (*check.A
 		return nil, err
 	}
 	defer os.RemoveAll(dir)
-	args, env, err := a.command(dir, model, schema)
+	limited, cancel := context.WithTimeout(ctx, longestAnswer)
+	defer cancel()
+	q := question{limited, program, dir, model, prompt, schema}
+	c, err := a.command(q)
 	if err != nil {
 		return nil, err
 	}
-	if a.question != nil {
-		prompt = a.question(prompt, schema)
-	}
-	limited, cancel := context.WithTimeout(ctx, longestAnswer)
-	defer cancel()
-	out, used, problem := a.run(limited, dir, model, prompt, program, args, env)
+	out, used, problem := a.run(q, c)
 	switch {
 	case ctx.Err() != nil:
 		return nil, ctx.Err()
@@ -96,23 +135,20 @@ func (a *Agent) Ask(ctx context.Context, model, prompt, schema string) (*check.A
 	return &check.Answer{Text: out, Model: used}, nil
 }
 
-func (a *Agent) run(ctx context.Context, dir, model, prompt, program string, args, env []string) (answer []byte, used, problem string) {
+func (a *Agent) run(q question, c *command) (answer []byte, used, problem string) {
 	var out, errs bytes.Buffer
-	cmd := exec.CommandContext(ctx, program, args...)
-	cmd.Dir, cmd.Env = dir, append(os.Environ(), env...)
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = strings.NewReader(prompt), &out, &errs
-	cmd.WaitDelay = timeToStop
-	cmd.Cancel = func() error { return stop(cmd.Process) }
+	cmd := start(q.ctx, q.program, c)
+	cmd.Dir, cmd.Stdout, cmd.Stderr = q.dir, &out, &errs
 	err := cmd.Run()
-	if a.forget != nil {
-		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), longestCleanup)
+	if c.forget != nil {
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(q.ctx), longestCleanup)
 		defer cancel()
-		a.forget(cleanup, program, out.Bytes())
+		c.forget(cleanup, out.Bytes())
 	}
 	answer, problem = a.answer(out.Bytes())
 	if err == nil && (problem != "" || len(answer) > 0) {
 		if a.usedModel != nil {
-			used = a.usedModel(out.Bytes(), model)
+			used = a.usedModel(out.Bytes(), q.model)
 		}
 		return answer, used, problem
 	}
@@ -120,7 +156,7 @@ func (a *Agent) run(ctx context.Context, dir, model, prompt, program string, arg
 		problem = "unknown option"
 	}
 	if problem == "" {
-		problem = lastLine(errs.String())
+		problem = reason(errs.String())
 	}
 	if problem == "" && err != nil {
 		problem = err.Error()
@@ -129,6 +165,14 @@ func (a *Agent) run(ctx context.Context, dir, model, prompt, program string, arg
 		problem = "it gave no answer"
 	}
 	return nil, "", problem
+}
+
+func start(ctx context.Context, program string, c *command) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, program, c.args...)
+	cmd.Env, cmd.Stdin = append(os.Environ(), c.env...), strings.NewReader(c.prompt)
+	cmd.WaitDelay = timeToStop
+	cmd.Cancel = func() error { return stop(cmd.Process) }
+	return cmd
 }
 
 // stop also ends what the program started: npm installs only a launcher, and
@@ -145,7 +189,7 @@ func stop(p *os.Process) error {
 
 var (
 	unknownOption = regexp.MustCompile(`(?i)unknown (option|configuration|feature)|unexpected argument|unrecognized flag`)
-	noSignIn      = regexp.MustCompile(`(?i)not (logged|signed) in`)
+	noSignIn      = regexp.MustCompile(`(?i)not (logged|signed) in|no authentication information`)
 	failedLogin   = regexp.MustCompile(`(?i)authentication (failed|required)`)
 	refusedLogin  = regexp.MustCompile(`(?i)failed to authenticate|\b401\b`)
 	refusedModel  = regexp.MustCompile(`(?i)\bmodel\b.*\b(not (?:supported|exist|found|available|have access)|may not exist|does(?:n't| not) exist|unsupported|unavailable|requires a newer version|invalid)\b|\b(?:invalid|unknown|unsupported) model\b|issue with the selected model`)
@@ -157,10 +201,10 @@ func (a *Agent) explain(ctx context.Context, program, model, problem string) err
 		return fmt.Errorf("%s can't use the model %s with your version or your plan. Choose another model in your profile, or update %s. It said: %s", a.name, check.ModelNamed(a, model).Name, a.name, problem)
 	case unknownOption.MatchString(problem):
 		return fmt.Errorf("this version of %s doesn't fit this version of jobproof, so update both. It said: %s", a.name, problem)
-	case noSignIn.MatchString(problem) && a.signedIn(ctx, program):
+	case noSignIn.MatchString(problem) && a.state(ctx, program) == check.Ready:
 		// Claude Code plans to ignore plan logins when another program starts it.
 		return fmt.Errorf("you are signed in to %s, but this version doesn't let another program use that login", a.name)
-	case noSignIn.MatchString(problem), failedLogin.MatchString(problem) && !a.signedIn(ctx, program):
+	case noSignIn.MatchString(problem), failedLogin.MatchString(problem) && a.state(ctx, program) != check.Ready:
 		return fmt.Errorf("%s isn't signed in. Open it once, sign in there, then try again", a.name)
 	case refusedLogin.MatchString(problem):
 		return fmt.Errorf("%s refused your login. Open it once, sign in again, then try again. It said: %s", a.name, problem)
@@ -168,20 +212,15 @@ func (a *Agent) explain(ctx context.Context, program, model, problem string) err
 	return fmt.Errorf("%s couldn't read it. It said: %s", a.name, problem)
 }
 
-func (a *Agent) signedIn(ctx context.Context, program string) bool {
-	if len(a.loginCheck) == 0 {
-		return false
+var errorLine = regexp.MustCompile(`(?im)^\s*error:\s*(.+)$`)
+
+// reason is the last error, or the last line without one.
+func reason(s string) string {
+	if all := errorLine.FindAllStringSubmatch(s, -1); all != nil {
+		return shorten(all[len(all)-1][1])
 	}
-	ctx, cancel := context.WithTimeout(ctx, longestLoginCheck)
-	defer cancel()
-	return exec.CommandContext(ctx, program, a.loginCheck...).Run() == nil
-}
-
-var errorMark = regexp.MustCompile(`(?i)^error:\s*`)
-
-func lastLine(s string) string {
 	lines := strings.Split(strings.TrimSpace(s), "\n")
-	return shorten(errorMark.ReplaceAllString(strings.TrimSpace(lines[len(lines)-1]), ""))
+	return shorten(lines[len(lines)-1])
 }
 
 func shorten(s string) string {

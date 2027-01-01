@@ -1,14 +1,20 @@
 import { useSyncExternalStore } from 'react'
-import { makingValues, openingValues, type Making, type Opening } from './api'
+import { makingValues, openingValues, type Making } from './api'
 
 const tabs = ['search', 'mine', 'profile'] as const
 export type Tab = (typeof tabs)[number]
 
+/** The setup also begins with a welcome, and can be gone through again. */
+const setupParts = [...openingValues, 'welcome', 'review'] as const
+export type SetupPart = Exclude<(typeof setupParts)[number], ''>
+
 export interface Route {
   tab: Tab
+  /** Which part of the profile is open. */
+  part?: string
   job?: number
   lead?: string
-  setup?: Opening
+  setup?: SetupPart
   /** What is being prepared for the job, or a text that is there already. */
   make?: Making
   text?: number
@@ -19,9 +25,10 @@ function read(hash: string): Route {
   const more = new URLSearchParams(query)
   return {
     tab: tabs.find(tab => tab === path) ?? 'search',
+    part: more.get('part') ?? undefined,
     job: Number(more.get('job')) || undefined,
     lead: more.get('lead') ?? undefined,
-    setup: openingValues.find(part => part && part === more.get('setup')),
+    setup: setupParts.find(part => part !== '' && part === more.get('setup')) as SetupPart | undefined,
     make: makingValues.find(making => making === more.get('make')),
     text: Number(more.get('text')) || undefined,
   }
@@ -46,7 +53,7 @@ export const isOpen = (at: Route) => at.job !== undefined || at.lead !== undefin
 /** Something lies over the job. */
 export const isInside = ({ job, make, text }: Route) => !!job && (make !== undefined || text !== undefined)
 
-const depth = (at: Route) => Number(isOpen(at)) + Number(isInside(at))
+const depth = (at: Route) => Number(!!at.part) + Number(isOpen(at)) + Number(isInside(at))
 
 /** The browser's own back button goes one level up, and not through everything seen on this one. */
 export function go(next: Route): void {

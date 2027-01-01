@@ -95,24 +95,13 @@ func (g *Guide) Back() bool {
 	return true
 }
 
-// NeedsYes is false when picking the option is the yes.
-func (g *Guide) NeedsYes() bool { return g.question.Kind == Text }
-
-// Sentence is what Save would keep.
-func (g *Guide) Sentence() (string, error) {
-	a, err := g.answer()
-	if err != nil {
-		return "", err
-	}
-	return a.sentence(), nil
-}
-
 func (g *Guide) answer() (answer, error) {
 	a := g.plan.answer(g.got)
 	return a, a.check()
 }
 
-// Save keeps the guide's answer. The caller has shown Sentence and got a yes.
+// Save keeps the guide's answer. The user picked or typed each part of it, so there is
+// nothing that they would have to confirm.
 func (s *Session) Save(g *Guide) error {
 	a, err := g.answer()
 	if err != nil {

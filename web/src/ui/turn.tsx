@@ -6,11 +6,13 @@ const slowAfter = 4000
 
 interface TurnProps {
   children: ReactNode
+  /** The buttons that stay in view while the rest scrolls. */
+  ends?: ReactNode
   onSend?: () => void
 }
 
 /** One part of a sheet after another. Each one takes the focus, unless the user is elsewhere. */
-export function Turn({ children, onSend }: TurnProps) {
+export function Turn({ children, ends, onSend }: TurnProps) {
   const box = useRef<HTMLElement>(null)
   useEffect(() => {
     if (document.activeElement?.contains(box.current)) enterPart(box.current!)
@@ -22,7 +24,8 @@ export function Turn({ children, onSend }: TurnProps) {
   const Box = (onSend ? 'form' : 'div') as 'form'
   return (
     <Box ref={box as RefObject<HTMLFormElement>} className="turn" onSubmit={onSend && send}>
-      {children}
+      <div className="body">{children}</div>
+      {ends && <div className="ends">{ends}</div>}
     </Box>
   )
 }

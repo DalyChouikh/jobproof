@@ -4,9 +4,15 @@ const refused = 'The browser doesn’t let me copy. Select the text, and copy it
 
 export function useCopy() {
   const { say } = useActions()
-  return (text: string, done: string) =>
+  return (text: string, done?: string): Promise<boolean> =>
     navigator.clipboard.writeText(text).then(
-      () => say({ text: done }),
-      () => say({ text: refused }),
+      () => {
+        if (done) say({ text: done })
+        return true
+      },
+      () => {
+        say({ text: refused })
+        return false
+      },
     )
 }

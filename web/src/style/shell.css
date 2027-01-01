@@ -22,6 +22,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   outline: none;
+  scrollbar-gutter: stable;
   scroll-padding: 72px 0 96px;
 }
 
@@ -59,10 +60,6 @@
 .bar > .space {
   flex: 1;
   pointer-events: none;
-}
-
-.bar.end {
-  justify-content: flex-end;
 }
 
 .bar.top {
@@ -222,53 +219,54 @@
   inset: 0;
 }
 
+.dimmed[data-dark] {
+  background: var(--dim);
+}
+
 .sheet {
+  --glass-large: var(--glass-sheet);
+  --inner: 24px;
   position: fixed;
   z-index: 8;
+  display: flex;
+  flex-direction: column;
   width: 344px;
-  max-height: calc(100% - 72px);
-  overflow: auto;
   box-shadow:
     0 0 0 0.5px var(--edge),
     0 32px 80px -16px var(--cast);
 }
 
-.sheet:has(.turn, .filters) {
+.sheet:has(.turn) {
   width: 440px;
 }
 
-.sheet:has(.filters),
-.sheet > .inside:has(.filters),
-.filters {
+.sheet.centred {
+  width: 480px;
+  max-height: min(640px, calc(100% - 96px));
+  margin-inline: auto;
+  inset: 72px 0 auto;
+}
+
+.sheet .inside,
+.turn,
+:is(.sheet, .asking) .body:has(.long),
+:is(.sheet, .asking) .body:has(.long) .field {
   display: flex;
+  flex: 0 1 auto;
   flex-direction: column;
   min-height: 0;
 }
 
-.filters .groups {
-  display: grid;
-  gap: 24px;
-  padding-block: 24px;
-  margin-inline: -24px;
-  overflow: auto;
-  padding-inline: 24px;
-  mask: linear-gradient(transparent, #000 24px calc(100% - 24px), transparent);
-}
-
-.filters section {
-  display: grid;
-  gap: 8px;
-}
-
-.sheet .inside {
-  display: grid;
-  gap: 16px;
-  padding: 24px;
+.sheet header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 12px 0 24px;
+  touch-action: none;
 }
 
 .turn {
-  display: grid;
-  gap: 16px;
   animation: arrive 0.25s var(--out);
 }
 
@@ -278,19 +276,60 @@
   }
 }
 
+.body {
+  display: grid;
+  gap: 16px;
+}
+
+/* The only part that scrolls, so the title and the buttons stay in view */
+:is(.sheet, .asking) .body {
+  padding: 16px var(--inner) 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+:is(.sheet, .asking) :is(.turn:has(> .ends) > .body:not(:has(.long)), .long) {
+  mask: linear-gradient(transparent, #000 16px calc(100% - 24px), transparent);
+}
+
+:is(.sheet, .asking) .body:has(.long) {
+  padding-bottom: 0;
+  overflow: hidden;
+}
+
+:is(.sheet, .asking) .long {
+  flex: 0 1 auto;
+  min-height: 144px;
+  padding-block: 8px 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
 .grip {
-  justify-self: center;
+  display: block;
   width: 40px;
   height: 4px;
-  margin: -12px 0 -4px;
+  margin: -12px auto 8px;
   border-radius: 8px;
   background: var(--soft);
 }
 
 .ends {
   display: flex;
+  flex: none;
   gap: 8px;
+  align-items: center;
   justify-content: flex-end;
+}
+
+.turn > .ends {
+  padding: 8px var(--inner) 24px;
+}
+
+.tally {
+  flex: 1;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
 }
 
 .options {
@@ -309,29 +348,38 @@
   border-radius: 16px;
 }
 
-.options.answers {
-  display: grid;
-  gap: 4px;
-  margin-inline: 0;
-}
-
-.answers button {
-  padding-inline: 16px;
-  background: var(--fill);
-}
-
 .options .words {
   flex: 1;
+  gap: 4px;
+  padding-block: 8px;
+}
+
+.options .words > * {
+  white-space: normal;
+}
+
+.answers li + li::before {
+  content: '';
+  position: absolute;
+  height: 1px;
+  background: var(--line);
+  inset-inline: 12px;
+}
+
+.answers li {
+  position: relative;
+}
+
+.answers .icon {
+  color: var(--soft);
+}
+
+.answers [aria-pressed='true'] .icon {
+  color: var(--accent);
 }
 
 .options [data-at] {
   background: var(--fill);
-}
-
-.options.long {
-  max-height: 320px;
-  overflow: auto;
-  overscroll-behavior: contain;
 }
 
 .options input {
@@ -341,7 +389,7 @@
 }
 
 .options label:has(:focus-visible) {
-  outline: 3px solid var(--ink);
+  outline: 2px solid var(--accent);
 }
 
 @media (max-width: 1199px) {
@@ -363,12 +411,16 @@
     padding-bottom: 112px;
   }
 
-  .ends > * {
-    flex: 1;
+  .ends {
+    flex-wrap: wrap;
   }
 
-  .dimmed {
-    background: var(--dim);
+  .ends > .button {
+    flex: 1 0 auto;
+  }
+
+  .tally {
+    flex-basis: 100%;
   }
 
   .sheet.sheet {

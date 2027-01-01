@@ -3,12 +3,13 @@ import type { Talk } from '../api'
 import { call, windowId } from '../connection'
 import { useData, useWork } from '../data'
 import { useChange } from '../profile/change'
-import { Question } from '../ui/fields'
 import { Icon } from '../ui/icon'
 import { Mark } from '../ui/marks'
-import { Glide } from '../ui/parts'
+import { Action, Glide } from '../ui/parts'
 import { TalkTurns } from '../ui/talk'
-import { Busy, Trouble, useTrouble } from '../ui/turn'
+import { Busy, Trouble, Turn, useTrouble } from '../ui/turn'
+
+const buttons: Record<string, string> = { save: 'Save', read: 'Let an AI read it too', keep: 'Keep what I have' }
 
 interface FindingsProps {
   /** What happens to the findings when the user leaves now. */
@@ -36,17 +37,30 @@ export function Findings({ onLater, onEnd }: FindingsProps) {
   }, [later, nothing])
 
   if (!findings) return problem ? <Trouble text={problem.message} /> : null
+  if (consent?.field) return <TalkTurns first={consent} onEnd={() => setConsent(undefined)} />
+
   const settle = async (choice: string) => {
     if (choice === 'read') return setConsent(await attempt(() => call('askToRead', { window: windowId })))
     const said = await attempt(() => call('settle', { choice }))
     if (said) onEnd(said.text)
   }
   const news = reading?.id === before ? undefined : reading
+  const open = findings.lines.some(({ missing }) => missing)
+  const choices = findings.choice!.options!.toReversed()
   return (
-    <div className="findings">
+    <Turn
+      ends={
+        news?.state !== 'running' &&
+        choices.map(({ value }, index) => (
+          <Action key={value} primary={index === choices.length - 1} onClick={() => void settle(value)}>
+            {value === 'save' && open ? 'Save the rest' : buttons[value]}
+          </Action>
+        ))
+      }
+    >
       <header>
         <h2>Here is what I found</h2>
-        <p>Nothing is saved yet.</p>
+        <p>Nothing is saved yet. {open ? 'What is missing, I ask you next.' : 'Open a line to correct it.'}</p>
       </header>
       <ul className="list glides">
         <Glide />
@@ -56,7 +70,7 @@ export function Findings({ onLater, onEnd }: FindingsProps) {
               type="button"
               className="face"
               aria-haspopup="dialog"
-              onClick={({ currentTarget: button }) => void change({ id, title: name, button })}
+              onClick={() => void change({ id, title: name })}
             >
               <Mark of={missing ? 'ask_first' : 'can_apply'} />
               <span className="words told">
@@ -70,21 +84,14 @@ export function Findings({ onLater, onEnd }: FindingsProps) {
       </ul>
       {news?.said && <p className="soft">{news.said}</p>}
       {!news?.said && unread?.map(text => <Trouble key={text} text={text} />)}
-      {news?.state === 'running' ? (
+      {news?.state === 'running' && (
         <Busy
           title={`${news.by} ${news.waits ? 'reads your resume next' : 'is reading your resume'}`}
           about="This can take a minute."
           onStop={() => void attempt(() => call('stop', { id: news.id }))}
         />
-      ) : consent?.field ? (
-        <TalkTurns first={consent} onEnd={() => setConsent(undefined)} />
-      ) : (
-        <Question
-          field={findings.choice!}
-          trouble={trouble || news?.problem}
-          onAnswer={([choice]) => void settle(choice!)}
-        />
       )}
-    </div>
+      <Trouble text={trouble || news?.problem} />
+    </Turn>
   )
 }

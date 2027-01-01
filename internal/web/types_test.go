@@ -23,18 +23,19 @@ var update = flag.Bool("update", false, "write the types of the page again")
 
 // values lists the names with a fixed set of values, which Go can't tell by itself.
 var values = map[reflect.Type][]string{
-	reflect.TypeFor[verdict.Level]():  {string(verdict.Can), string(verdict.Ask), string(verdict.Cant)},
-	reflect.TypeFor[order.By]():       {string(order.Best), string(order.Newest), string(order.Score)},
-	reflect.TypeFor[check.LineKind](): {string(check.Plain), string(check.Item), string(check.Heading)},
-	reflect.TypeFor[State]():          {string(Running), string(Done), string(Failed), string(Stopped)},
-	reflect.TypeFor[Kind]():           named(kinds),
-	reflect.TypeFor[Making]():         named(makings()),
-	reflect.TypeFor[ask.Input]():      {string(ask.Line), string(ask.Box), string(ask.Pages), string(ask.File), string(ask.Folder)},
-	reflect.TypeFor[Status]():         store.Statuses,
-	reflect.TypeFor[setup.Opening]():  {"", string(setup.OpenQuestions), string(setup.OpenFindings), string(setup.OfferReading)},
-	reflect.TypeFor[sift.Group]():     named(sift.Groups),
-	reflect.TypeFor[Theme]():          named(themes),
-	reflect.TypeFor[Material]():       named(materials),
+	reflect.TypeFor[verdict.Level]():   {string(verdict.Can), string(verdict.Ask), string(verdict.Cant)},
+	reflect.TypeFor[order.By]():        {string(order.Best), string(order.Newest), string(order.Score)},
+	reflect.TypeFor[check.LineKind]():  {string(check.Plain), string(check.Item), string(check.Heading)},
+	reflect.TypeFor[State]():           {string(Running), string(Done), string(Failed), string(Stopped)},
+	reflect.TypeFor[Kind]():            named(kinds),
+	reflect.TypeFor[Making]():          named(makings()),
+	reflect.TypeFor[ask.Input]():       {string(ask.Line), string(ask.Box), string(ask.Pages), string(ask.File), string(ask.Folder)},
+	reflect.TypeFor[Status]():          store.Statuses,
+	reflect.TypeFor[setup.Opening]():   {"", string(setup.OpenQuestions), string(setup.OpenFindings), string(setup.OfferReading)},
+	reflect.TypeFor[sift.Group]():      named(sift.Groups),
+	reflect.TypeFor[Theme]():           named(themes),
+	reflect.TypeFor[check.Readiness](): {string(check.Missing), string(check.SignedOut), string(check.Ready), string(check.Untold)},
+	reflect.TypeFor[Material]():        named(materials),
 }
 
 func named[S ~string](all []S) []string {

@@ -40,7 +40,7 @@ To change an answer later, send a new one for the same question. It works the sa
 
 When the user changed a resume file, or when an answer has `read_again`, run `jobproof setup --read-again --json`. It reads the same files again and changes nothing by itself: show `waiting` and go on as for `file` above.
 
-`jobproof settings --json` shows the AI programs, their models and the folder for letters and resumes. Change one only when the user asks: `--ai`, `--model`, `--folder` or `--sample <file>`, a text of their own that shows how they write.
+`jobproof settings --json` shows the AI programs on this computer with their `state` (`ready`, `signed_out`, or `untold` when the program doesn't say), their models, and the folder for letters and resumes. `more` lists the ones that jobproof can also work with, what each `needs`, and the `steps` to add it. Those steps are for the user: pass them on, and don't install or sign in for them. Change a setting only when the user asks: `--ai`, `--model`, `--folder` or `--sample <file>`, a text of their own that shows how they write.
 
 ## Find jobs
 

@@ -421,18 +421,6 @@
   }
 }
 
-.columns {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 24px;
-  align-items: start;
-}
-
-.stack {
-  display: grid;
-  gap: 24px;
-}
-
 .group .list {
   margin-inline: 0;
 }
@@ -474,29 +462,6 @@
   margin-inline-start: 8px;
 }
 
-.fact {
-  display: grid;
-  gap: 8px;
-  padding: 8px;
-}
-
-.fact.aside {
-  display: flex;
-  gap: 16px;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.fact.aside > div {
-  display: grid;
-  gap: 4px;
-}
-
-.fact > span,
-.fact div > span {
-  color: var(--soft);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .waits {
     animation-duration: 4s;
@@ -506,10 +471,6 @@
 @media (max-width: 743px) {
   .sheetless {
     padding-top: calc(var(--control) + 24px);
-  }
-
-  .columns {
-    grid-template-columns: 1fr;
   }
 
   .heads {

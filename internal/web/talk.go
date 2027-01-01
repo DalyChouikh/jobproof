@@ -17,20 +17,20 @@ type (
 	// Talk is a row of questions, asked one by one. It's over when it has no field, and no
 	// work that the next one waits for.
 	Talk struct {
-		ID         int64      `json:"id"`
-		Field      *ask.Field `json:"field"`
-		First      bool       `json:"first"`
-		Problem    string     `json:"problem,omitzero"`
-		Said       string     `json:"said,omitzero"`
-		Greeting   string     `json:"greeting,omitzero"`
-		Understood string     `json:"understood,omitzero"`
-		At         int        `json:"at,omitzero"`
-		Of         int        `json:"of,omitzero"`
-		Found      bool       `json:"found"` // something waits for a yes
-		Work       int64      `json:"work,omitzero"`
-		Top        *Top       `json:"top,omitempty"`
-		Files      *Files     `json:"files,omitempty"`
-		Text       int64      `json:"text,omitzero"` // that was written
+		ID       int64         `json:"id"`
+		Field    *ask.Field    `json:"field"`
+		First    bool          `json:"first"`
+		Problem  string        `json:"problem,omitzero"`
+		Said     string        `json:"said,omitzero"`
+		Greeting string        `json:"greeting,omitzero"`
+		Stages   []setup.Stage `json:"stages,omitempty"`
+		Asked    string        `json:"asked,omitzero"`  // the question of the setup
+		AsksAI   bool          `json:"asksAI,omitzero"` // the choice of the AI comes next
+		Found    bool          `json:"found"`           // something waits for a yes
+		Work     int64         `json:"work,omitzero"`
+		Top      *Top          `json:"top,omitempty"`
+		Files    *Files        `json:"files,omitempty"`
+		Text     int64         `json:"text,omitzero"` // that was written
 	}
 	TalkID struct {
 		ID int64 `json:"id"`
@@ -145,16 +145,18 @@ func (t *talks) now(id int64) Talk {
 	if m, ok := x.questions.(*making); ok {
 		m.tell(&out)
 	}
-	i, asksAll := x.questions.(*setup.Interview)
+	if i, ok := x.questions.(*setup.Interview); ok {
+		out.Stages, out.Asked, out.Found = i.Stages(), i.Asked(), i.Found()
+		out.AsksAI = out.Field == nil && !out.Found && i.AsksAI()
+		if out.Field != nil {
+			out.Greeting = i.Greeting()
+		}
+	}
 	if out.Field == nil {
-		out.Said, out.Found = x.goodbye(), asksAll && i.Found()
+		out.Said = x.goodbye()
 		return out
 	}
 	out.First = x.First()
-	if asksAll {
-		out.Greeting, out.Understood = i.Greeting(), i.Understood()
-		out.At, out.Of = i.Step()
-	}
 	return out
 }
 

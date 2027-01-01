@@ -18,18 +18,23 @@ type fakeAgent struct {
 	err     error
 	prompt  string
 	model   string // that it says it used
+	state   Readiness
 }
 
-var twoModels = []Model{{"big-2", "Big 2"}, {"small-1", "Small 1"}, {OwnChoice, "Its own"}}
+var twoModels = []Model{{ID: "big-2", Name: "Big 2", Usual: true}, {ID: "small-1", Name: "Small 1", About: "For quick answers"}, {ID: OwnChoice, Name: "Its own"}}
 
 func (f *fakeAgent) ID() string      { return f.id }
 func (f *fakeAgent) Name() string    { return "Fake " + f.id }
 func (f *fakeAgent) Caution() string { return "" }
 func (f *fakeAgent) Installed() bool { return !f.missing }
 func (f *fakeAgent) Models() []Model { return twoModels }
+func (f *fakeAgent) Setup() Setup {
+	return Setup{Needs: "An account", Install: "get " + f.id, SignIn: f.id + " login"}
+}
+func (f *fakeAgent) Look(context.Context) Readiness { return f.state }
 func (f *fakeAgent) Ask(_ context.Context, _, prompt, schema string) (*Answer, error) {
 	f.prompt = prompt
-	if schema != reading.Schema {
+	if schema != reading.Schema && schema != trialForm {
 		return nil, errors.New("wrong schema")
 	}
 	return &Answer{Text: []byte(f.answer), Model: f.model}, f.err
@@ -156,7 +161,7 @@ func TestTheModelIsNamed(t *testing.T) {
 		{"", "", "Fake a (Big 2)", "Fake a (Big 2)"},
 		{"small-1", "small-1", "Fake a (Small 1)", "Fake a (Small 1)"},
 		{"small-1", "big-2", "Fake a (Small 1)", "Fake a (Big 2)"},
-		{"new-3", "", "Fake a (new-3)", "Fake a (new-3)"},
+		{"new-3", "", "Fake a (New 3)", "Fake a (New 3)"},
 		{OwnChoice, "", "Fake a", "Fake a"},
 		{OwnChoice, "small-1", "Fake a", "Fake a (Small 1)"},
 	} {

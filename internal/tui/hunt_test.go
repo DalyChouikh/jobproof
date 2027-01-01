@@ -103,9 +103,10 @@ func TestLeaveOutAKindOfWork(t *testing.T) {
 	p := boards(t, intern("Acme", ""), strings.Replace(intern("Contoso", ""), "Backend Intern", "Backend Security Intern", 1))
 	p.do("n")
 	p.sees("All 2", "Backend Security Intern")
-	p.do("esc", "p", "up", "up", "up", "up", "up", "enter")
+	p.do("esc", "p")
+	p.pick("Never show me")
 	p.sees("Is there anything you never want?", "[✓] Unpaid jobs", "[ ] Security jobs")
-	p.do("cyber security", "space", "enter", "enter", "enter")
+	p.do("cyber security", "space", "enter", "enter")
 	if r := p.profile().Rules; len(r.NeverAreas) != 1 || r.NeverAreas[0] != "security" || !r.NeverUnpaid || len(r.Never) != 0 {
 		t.Fatalf("%+v\n%s", r, p.screen())
 	}

@@ -72,7 +72,7 @@ function Page({ route: { tab, job: id, text: number }, first }: PageProps) {
   const make = async (what: Route['make']) => {
     if (await save()) go({ tab, job: id, text: number, make: what })
   }
-  const remove = async (button: Element) => {
+  const remove = async () => {
     await save()
     const talk = await attempt(call('askToRemove', at))
     if (!talk) return
@@ -82,7 +82,7 @@ function Page({ route: { tab, job: id, text: number }, first }: PageProps) {
       leave()
       say({ text: said })
     }
-    openSheet(name, <TalkTurns first={talk} onEnd={({ said }) => end(said)} />, button)
+    openSheet(name, <TalkTurns first={talk} onEnd={({ said }) => end(said)} />)
   }
 
   const places = placesIn(body, found)
@@ -156,7 +156,7 @@ function Page({ route: { tab, job: id, text: number }, first }: PageProps) {
           <div className="ends">
             {files && narrow && <Action onClick={makeFiles}>Word and PDF</Action>}
             <Action onClick={() => void make(kind)}>Start again</Action>
-            <Action aria-haspopup="dialog" onClick={event => void remove(event.currentTarget)}>
+            <Action aria-haspopup="dialog" onClick={() => void remove()}>
               Remove
             </Action>
           </div>

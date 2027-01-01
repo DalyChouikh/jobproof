@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import type { Field } from '../api'
 import { FilePicker, FolderPicker } from './files'
 import { Answers, Choices, type EditorProps, type Find } from './options'
@@ -11,6 +11,7 @@ const shortList = 12
 const isTyped = ({ options, many }: Field) => !options?.length && !many
 const isLong = ({ input }: Field) => input === 'box' || input === 'pages'
 const isEnough = (field: Field) => !field.many && (!isTyped(field) || field.input === 'file')
+const isSearched = ({ add, options = [], input }: Field) => !input && (add || options.length > shortList)
 
 function TextField({ id, field, values, onChange }: EditorProps) {
   const Input = isLong(field) ? 'textarea' : 'input'
@@ -35,7 +36,7 @@ function Editor({ atOnce, ...props }: FieldProps & { id: string }) {
   if (field.input === 'file') return <FilePicker {...props} />
   if (field.input === 'folder') return <FolderPicker {...props} />
   if (isTyped(field)) return <TextField {...props} />
-  if (find && (field.add || options.length > shortList)) return <Picker {...props} find={find} />
+  if (find && isSearched(field)) return <Picker {...props} find={find} />
   const List = atOnce ? Answers : Choices
   return <List options={options} many={field.many} values={values} onChange={onChange} />
 }
@@ -58,6 +59,8 @@ export function FieldEditor(props: FieldProps) {
 
 interface FormProps {
   fields: Field[]
+  /** Stands above the questions. */
+  children?: ReactNode
   done: string
   trouble?: string
   find?: Find
@@ -67,15 +70,31 @@ interface FormProps {
 }
 
 /** Several questions at once. */
-export function Form({ fields, done, trouble, find, onType, onDone, onBack }: FormProps) {
+export function Form({ fields, children, done, trouble, find, onType, onDone, onBack }: FormProps) {
   const [answers, setAnswers] = useState(() => fields.map(({ picked }) => picked ?? []))
   const change = (next: string[][]) => {
     setAnswers(next)
     onType?.(next)
   }
   const skips = fields.every((field, index) => field.optional && isTyped(field) && !answers[index]!.join('').trim())
+  const [only] = fields
+  const chosen = fields.length === 1 && only!.many && isSearched(only!) ? answers[0]!.length : 0
+  const ends = (
+    <>
+      {chosen > 0 && (
+        <span className="tally" role="status">
+          {chosen} chosen
+        </span>
+      )}
+      {onBack && <Action onClick={onBack}>Back</Action>}
+      <Action primary type="submit">
+        {skips ? 'Skip' : done}
+      </Action>
+    </>
+  )
   return (
-    <Turn onSend={() => onDone(answers)}>
+    <Turn onSend={() => onDone(answers)} ends={ends}>
+      {children}
       {fields.map((field, index) => (
         <FieldEditor
           key={field.ask}
@@ -86,18 +105,14 @@ export function Form({ fields, done, trouble, find, onType, onDone, onBack }: Fo
         />
       ))}
       <Trouble text={trouble} />
-      <div className="ends">
-        {onBack && <Action onClick={onBack}>Back</Action>}
-        <Action primary type="submit">
-          {skips ? 'Skip' : done}
-        </Action>
-      </div>
     </Turn>
   )
 }
 
-interface QuestionProps {
+interface QuestionProps extends Pick<FormProps, 'children'> {
   field: Field
+  /** An answer from before can stay as it is. */
+  keeps?: boolean
   trouble?: string
   find?: Find
   onType?: (values: string[]) => void
@@ -106,7 +121,7 @@ interface QuestionProps {
 }
 
 /** One question. When the answer is one of a few, choosing it is enough. */
-export function Question({ field, trouble, find, onType, onAnswer, onBack }: QuestionProps) {
+export function Question({ field, keeps, children, trouble, find, onType, onAnswer, onBack }: QuestionProps) {
   if (!isEnough(field)) {
     return (
       <Form
@@ -117,18 +132,30 @@ export function Question({ field, trouble, find, onType, onAnswer, onBack }: Que
         onType={([values]) => onType?.(values!)}
         onDone={([values]) => onAnswer(values!)}
         onBack={onBack}
-      />
+      >
+        {children}
+      </Form>
     )
   }
+  const kept = keeps && field.picked?.some(Boolean) ? field.picked : undefined
   return (
-    <>
+    <Turn
+      ends={
+        (onBack || kept) && (
+          <>
+            {onBack && <Action onClick={onBack}>Back</Action>}
+            {kept && (
+              <Action primary onClick={() => onAnswer(kept)}>
+                Continue
+              </Action>
+            )}
+          </>
+        )
+      }
+    >
+      {children}
       <FieldEditor atOnce field={field} find={find} values={field.picked ?? []} onChange={onAnswer} />
       <Trouble text={trouble} />
-      {onBack && (
-        <div className="ends">
-          <Action onClick={onBack}>Back</Action>
-        </div>
-      )}
-    </>
+    </Turn>
   )
 }

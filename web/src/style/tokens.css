@@ -38,6 +38,7 @@
 
   --glass: light-dark(rgb(255 255 255 / 0.42), rgb(35 43 77 / 0.6));
   --glass-large: light-dark(rgb(255 255 255 / 0.58), rgb(35 43 77 / 0.7));
+  --glass-sheet: light-dark(rgb(255 255 255 / 0.8), rgb(35 43 77 / 0.84));
   --glass-solid: light-dark(#fff, #232b4d);
   --shine: light-dark(rgb(255 255 255 / 0.55), rgb(174 186 255 / 0.3));
   --rim: light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.4));

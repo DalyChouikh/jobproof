@@ -1,13 +1,12 @@
-import { AnimatePresence, motion, type PanInfo } from 'motion/react'
+import { AnimatePresence, motion, useDragControls, type PanInfo } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { useActions, useView, type OpenSheet } from '../page'
 import { enterPart, useFocusBack } from './focus'
-import { quick, useNarrow } from './parts'
+import { Action, quick, useNarrow } from './parts'
 
 const edge = 12
 const gap = 8
 const roomy = 480
-const topBar = 64
 const farEnough = 96
 const fastEnough = 600
 
@@ -15,8 +14,7 @@ const here = { opacity: 1, pointerEvents: 'auto' } as const
 const gone = { opacity: 0, pointerEvents: 'none' } as const
 
 /** Next to the button that opened it, or over it when the button itself turns into the sheet. */
-function placeBeside(button: DOMRect | undefined, over: boolean) {
-  if (!button) return { top: topBar + gap, right: 0, left: 0, marginInline: 'auto' }
+function placeBeside(button: DOMRect, over: boolean) {
   const onTheRight = button.left + button.width / 2 > innerWidth / 2
   const below = over ? button.top : button.bottom + gap
   const above = over ? button.bottom : button.top - gap
@@ -36,7 +34,9 @@ function Sheet({ title, body, from, shared }: OpenSheet) {
   const { closeSheet } = useActions()
   const narrow = useNarrow()
   const box = useRef<HTMLDivElement>(null)
-  const [place] = useState(() => (narrow ? {} : placeBeside(from, !!shared)))
+  const centred = narrow || !from
+  const [place] = useState(() => (centred ? {} : placeBeside(from, !!shared)))
+  const drag = useDragControls()
 
   const [before] = useState(() => document.activeElement as HTMLElement)
   useEffect(() => enterPart(box.current!), [])
@@ -49,6 +49,7 @@ function Sheet({ title, body, from, shared }: OpenSheet) {
     <>
       <motion.div
         className="dimmed"
+        data-dark={centred || undefined}
         initial={gone}
         animate={here}
         exit={{ ...gone, transition: { duration: 0.15 } }}
@@ -59,7 +60,7 @@ function Sheet({ title, body, from, shared }: OpenSheet) {
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="glass large sheet"
+        className={`glass large sheet ${centred ? 'centred' : ''}`}
         style={{ borderRadius: narrow ? 32 : 24, ...place }}
         transition={quick}
         layoutId={shared}
@@ -67,13 +68,18 @@ function Sheet({ title, body, from, shared }: OpenSheet) {
         animate={{ ...here, y: 0, scale: 1 }}
         exit={{ ...gone, transition: { duration: 0.12 } }}
         drag={narrow ? 'y' : false}
+        dragControls={drag}
+        dragListener={false}
         dragConstraints={{ top: 0, bottom: 0 }}
         dragElastic={{ top: 0, bottom: 0.6 }}
         onDragEnd={release}
       >
         <motion.div className="inside" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.05 } }}>
-          {narrow && <i className="grip" />}
-          <h3>{title}</h3>
+          <header onPointerDown={event => narrow && drag.start(event)}>
+            {narrow && <i className="grip" />}
+            <h3>{title}</h3>
+            <Action flat icon="close" label="Close" onClick={closeSheet} />
+          </header>
           {body}
         </motion.div>
       </motion.div>

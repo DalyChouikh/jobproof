@@ -113,7 +113,7 @@ I check each text for things you never told me, and I never send anything.`,
 Statuses: To apply, Applied, Screening, Interview, Technical test, Offer, Accepted, Rejected, Withdrawn, Skipped, Closed`,
 	"settings": `jobproof settings                  what jobproof works with
 
-  --ai codex             your AI: claude, codex, opencode, antigravity or none
+  --ai codex             your AI: claude, codex, copilot, opencode, antigravity or none
   --model "GPT-6 Luna"   its model
   --folder <path>        where letters and resumes go, or "usual"
   --sample <file> | -    a text you wrote yourself, such as an old letter. Your AI reads it to

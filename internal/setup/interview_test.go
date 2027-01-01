@@ -1,10 +1,11 @@
 package setup
 
 import (
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
-	"github.com/DalyChouikh/jobproof/internal/ask"
 	"github.com/DalyChouikh/jobproof/internal/profile"
 )
 
@@ -37,8 +38,8 @@ func TestInterviewGoesOnAndBack(t *testing.T) {
 	s := open(t)
 	i := begin(t, s)
 	asks(t, i, "Where is your resume?")
-	if at, of := i.Step(); !i.First() || at != 1 || of != len(Questions()) || !strings.HasPrefix(i.Greeting(), "Hello!") {
-		t.Errorf("%d of %d: %q", at, of, i.Greeting())
+	if !i.First() || !strings.HasPrefix(i.Greeting(), "Hello!") {
+		t.Errorf("%q", i.Greeting())
 	}
 	if i.Back() {
 		t.Error("went back from the first question")
@@ -51,25 +52,25 @@ func TestInterviewGoesOnAndBack(t *testing.T) {
 	if err := i.Take(nil); err == nil {
 		t.Error("took no answer")
 	}
-	take(t, i, profile.Job, "TN")
-	asks(t, i, "Where can you already work without a permit?")
-	take(t, i, "TN")
-	asks(t, i, "Is that right?")
-	if i.Understood() == "" || s.Profile().Country != "" {
-		t.Errorf("understood %q, saved %q", i.Understood(), s.Profile().Country)
+	take(t, i, profile.Job, "backend", "FR", "3", "2027-02")
+	asks(t, i, "And the last month you could start?")
+	if s.Profile().Start.From != "" {
+		t.Error("saved half an answer")
 	}
-	if !i.Back() || i.Understood() != "" {
-		t.Error("stays with what it understood")
+	if !i.Back() {
+		t.Error("can't go back in a question")
 	}
-	asks(t, i, "Where can you already work without a permit?")
-	take(t, i, "TN", ask.No)
-	asks(t, i, "Where do you live?")
-	if f := i.Field(); len(f.Picked) != 1 || f.Picked[0] != "TN" {
+	asks(t, i, "What is the first month you can start?")
+	if f := i.Field(); !slices.Equal(f.Picked, []string{"2027-02"}) {
 		t.Errorf("forgot the answer: %v", f.Picked)
 	}
-	take(t, i, "FR", "FR", ask.Yes)
-	if s.Profile().Country != "FR" {
+	take(t, i, "2027-03", "2027-04")
+	if s.Profile().Start.From != "2027-03" {
 		t.Errorf("%+v", s.Profile())
+	}
+	want := []Stage{{string(Papers), 1, 1}, {string(Wanted), 5, 7}, {string(You), 0, 6}, {"AI", 0, 1}}
+	if got := i.Stages(); !slices.Equal(got, want) {
+		t.Errorf("%+v, want %+v", got, want)
 	}
 	for i.Back() {
 	}
@@ -112,8 +113,8 @@ func TestChangeAsksOneQuestion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if at, of := i.Step(); at+of > 0 || i.Back() || !i.First() || i.Greeting() != "" {
-		t.Errorf("%d of %d, %q", at, of, i.Greeting())
+	if i.Stages() != nil || i.Back() || !i.First() || i.Greeting() != "" {
+		t.Errorf("%+v, %q", i.Stages(), i.Greeting())
 	}
 	take(t, i, profile.Job)
 	if i.Field() != nil || i.Found() || s.Profile().Looking != profile.Job {
@@ -131,14 +132,57 @@ func TestAChangeKeepsWhatAnotherWindowSaved(t *testing.T) {
 		t.Fatal(err)
 	}
 	first, second := begin(t, one), begin(t, two)
-	take(t, first, noFile, profile.Job, "TN", "TN", ask.Yes)
+	take(t, first, noFile, profile.Job, "backend", "FR")
 	take(t, second, noFile)
 	now, err := Open(one.Dir(), one.now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p := now.Profile(); p.Country != "TN" || p.Looking != profile.Job || !now.done("home") {
+	if p := now.Profile(); !slices.Equal(p.Places, []string{"FR"}) || p.Looking != profile.Job || !now.done("places") {
 		t.Errorf("%+v", p)
 	}
-	asks(t, second, "What is the first month you can start?")
+	asks(t, second, "How many days a week could you work in the office?")
+}
+
+func TestKeepsTheResumeThatWasMoved(t *testing.T) {
+	s := open(t)
+	s.p.Resumes = []profile.Resume{{Name: "CV Backend.pdf", Path: filepath.Join(t.TempDir(), "CV Backend.pdf"), Skills: []string{"Go"}}}
+	if err := s.p.Save(s.dir); err != nil {
+		t.Fatal(err)
+	}
+	i, err := s.Review("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	asks(t, i, "Which resume should I use?")
+	if f := i.Field(); f.Options[0].Label != "Keep CV Backend.pdf" || !slices.Equal(f.Picked, []string{f.Options[0].Value}) {
+		t.Errorf("%+v", f)
+	}
+	take(t, i, keepFiles)
+	asks(t, i, "What are you looking for?")
+	if kept := s.Profile().Resumes; len(kept) != 1 || !slices.Equal(kept[0].Skills, []string{"Go"}) {
+		t.Errorf("%+v", kept)
+	}
+}
+
+func TestReviewAsksEverythingAgain(t *testing.T) {
+	s := open(t)
+	take(t, begin(t, s), noFile, profile.Job, "backend", "FR", "3")
+	i, err := s.Review("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	asks(t, i, "Where is your resume?")
+	take(t, i, noFile)
+	asks(t, i, "What are you looking for?")
+	if f := i.Field(); !slices.Equal(f.Picked, []string{profile.Job}) || i.First() {
+		t.Errorf("%+v", f)
+	}
+	if i, err = s.Review("areas"); err != nil {
+		t.Fatal(err)
+	}
+	asks(t, i, "Where do you want to work?")
+	if i, err = s.Review("links"); err != nil || i.Field() != nil {
+		t.Errorf("%+v, %v", i.Field(), err)
+	}
 }

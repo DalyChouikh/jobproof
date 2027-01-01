@@ -64,11 +64,10 @@ function Steps({ first, place, onEnd }: StepsProps) {
   const talk = useTalk(first, onEnd, unsentFor(place))
   const { top, files } = talk
   return (
-    <>
+    <TalkTurn talk={talk}>
       {top && <TopWritten top={top} />}
       {files && <FilesMade files={files} />}
-      <TalkTurn talk={talk} />
-    </>
+    </TalkTurn>
   )
 }
 

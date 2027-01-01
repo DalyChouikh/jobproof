@@ -22,6 +22,7 @@ type answer interface {
 	read(text string, now time.Time) error
 	check() error // normalise, and say what is missing
 	sentence() string
+	brief() string
 	save(p *profile.Profile)
 }
 

@@ -32,8 +32,12 @@ type (
 		Choice string `json:"choice"`
 	}
 	Profile struct {
-		Told   []application.Told `json:"told"`
-		Folder string             `json:"folder"`
+		Sections []application.Section `json:"sections"`
+		Folder   string                `json:"folder"`
+	}
+	Again struct {
+		Again bool   `json:"again"` // asks everything once more
+		After string `json:"after"` // the question that was the last one
 	}
 	ToldID struct {
 		ID string `json:"id"`
@@ -51,13 +55,17 @@ func (s *server) changed() {
 	s.work.dataChanged()
 }
 
-// interview asks what isn't answered yet.
-func (s *server) interview(context.Context, None) (Talk, error) {
+// interview asks what isn't answered yet, or everything once more.
+func (s *server) interview(_ context.Context, in Again) (Talk, error) {
 	session, err := s.session()
 	if err != nil {
 		return Talk{}, err
 	}
-	i, err := session.Interview()
+	begin := session.Interview
+	if in.Again {
+		begin = func() (*setup.Interview, error) { return session.Review(in.After) }
+	}
+	i, err := begin()
 	if err != nil {
 		return Talk{}, err
 	}
@@ -76,7 +84,7 @@ func (s *server) findings(context.Context, None) (Findings, error) {
 	}
 	out := Findings{Later: session.Postponed(), Choice: session.AskFound(len(s.env.Desk.Readers(session.Profile())) > 0)}
 	for _, w := range session.Waiting() {
-		line := FoundLine{w.ID, sentence.Capital(w.ID), w.Sentence, w.Missing != ""}
+		line := FoundLine{w.ID, setup.NameOf(w.ID), w.Sentence, w.Missing != ""}
 		if line.Missing {
 			line.Text = sentence.Of(w.Missing)
 		}

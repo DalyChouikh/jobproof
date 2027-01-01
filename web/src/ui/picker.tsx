@@ -2,7 +2,7 @@ import { useRef, useState, type KeyboardEvent } from 'react'
 import type { Matches, Option } from '../api'
 import { Icon } from './icon'
 import { takeKey } from './keys'
-import { nameOf, pickedFirst, toggled, Words, type EditorProps, type Find } from './options'
+import { pickedFirst, toggled, Words, type EditorProps, type Find } from './options'
 import { Glide, Tick } from './parts'
 
 interface Row extends Option {
@@ -67,7 +67,6 @@ export function Picker({ id, field, values, onChange, find }: EditorProps & { fi
       Escape: !!words && (() => void search('')),
     })
 
-  const chosen = all.filter(({ value }) => values.includes(value)).map(nameOf)
   return (
     <>
       <div className="finder">
@@ -105,11 +104,6 @@ export function Picker({ id, field, values, onChange, find }: EditorProps & { fi
       </ul>
       {!rows.length && (
         <p className="soft">{words ? 'Nothing matches.' : 'Nothing here yet. Type one above, then press Enter.'}</p>
-      )}
-      {many && chosen.length > 0 && (
-        <p className="soft chosen" role="status">
-          Chosen: {chosen.join(', ')}
-        </p>
       )}
     </>
   )

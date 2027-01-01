@@ -1,5 +1,5 @@
-// Package setup asks the user about themselves, one question at a time, and
-// saves an answer only after the user confirms what jobproof understood.
+// Package setup asks the user about themselves, one question at a time, and saves an
+// answer in their own words only after they confirm what jobproof understood.
 package setup
 
 import (
@@ -29,6 +29,15 @@ const (
 	File   Kind = "file"
 )
 
+// Group keeps questions together that belong to the same thing.
+type Group string
+
+const (
+	Papers Group = "Your resume"
+	Wanted Group = "The job you want"
+	You    Group = "About you"
+)
+
 type Question struct {
 	ID      string            `json:"id"`
 	Ask     string            `json:"ask"`
@@ -36,6 +45,8 @@ type Question struct {
 	Options []ask.Option      `json:"options,omitempty"`
 	Example string            `json:"example,omitempty"`
 	Fields  map[string]string `json:"fields,omitempty"`
+	Name    string            `json:"-"`
+	Group   Group             `json:"-"`
 
 	applies    func(p *profile.Profile) bool
 	newAnswer  func(q *Question, p *profile.Profile) answer
@@ -72,13 +83,22 @@ func Questions() []*Question {
 	}
 	return []*Question{
 		{
-			ID: "files", Ask: "Where is your resume?", Kind: File,
+			ID: "files", Name: "Resume files", Group: Papers,
+			Ask: "Where is your resume?", Kind: File,
 			Example:   "~/Documents/My resume.pdf",
 			Fields:    map[string]string{"paths": "full paths of the user's resume files (PDF, Word .docx, OpenDocument or text); an empty list when they have none"},
 			newAnswer: func(*Question, *profile.Profile) answer { return &files{} },
 		},
 		{
-			ID: "looking", Ask: "What are you looking for?", Kind: Choice,
+			ID: "resumes", Name: "Each resume is for", Group: Papers,
+			Ask: "Which kind of work is each resume for?", Kind: Text,
+			Example: "the first is for backend, the second for any job", applies: func(p *profile.Profile) bool { return len(p.Resumes) > 1 },
+			Fields:    map[string]string{"resumes": "list of {name, area}; area is one of " + areaIDs() + "; general means any job"},
+			newAnswer: func(_ *Question, p *profile.Profile) answer { return &resumes{have: p.Resumes} },
+		},
+		{
+			ID: "looking", Name: "Looking for", Group: Wanted,
+			Ask: "What are you looking for?", Kind: Choice,
 			Options: []ask.Option{{Value: profile.Internship, Label: "An internship"}, {Value: profile.FirstJob, Label: "A first job"}, {Value: profile.Job, Label: "A job, with experience"}, {Value: profile.Freelance, Label: "Freelance work"}},
 			fromWords: func(s string) []string {
 				for _, w := range []struct{ re, v string }{{`intern|stage|praktik|pfe`, profile.Internship}, {`freelanc|contract`, profile.Freelance}, {`first|junior|graduate`, profile.FirstJob}, {`job|work`, profile.Job}} {
@@ -91,54 +111,23 @@ func Questions() []*Question {
 			saveChoice: func(p *profile.Profile, a *choice) { p.Looking = a.Choice },
 		},
 		{
-			ID: "home", Ask: "Where do you live, and in which countries can you already work without a permit?", Kind: Text,
-			Example:   "I live in Tunisia and can work only there",
-			Fields:    map[string]string{"country": "country where the user lives", "work_in": "list of countries where they can work without a permit; use \"EU\" for EU citizens"},
-			newAnswer: func(*Question, *profile.Profile) answer { return &home{} },
-		},
-		{
-			ID: "study", Ask: "Where do you study, and in which year do you finish?", Kind: Text,
-			Example: "ISSAT Sousse in Tunisia, until 2027", applies: internship,
-			Fields:    map[string]string{"school": "name of the school", "country": "country of the school", "until": "year of graduation"},
-			newAnswer: func(_ *Question, p *profile.Profile) answer { return &study{home: p.Country} },
-		},
-		{
-			ID: "mandatory", Ask: "Does your degree require this internship?", Kind: Choice, applies: internship,
-			Options:    []ask.Option{{Value: "yes", Label: "Yes, it's mandatory"}, {Value: "no", Label: "No, it's my choice"}, {Value: "unsure", Label: "I'm not sure"}},
-			saveChoice: func(p *profile.Profile, a *choice) { p.Mandatory = a.Choice },
-		},
-		{
-			ID: "timing", Ask: "When can you start, and how long can it last?", Kind: Text,
-			Example:   "February to April 2027, for 4 to 6 months",
-			Fields:    map[string]string{"from": "first possible start month, YYYY-MM", "to": "last possible start month, YYYY-MM", "min_months": "shortest length in months, internships only", "max_months": "longest length in months, internships only"},
-			newAnswer: func(_ *Question, p *profile.Profile) answer { return &timing{needLength: internship(p)} },
-		},
-		{
-			ID: "languages", Ask: "Which languages do you speak, and how well?", Kind: Text,
-			Example:   "English B2, French B1, Arabic native",
-			Fields:    map[string]string{"languages": "list of {name, level}; level is A1, A2, B1, B2, C1, C2 or native"},
-			newAnswer: func(*Question, *profile.Profile) answer { return &tongues{} },
-		},
-		{
-			ID: "degree", Ask: "What is your highest degree? Count the one you study for.", Kind: Choice,
-			Options:    append(degrees, ask.Option{Value: noDegree, Label: "None of these"}),
-			saveChoice: func(p *profile.Profile, a *choice) { p.Degree = a.Choice },
-		},
-		{
-			ID: "areas", Ask: "Which kinds of work do you want? You can pick several.", Kind: Multi, Options: areas,
+			ID: "areas", Name: "Kinds of work", Group: Wanted,
+			Ask: "Which kinds of work do you want? You can pick several.", Kind: Multi, Options: areas,
 			fromWords: terms.FindAreas,
 			saveChoice: func(p *profile.Profile, a *choice) {
 				p.Areas, p.Rules.NeverAreas = a.Choices, without(p.Rules.NeverAreas, a.Choices)
 			},
 		},
 		{
-			ID: "places", Ask: "Where do you want to work?", Kind: Text,
+			ID: "places", Name: "Where", Group: Wanted,
+			Ask: "Where do you want to work?", Kind: Text,
 			Example:   "Germany, the rest of the EU, or remote",
 			Fields:    map[string]string{"places": "list of countries; use \"EU\" for the whole EU, \"remote\" for remote work and \"anywhere\" for any country"},
 			newAnswer: func(*Question, *profile.Profile) answer { return &places{} },
 		},
 		{
-			ID: "office", Ask: "How many days a week could you work in the office?", Kind: Choice, Options: officeDays,
+			ID: "office", Name: "Days in the office", Group: Wanted,
+			Ask: "How many days a week could you work in the office?", Kind: Choice, Options: officeDays,
 			applies:   func(p *profile.Profile) bool { return !p.PicksOnlyRemote() },
 			fromWords: officeFromWords,
 			saveChoice: func(p *profile.Profile, a *choice) {
@@ -147,40 +136,79 @@ func Questions() []*Question {
 			},
 		},
 		{
-			ID: "pay", Ask: "What is the least pay you would accept, before tax?", Kind: Text,
+			ID: "timing", Name: "When", Group: Wanted,
+			Ask: "When can you start, and how long can it last?", Kind: Text,
+			Example:   "February to April 2027, for 4 to 6 months",
+			Fields:    map[string]string{"from": "first possible start month, YYYY-MM", "to": "last possible start month, YYYY-MM", "min_months": "shortest length in months, internships only", "max_months": "longest length in months, internships only"},
+			newAnswer: func(_ *Question, p *profile.Profile) answer { return &timing{needLength: internship(p)} },
+		},
+		{
+			ID: "pay", Name: "Least pay", Group: Wanted,
+			Ask: "What is the least pay you would accept, before tax?", Kind: Text,
 			Example:   "1500 euros a month, or: any",
 			Fields:    map[string]string{"least": "the lowest amount before tax, as a number; 0 when any pay is fine", "currency": "its code, such as EUR", "per": "month, year, day or hour"},
 			newAnswer: func(*Question, *profile.Profile) answer { return &leastPay{} },
 		},
 		{
-			ID: "skills", Ask: "Which skills could you talk about in an interview?", Kind: Text,
+			ID: "never", Name: "Never show me", Group: Wanted,
+			Ask: "Is there anything you never want? For example unpaid jobs, a kind of work, or a company.", Kind: Text,
+			Example:   "unpaid jobs, security, or: nothing",
+			Fields:    map[string]string{"unpaid": "true when unpaid jobs are unwanted", "areas": "list of kinds of work to leave out; one of " + areaIDs() + ", without general", "words": "list of companies or words to warn about"},
+			newAnswer: func(_ *Question, p *profile.Profile) answer { return &never{wanted: p.Areas} },
+		},
+		{
+			ID: "home", Name: "Where you live", Group: You,
+			Ask: "Where do you live, and in which countries can you already work without a permit?", Kind: Text,
+			Example:   "I live in Tunisia and can work only there",
+			Fields:    map[string]string{"country": "country where the user lives", "work_in": "list of countries where they can work without a permit; use \"EU\" for EU citizens"},
+			newAnswer: func(*Question, *profile.Profile) answer { return &home{} },
+		},
+		{
+			ID: "study", Name: "School", Group: You,
+			Ask: "Where do you study, and in which year do you finish?", Kind: Text,
+			Example: "ISSAT Sousse in Tunisia, until 2027", applies: internship,
+			Fields:    map[string]string{"school": "name of the school", "country": "country of the school", "until": "year of graduation"},
+			newAnswer: func(_ *Question, p *profile.Profile) answer { return &study{home: p.Country} },
+		},
+		{
+			ID: "mandatory", Name: "Internship required", Group: You,
+			Ask: "Does your degree require this internship?", Kind: Choice, applies: internship,
+			Options:    []ask.Option{{Value: "yes", Label: "Yes, it's mandatory"}, {Value: "no", Label: "No, it's my choice"}, {Value: "unsure", Label: "I'm not sure"}},
+			saveChoice: func(p *profile.Profile, a *choice) { p.Mandatory = a.Choice },
+		},
+		{
+			ID: "degree", Name: "Highest degree", Group: You,
+			Ask: "What is your highest degree? Count the one you study for.", Kind: Choice,
+			Options:    append(degrees, ask.Option{Value: noDegree, Label: "None of these"}),
+			saveChoice: func(p *profile.Profile, a *choice) { p.Degree = a.Choice },
+		},
+		{
+			ID: "languages", Name: "Languages", Group: You,
+			Ask: "Which languages do you speak, and how well?", Kind: Text,
+			Example:   "English B2, French B1, Arabic native",
+			Fields:    map[string]string{"languages": "list of {name, level}; level is A1, A2, B1, B2, C1, C2 or native"},
+			newAnswer: func(*Question, *profile.Profile) answer { return &tongues{} },
+		},
+		{
+			ID: "skills", Name: "Skills", Group: You,
+			Ask: "Which skills could you talk about in an interview?", Kind: Text,
 			Example:   "Go, TypeScript, React, PostgreSQL, Docker",
 			Fields:    map[string]string{"skills": "list of skills; when the user gives a resume, list only skills that are in it"},
 			newAnswer: func(*Question, *profile.Profile) answer { return &skills{} },
 		},
 		{
-			ID: "career", Ask: "Which jobs, projects and studies can you show?", Kind: Text,
+			ID: "career", Name: "Experience", Group: You,
+			Ask: "Which jobs, projects and studies can you show?", Kind: Text,
 			Example:   "Backend intern at Northwind Labs, June to August 2026",
 			Fields:    map[string]string{"entries": "list of {kind, title, from, to, lines, file}; kind is job, project, education, certificate or other; from and to are 2026-06, 2026 or now; lines are what the user did there; file is the resume it comes from, and then title and lines must be copied from it exactly; an empty list when they have none"},
 			newAnswer: func(_ *Question, p *profile.Profile) answer { return &history{resumes: p.Resumes} },
 		},
 		{
-			ID: "links", Ask: "Which links do you show employers?", Kind: Text,
+			ID: "links", Name: "Links", Group: You,
+			Ask: "Which links do you show employers?", Kind: Text,
 			Example:   "github.com/your-name, or: none",
 			Fields:    map[string]string{"links": "list of links, such as GitHub or a portfolio; an empty list when they have none"},
 			newAnswer: func(*Question, *profile.Profile) answer { return &links{} },
-		},
-		{
-			ID: "resumes", Ask: "Which kind of work is each resume for?", Kind: Text,
-			Example: "the first is for backend, the second for any job", applies: func(p *profile.Profile) bool { return len(p.Resumes) > 1 },
-			Fields:    map[string]string{"resumes": "list of {name, area}; area is one of " + areaIDs() + "; general means any job"},
-			newAnswer: func(_ *Question, p *profile.Profile) answer { return &resumes{have: p.Resumes} },
-		},
-		{
-			ID: "never", Ask: "Is there anything you never want? For example unpaid jobs, a kind of work, or a company.", Kind: Text,
-			Example:   "unpaid jobs, security, or: nothing",
-			Fields:    map[string]string{"unpaid": "true when unpaid jobs are unwanted", "areas": "list of kinds of work to leave out; one of " + areaIDs() + ", without general", "words": "list of companies or words to warn about"},
-			newAnswer: func(_ *Question, p *profile.Profile) answer { return &never{wanted: p.Areas} },
 		},
 	}
 }
@@ -275,6 +303,11 @@ func (s *Session) done(id string) bool {
 	return slices.Contains(s.state.Done, id)
 }
 
+// Begun says that a question is answered already.
+func (s *Session) Begun() bool {
+	return slices.ContainsFunc(s.Questions(), func(q *Question) bool { return s.done(q.ID) })
+}
+
 // Next returns the first question without a confirmed answer, with its place in
 // the list. It returns nil when the setup is finished.
 func (s *Session) Next() (q *Question, step, of int) {
@@ -298,6 +331,14 @@ func question(id string) *Question {
 		}
 	}
 	return nil
+}
+
+// NameOf is how the screens call a question.
+func NameOf(id string) string {
+	if q := question(id); q != nil {
+		return q.Name
+	}
+	return id
 }
 
 func (s *Session) question(id string) (*Question, error) {
@@ -456,12 +497,15 @@ func Limits(p *profile.Profile) string {
 	return "the rules are finished for internships. For other jobs I don't check how long the contract lasts."
 }
 
-func (s *Session) Summary() [][2]string {
+// Line is one confirmed answer, as a sentence and in a few words.
+type Line struct{ ID, Sentence, Brief string }
+
+func (s *Session) Summary() []Line {
 	p := s.p
-	var out [][2]string
+	var out []Line
 	add := func(id string, ok bool, a answer) {
 		if ok {
-			out = append(out, [2]string{id, a.sentence()})
+			out = append(out, Line{id, a.sentence(), a.brief()})
 		}
 	}
 	add("files", len(p.Resumes) > 0, &files{resumes: p.Resumes})

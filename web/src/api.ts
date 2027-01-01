@@ -27,6 +27,9 @@ export type Material = (typeof materialValues)[number]
 export const openingValues = ['', 'questions', 'findings', 'again'] as const
 export type Opening = (typeof openingValues)[number]
 
+export const readinessValues = ['missing', 'signed_out', 'ready', 'untold'] as const
+export type Readiness = (typeof readinessValues)[number]
+
 export const stateValues = ['running', 'done', 'failed', 'stopped'] as const
 export type State = (typeof stateValues)[number]
 
@@ -36,6 +39,35 @@ export type Status = (typeof statusValues)[number]
 export const themeValues = ['system', 'light', 'dark'] as const
 export type Theme = (typeof themeValues)[number]
 
+export interface AIModel {
+  id: string
+  model: string
+}
+
+export interface AIProgram {
+  id: string
+  name: string
+  state: Readiness
+  says: string
+  caution: string
+  model: Model
+  askModel: Field | null
+  needs: string
+  page: string
+  steps: Step[]
+}
+
+export interface AIs {
+  use: string
+  always: boolean
+  programs: AIProgram[]
+}
+
+export interface Again {
+  again: boolean
+  after: string
+}
+
 export interface Answer {
   id: number
   values: string[]
@@ -43,6 +75,12 @@ export interface Answer {
 
 export interface Choice {
   choice: string
+}
+
+export interface Chosen {
+  id: string
+  model: string
+  always: boolean
 }
 
 export interface Code {
@@ -225,6 +263,10 @@ export interface Look {
   glass?: Material
 }
 
+export interface Looking {
+  look: boolean
+}
+
 export interface Matches {
   options: Option[]
   new: boolean
@@ -234,6 +276,13 @@ export interface Mine {
   jobs: Listed[]
   order: By
   facets: Facet[]
+}
+
+export interface Model {
+  id: string
+  name: string
+  about?: string
+  usual: boolean
 }
 
 export interface Need {
@@ -321,7 +370,7 @@ export interface Problem {
 }
 
 export interface Profile {
-  told: Told[]
+  sections: Section[]
   folder: string
 }
 
@@ -375,6 +424,12 @@ export interface SavedOrFound {
   link?: string
 }
 
+export interface Section {
+  id: string
+  name: string
+  rows: Told[]
+}
+
 export interface Site {
   name: string
   link?: string
@@ -390,13 +445,25 @@ export interface SiteVisit {
   offered: boolean
 }
 
+export interface Stage {
+  name: string
+  at: number
+  of: number
+}
+
 export interface Start {
   version: string
+  setupBegun: boolean
   setupDone: boolean
   opens: Opening
   lookingFor: string[]
   ai: Reader | null
   look: Look
+}
+
+export interface Step {
+  do: string
+  line?: string
 }
 
 export interface Talk {
@@ -406,9 +473,9 @@ export interface Talk {
   problem?: string
   said?: string
   greeting?: string
-  understood?: string
-  at?: number
-  of?: number
+  stages?: Stage[]
+  asked?: string
+  asksAI?: boolean
   found: boolean
   work?: number
   top?: Top
@@ -454,6 +521,7 @@ export interface Told {
   name: string
   ask: string
   answer: string
+  brief: string
 }
 
 export interface ToldID {
@@ -556,13 +624,16 @@ export interface Methods {
   back: [TalkID, Talk]
   talk: [TalkID, Talk]
   matching: [Typed, Matches]
-  interview: [None, Talk]
+  interview: [Again, Talk]
   findings: [None, Findings]
   unread: [None, string[]]
   settle: [Choice, Said]
   readAgain: [None, Talk]
   askToRead: [Window, Talk]
   told: [None, Profile]
+  programs: [Looking, AIs]
+  chooseAI: [Chosen, None]
+  tryAI: [AIModel, Said]
   change: [ToldID, Talk]
   folderAt: [Path, Folder]
   places: [None, Place[]]

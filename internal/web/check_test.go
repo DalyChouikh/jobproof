@@ -93,25 +93,7 @@ func TestChooseAnAIThenRead(t *testing.T) {
 	id := v.check(newJob).Job
 	v.refused("read", JobRef{ID: id}, "Choose first")
 
-	talk := get[Talk](v.visitor, "change", ToldID{"ai"})
-	if !talk.First || !slices.Equal(optionsOf(talk.Field), []string{"stand-in", "nobody"}) {
-		t.Fatalf("%+v", talk.Field)
-	}
-	answer := func(value string) { talk = get[Talk](v.visitor, "answer", Answer{talk.ID, []string{value}}) }
-	answer("stand-in")
-	answer("small-1")
-	if talk.First || !strings.Contains(talk.Field.Ask, "Small 1") || talk.Field.Hint == "" {
-		t.Fatalf("%+v", talk.Field)
-	}
-	if talk = get[Talk](v.visitor, "back", TalkID{talk.ID}); talk.Field.Picked[0] != "small-1" {
-		t.Errorf("%+v", talk.Field)
-	}
-	answer("big-2")
-	answer("asked")
-	if talk.Field != nil || talk.Said == "" {
-		t.Errorf("%+v", talk)
-	}
-	v.refused("answer", Answer{talk.ID, []string{"asked"}}, "over")
+	get[None](v.visitor, "chooseAI", Chosen{ID: "stand-in"})
 	if ai := get[Start](v.visitor, "start", None{}).AI; ai == nil || ai.Name != "Invented AI (Big 2)" || ai.Always {
 		t.Errorf("%+v", ai)
 	}

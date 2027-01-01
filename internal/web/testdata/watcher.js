@@ -6,6 +6,7 @@ window.watcher = (() => {
   const signContrast = 3
   const stillFrames = 4
   const sides = ['Top', 'Right', 'Bottom', 'Left']
+  const asks = '.sheet, .asking .page'
   const spaces = ['rowGap', 'columnGap', ...sides.map(side => `padding${side}`)]
 
   const boxOf = element => element.getBoundingClientRect()
@@ -150,6 +151,23 @@ window.watcher = (() => {
     }
   }
 
+  const scrolls = element =>
+    /auto|scroll/.test(getComputedStyle(element).overflowY) && element.scrollHeight > element.clientHeight + 1
+
+  /** A question shows its buttons without scrolling, has one scrollbar at most, and keeps everything inside. */
+  function* badlyHeld(box) {
+    const { top, bottom, left, right } = boxOf(box)
+    if (top < 0 || bottom > innerHeight + 1) yield 'leaves the window'
+    const inside = [...box.querySelectorAll('*')].filter(shown)
+    const scrollers = inside.filter(scrolls)
+    if (scrollers.length > 1) yield `${scrollers.length} scrollbars`
+    for (const ends of box.querySelectorAll('.ends')) {
+      if (boxOf(ends).bottom > bottom + 1 || scrollers.some(one => one.contains(ends))) yield 'the buttons leave the view'
+    }
+    const out = inside.find(one => boxOf(one).left < left - 1 || boxOf(one).right > right + 1)
+    if (out) yield `“${nameOf(out).slice(0, 32)}” sticks out`
+  }
+
   function* broken(element, smallest) {
     const style = getComputedStyle(element)
     for (const space of spaces) if (parseFloat(style[space]) % grid) yield `${space} ${style[space]}`
@@ -184,10 +202,7 @@ window.watcher = (() => {
       )
       if (off > 1) yield `the sign is ${off.toFixed(1)} px off the middle`
     }
-    if (element.matches('.sheet')) {
-      const { top, bottom } = boxOf(element)
-      if (top < 0 || bottom > innerHeight) yield 'leaves the window'
-    }
+    if (element.matches(asks)) yield* badlyHeld(element)
     if (element.matches('.scroll') && element.scrollWidth > element.clientWidth + 1) yield 'scrolls sideways'
   }
 
