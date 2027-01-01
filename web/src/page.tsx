@@ -8,9 +8,10 @@ import {
   type ReactNode,
   type SetStateAction,
 } from 'react'
-import type { Level, Look } from './api'
-import { levelValues } from './api'
+import type { Look } from './api'
 import { call } from './connection'
+import type { Filter } from './jobs/lists'
+import type { Tab } from './route'
 
 export interface Note {
   text: string
@@ -33,7 +34,7 @@ interface View {
   note: Note | null
   /** The keys of the jobs that are ticked; null when the user isn't choosing any. */
   picks: string[] | null
-  levels: readonly Level[]
+  filters: Partial<Record<Tab, Filter>>
 }
 
 interface Actions {
@@ -43,7 +44,7 @@ interface Actions {
   say: (note: Note | null) => void
   attempt: <T>(work: Promise<T>) => Promise<T | undefined>
   setPicks: Dispatch<SetStateAction<string[] | null>>
-  setLevels: (levels: readonly Level[]) => void
+  setFilters: Dispatch<SetStateAction<Partial<Record<Tab, Filter>>>>
 }
 
 const ViewContext = createContext<View | null>(null)
@@ -65,7 +66,7 @@ export function PageProvider({ look: saved, children }: { look: Look; children: 
   const [sheet, setSheet] = useState<OpenSheet | null>(null)
   const [note, say] = useState<Note | null>(null)
   const [picks, setPicks] = useState<string[] | null>(null)
-  const [levels, setLevels] = useState<readonly Level[]>(levelValues)
+  const [filters, setFilters] = useState<Partial<Record<Tab, Filter>>>({})
 
   const actions = useMemo<Actions>(() => {
     const attempt: Actions['attempt'] = async work => {
@@ -86,10 +87,10 @@ export function PageProvider({ look: saved, children }: { look: Look; children: 
       say,
       attempt,
       setPicks,
-      setLevels,
+      setFilters,
     }
   }, [])
-  const view = useMemo(() => ({ look, sheet, note, picks, levels }), [look, sheet, note, picks, levels])
+  const view = useMemo(() => ({ look, sheet, note, picks, filters }), [look, sheet, note, picks, filters])
   return (
     <ActionsContext value={actions}>
       <ViewContext value={view}>{children}</ViewContext>

@@ -324,13 +324,9 @@
     bottom: auto;
   }
 
-  .note {
+  .note:has(.button + *) {
     flex-wrap: wrap;
     justify-content: flex-end;
-  }
-
-  .note > span {
-    flex-basis: 200px;
   }
 }
 

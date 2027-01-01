@@ -99,6 +99,7 @@ func (s *server) methods() []method {
 		on("job", s.job),
 		on("saveOrder", s.saveOrder),
 		on("decide", s.decide),
+		on("addNote", s.addNote),
 		on("undo", s.undo),
 		on("visit", s.visit),
 		on("check", s.check),

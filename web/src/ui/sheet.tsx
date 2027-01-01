@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, type PanInfo } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { useActions, useView, type OpenSheet } from '../page'
-import { enterPart } from './focus'
+import { enterPart, useFocusBack } from './focus'
 import { quick, useNarrow } from './parts'
 
 const edge = 12
@@ -33,11 +33,12 @@ function Sheet({ title, body, from, shared }: OpenSheet) {
   const box = useRef<HTMLDivElement>(null)
   const [place] = useState(() => (narrow ? {} : placeBeside(from, !!shared)))
 
+  const before = useRef<HTMLElement>(null)
   useEffect(() => {
-    const before = document.activeElement as HTMLElement | null
+    before.current = document.activeElement as HTMLElement
     enterPart(box.current!)
-    return () => before?.focus({ preventScroll: true })
   }, [])
+  useFocusBack(box, () => before.current)
 
   const release = (_: unknown, { offset, velocity }: PanInfo) => {
     if (offset.y > farEnough || velocity.y > fastEnough) closeSheet()

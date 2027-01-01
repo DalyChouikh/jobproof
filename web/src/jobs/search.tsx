@@ -1,10 +1,10 @@
-import { levelValues, type Found, type Start } from '../api'
+import type { Found, Start } from '../api'
 import { call } from '../connection'
 import { useData, useWork } from '../data'
 import { useActions, useView } from '../page'
 import { Action } from '../ui/parts'
 import { Lead } from './lead'
-import { useList } from './lists'
+import { useFilter, useList } from './lists'
 import { Progress, SiteList } from './progress'
 import { Shelves } from './shelves'
 
@@ -51,7 +51,7 @@ const Missing = ({ found }: { found: Found }) => {
 
 export function Search() {
   const { picks } = useView()
-  const { setLevels } = useActions()
+  const { reset } = useFilter()
   const { value: start } = useData('start', {})
   const { value: found, problem } = useData('found', {})
   const { shelves, jobs } = useList()
@@ -79,7 +79,7 @@ export function Search() {
       {!running && work?.state === 'failed' && <Empty title="The search didn’t work" text={work.problem ?? ''} />}
       {best && <Lead job={best} />}
       <Shelves shelves={rest.filter(shelf => shelf.jobs.length > 0)} />
-      {!jobs.length && !running && <NothingHere found={found} onFind={find} onShowAll={() => setLevels(levelValues)} />}
+      {!jobs.length && !running && <NothingHere found={found} onFind={find} onShowAll={reset} />}
       {found && !running && <Missing found={found} />}
     </>
   )
@@ -101,13 +101,7 @@ function NothingHere({ found, onFind, onShowAll }: NothingProps) {
       </Empty>
     )
   }
-  if (found.jobs.length) {
-    return (
-      <Empty title="No job fits this filter" text="Show more verdicts to see jobs again.">
-        <Action onClick={onShowAll}>Show all jobs</Action>
-      </Empty>
-    )
-  }
+  if (found.jobs.length) return <NoneFits onShowAll={onShowAll} />
   return (
     <Empty title="Nothing new fits you right now" text={summary(found)}>
       <Action icon="find" onClick={onFind}>
@@ -116,6 +110,12 @@ function NothingHere({ found, onFind, onShowAll }: NothingProps) {
     </Empty>
   )
 }
+
+export const NoneFits = ({ onShowAll }: { onShowAll: () => void }) => (
+  <Empty title="No job fits" text="Nothing here matches what you chose.">
+    <Action onClick={onShowAll}>Show all jobs</Action>
+  </Empty>
+)
 
 export function Empty({ title, text, children }: { title: string; text: string; children?: React.ReactNode }) {
   return (

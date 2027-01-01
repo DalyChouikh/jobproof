@@ -171,7 +171,7 @@ func TestReadAfterEveryCheck(t *testing.T) {
 	v.wait(get[WorkID](v.visitor, "find", None{}).ID)
 	found := get[*Found](v.visitor, "found", None{}).Jobs
 	take := func(status Status, links ...string) {
-		get[UndoID](v.visitor, "decide", Decision{Picked: Picked{Links: links}, Status: status})
+		get[Decided](v.visitor, "decide", Decision{Picked: Picked{Links: links}, Status: status})
 	}
 	take("Skipped", found[0].Link)
 	take("To apply", found[1].Link, found[2].Link)

@@ -5,9 +5,9 @@ import { CheckButton, PastedJobs } from './jobs/check'
 import { useDecide } from './jobs/decide'
 import { Endings } from './jobs/endings'
 import { FilterSheet, useFilterCount } from './jobs/filter'
-import { keyOf, useList } from './jobs/lists'
-import { describe, Empty, Search, summary, useFind } from './jobs/search'
-import { Shelves } from './jobs/shelves'
+import { jobsIn, keyOf, useList } from './jobs/lists'
+import { Mine } from './jobs/mine'
+import { describe, Search, summary, useFind } from './jobs/search'
 import { useAskStatus } from './jobs/status'
 import { useActions, useView } from './page'
 import { Paper } from './paper/paper'
@@ -59,15 +59,13 @@ function Tabs({ inline }: { inline?: boolean }) {
 function Title() {
   const { tab } = useRoute()
   const { picks } = useView()
-  const { all } = useList()
+  const { all, jobs } = useList()
   const { value: start } = useData('start', {})
   const { value: found } = useData('found', {})
   const count = all?.length ?? 0
   const texts: Record<Tab, [string, string]> = {
-    search: found
-      ? [`${count} ${count === 1 ? 'job' : 'jobs'}`, `${describe(start)}. ${summary(found)}`]
-      : ['Search', describe(start)],
-    mine: ['My jobs', count ? `${count} saved` : ''],
+    search: found ? [jobsIn(count), `${describe(start)}. ${summary(found)}`] : ['Search', describe(start)],
+    mine: ['My jobs', count ? `${jobs.length < count ? `${jobs.length} of ` : ''}${count} saved` : ''],
     profile: ['Profile', ''],
   }
   const [title, line] = texts[tab]
@@ -95,9 +93,7 @@ function ListTools({ glass }: { glass?: boolean }) {
         icon="filter"
         layoutId="filter"
         aria-haspopup="dialog"
-        onClick={event =>
-          openSheet('Sort and filter', <FilterSheet verdictsToo={tab === 'search'} />, event.currentTarget, 'filter')
-        }
+        onClick={event => openSheet('Sort and filter', <FilterSheet />, event.currentTarget, 'filter')}
       >
         Filter
         {filters > 0 && <span className="count">{filters}</span>}
@@ -109,17 +105,6 @@ function ListTools({ glass }: { glass?: boolean }) {
       )}
     </div>
   )
-}
-
-function Mine() {
-  const { all, shelves } = useList()
-  if (!all) return null
-  if (!all.length) {
-    return (
-      <Empty title="No saved jobs yet" text="Check a job, or give one that you found a status, and it appears here." />
-    )
-  }
-  return <Shelves shelves={shelves} />
 }
 
 const screens: Record<Tab, () => React.ReactNode> = {

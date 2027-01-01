@@ -6,6 +6,7 @@ import { aboutJob, keyOf, keyOfRoute, routeTo, useList } from '../jobs/lists'
 import { useView } from '../page'
 import { go, type Route } from '../route'
 import { calm, Glass, GlassAction, Action, Glide, useNarrow } from '../ui/parts'
+import { useFocusBack } from '../ui/focus'
 import { useKeys } from '../ui/keys'
 import { JobActions } from './actions'
 import { Ad } from './ad'
@@ -63,6 +64,7 @@ export function Paper({ route }: { route: Route }) {
   const { sheet } = useView()
   const narrow = useNarrow()
   const still = useReducedMotion()
+  const paper = useRef<HTMLElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const { job, problem } = useJob(route)
   const proofs = useProofs(job, scroller)
@@ -97,9 +99,7 @@ export function Paper({ route }: { route: Route }) {
     if (job) document.title = `${job.title} – jobproof`
     return () => void (document.title = 'jobproof')
   }, [job])
-  const current = useRef(key)
-  useEffect(() => void (current.current = key), [key])
-  useEffect(() => () => rowOf(current.current)?.focus({ preventScroll: true }), [])
+  useFocusBack(paper, () => rowOf(key))
 
   const parts = job ? partsOf(job, proofs) : []
   const jumps = parts.filter(part => part.jump)
@@ -109,6 +109,7 @@ export function Paper({ route }: { route: Route }) {
       ?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' })
   return (
     <motion.main
+      ref={paper}
       className="paper"
       custom={key}
       variants={still || !rowOf(first) ? fades : grows}

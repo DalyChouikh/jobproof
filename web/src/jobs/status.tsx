@@ -4,6 +4,7 @@ import { useActions } from '../page'
 import { Icon } from '../ui/icon'
 import { Glide } from '../ui/parts'
 import { useDecide } from './decide'
+import { aboutJobs } from './lists'
 
 function StatusSheet({ now, onPick }: { now?: Status; onPick: (status: Status) => void }) {
   return (
@@ -32,7 +33,7 @@ export function useAskStatus() {
       }
       const one = jobs.length === 1
       openSheet(
-        one ? 'Status' : `Status of ${jobs.length} jobs`,
+        one ? 'Status' : `Status of ${aboutJobs(jobs)}`,
         <StatusSheet now={one ? jobs[0]!.status : undefined} onPick={pick} />,
         button,
       )

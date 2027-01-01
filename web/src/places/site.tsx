@@ -24,17 +24,17 @@ function SiteSheet({ started }: { started: Promise<WorkID> }) {
   const { closeSheet, say } = useActions()
   const work = useWork(({ id }) => id === trying)
 
-  const follow = async (started: Promise<WorkID>) => {
+  const follow = async (started: () => Promise<WorkID>) => {
     const trial = await attempt(started)
     setTrying(trial?.id)
     setAsks(!trial)
   }
-  useEffect(() => void follow(started), [])
+  useEffect(() => void follow(() => started), [])
   const start = (link: string) => {
     setTyped(link)
-    void follow(trySite(link, false))
+    void follow(() => trySite(link, false))
   }
-  const finish = async (answer: Promise<Said>) => {
+  const finish = async (answer: () => Promise<Said>) => {
     const said = await attempt(answer)
     if (!said) return
     closeSheet()
@@ -58,7 +58,7 @@ function SiteSheet({ started }: { started: Promise<WorkID> }) {
         <Busy
           title="Finding out how to look for jobs there"
           about="I read what the site allows, find its list of jobs, and open a few of them to be sure."
-          onStop={() => trying && void attempt(call('stop', { id: trying }))}
+          onStop={() => trying && void attempt(() => call('stop', { id: trying }))}
         />
       </Turn>
     )
@@ -67,8 +67,8 @@ function SiteSheet({ started }: { started: Promise<WorkID> }) {
   const answer = (value: string) => {
     if (value === 'no') closeSheet()
     else if (value === 'link') askAgain()
-    else if (value === 'never') void finish(call('neverAsk', { link: link! }))
-    else void finish(call('addSite', { work: work.id, kind: value }))
+    else if (value === 'never') void finish(() => call('neverAsk', { link: link! }))
+    else void finish(() => call('addSite', { work: work.id, kind: value }))
   }
   return (
     <Turn key="result">

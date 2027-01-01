@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import type { Dated, Job } from '../api'
+import { useAskNote } from '../jobs/note'
 import { OutLink } from '../ui/link'
+import { Action } from '../ui/parts'
 import type { Proofs } from './proofs'
 
 export interface Part {
@@ -37,6 +39,19 @@ function GoodToKnow({ job, proofs: { quotes, show } }: { job: Job; proofs: Proof
         </li>
       ))}
     </ul>
+  )
+}
+
+function History({ job }: { job: Job }) {
+  const askNote = useAskNote()
+  return (
+    <>
+      {job.notes?.split('\n').map((line, index) => (
+        <p key={index}>{line}</p>
+      ))}
+      <Days days={job.history} />
+      <Action onClick={event => askNote([job.id!], job.title, event.currentTarget)}>Add a note</Action>
+    </>
   )
 }
 
@@ -142,19 +157,7 @@ export function partsOf(job: Job, proofs: Proofs): Part[] {
         </>
       ),
     },
-    (job.history.length > 0 || !!job.notes) && {
-      id: 'history',
-      title: 'Notes and history',
-      jump: false,
-      body: (
-        <>
-          {job.notes?.split('\n').map((line, index) => (
-            <p key={index}>{line}</p>
-          ))}
-          <Days days={job.history} />
-        </>
-      ),
-    },
+    !!job.id && { id: 'history', title: 'Notes and history', jump: false, body: <History job={job} /> },
   ]
   return parts.filter(part => !!part)
 }

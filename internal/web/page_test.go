@@ -12,6 +12,7 @@ import (
 
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/emulation"
+	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
 	"github.com/chromedp/chromedp/kb"
@@ -136,6 +137,12 @@ func (w *window) key(key string) {
 	w.settle()
 }
 
+// shortcut presses a key that the page takes for itself, so it types nothing.
+func (w *window) shortcut(key string) {
+	w.t.Helper()
+	w.must(chromedp.Call(w.ctx, input.DispatchKeyEvent, input.DispatchKeyEventParams{Type: input.DispatchKeyEventTypeRawKeyDown, Key: key}))
+}
+
 func (w *window) text(selector string) string {
 	w.t.Helper()
 	return strings.TrimSpace(asked(w, chromedp.Text(chromedp.CSS(selector))))
@@ -236,6 +243,65 @@ func TestFromTheSearchToTheStatus(t *testing.T) {
 	w.press("Show")
 	if w.is("!!document.querySelector('.lead')") {
 		t.Error("jobs that were filtered out stay")
+	}
+}
+
+func TestKeepsTrackOfMyJobs(t *testing.T) {
+	t.Parallel()
+	w := openWindow(t, size{1280, 800, false})
+	w.findJobs()
+	for name, status := range map[string]string{"Backend Engineering Intern": "Applied", "Platform Engineering Intern": "To apply", "Go Developer Intern": "Interview"} {
+		w.press("Select")
+		w.press(name)
+		w.press("Status")
+		w.press(status)
+	}
+	w.press("My jobs")
+	w.expect("header p", "3 saved")
+
+	w.shortcut("/")
+	w.key("go wingtip")
+	w.expect("header p", "1 of 3 saved")
+	w.expect(".shelf", "Go Developer Intern")
+	w.key("zzz")
+	w.expect(".empty", "No job fits")
+	w.press("Show all jobs")
+	w.expect("header p", "3 saved")
+
+	w.press("Filter")
+	w.press("Applied")
+	w.press("Ask first")
+	w.press("Show 1 job")
+	w.expect("header p", "1 of 3 saved")
+	w.expect(".shelf", "Go Developer Intern")
+	w.press("Filter")
+	w.press("Reset")
+	w.key(kb.Escape)
+	w.expect("header p", "3 saved")
+
+	w.press("Go Developer Intern")
+	w.press("Interview")
+	w.press("Offer")
+	w.press("Add a note")
+	w.mayFail.Store(true)
+	w.press("Save")
+	w.expect(".sheet .trouble", "The note is empty.")
+	w.press("What do you want to remember?")
+	w.key("They call on Monday")
+	w.press("Save")
+	w.expect(".notes", "Note saved.")
+	w.expect("[data-part=history]", "They call on Monday")
+	w.expect("[data-part=history]", "Interview → Offer")
+	w.press("Undo")
+	if s := w.text("[data-part=history]"); strings.Contains(s, "Monday") || !strings.Contains(s, "Offer") {
+		t.Errorf("after taking the note back: %q", s)
+	}
+
+	w.do(chromedp.KeyEvent(kb.Escape))
+	w.shortcut("/")
+	w.key("go")
+	if !w.is("document.activeElement.value === 'go'") {
+		t.Error("the closing job takes the focus from the search")
 	}
 }
 
@@ -401,8 +467,18 @@ func TestDesignRules(t *testing.T) {
 			w.press("Status")
 			check("status")
 			w.press("To apply")
+			w.press("Add a note")
+			check("note")
+			w.key(kb.Escape)
 			w.press("My jobs")
 			check("my jobs")
+			w.press("Filter")
+			check("filter of my jobs")
+			w.key(kb.Escape)
+			w.shortcut("/")
+			w.key("nothing like this")
+			check("no job fits")
+			w.press("Show all jobs")
 			w.press("Profile")
 			check("profile")
 		})

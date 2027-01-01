@@ -42,11 +42,15 @@ export interface Dated {
   day: string
 }
 
+export interface Decided {
+  undo: number
+  ids: number[]
+}
+
 export interface Decision {
   ids: number[]
   links: string[]
   status: Status
-  note?: string
   window: string
 }
 
@@ -164,6 +168,11 @@ export interface Look {
 export interface Mine {
   jobs: Listed[]
   order: By
+}
+
+export interface NewNote {
+  ids: number[]
+  text: string
 }
 
 export interface NewSite {
@@ -332,7 +341,8 @@ export interface Methods {
   jobs: [None, Mine]
   job: [JobID, Job]
   saveOrder: [Order, None]
-  decide: [Decision, UndoID]
+  decide: [Decision, Decided]
+  addNote: [NewNote, Decided]
   undo: [UndoID, None]
   visit: [Link, None]
   check: [Visit, WorkID]
