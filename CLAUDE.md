@@ -39,6 +39,7 @@ Subjects are `type: what changed`, in the imperative, because the release change
 - **Glass is for controls, paper is for content.** Glass never lies on glass.
 - Sizes come from `web/src/style/tokens.css`: space in steps of 4, a few text sizes, one accent. Blue is for what the user can do, and yellow only marks the sentence that proves something.
 - Verdicts are the pen marks plus words, never a coloured badge.
+- A question keeps its title and its buttons in view, and has one scrollbar at most.
 - Motion answers the user: it is a spring, it can be interrupted, and with reduced motion it is a fade.
 - It works from 320 px wide, by touch, and from the keyboard alone. `TestDesignRules` measures this in a real browser, so a rule that changes is changed there too.
 - It listens only on this computer and answers only to the key of its own window.
