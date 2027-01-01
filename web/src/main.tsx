@@ -1,0 +1,46 @@
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import type { Event } from './api'
+import { App } from './app'
+import { call, enter, Gone, listen } from './connection'
+import { hearWorks, refresh } from './data'
+import { PageProvider } from './page'
+import './style/index.css'
+
+const root = createRoot(document.getElementById('root')!)
+
+function hear({ works, jobs }: Event): void {
+  hearWorks(works)
+  if (jobs) refresh('found', 'lead', 'jobs', 'job')
+  else if (works.some(work => work.kind === 'search' && work.state === 'done')) refresh('found')
+}
+
+const Message = ({ title, text }: { title: string; text: string }) => (
+  <main className="scroll">
+    <div className="sheetless empty">
+      <h1>{title}</h1>
+      <p>{text}</p>
+    </div>
+  </main>
+)
+
+try {
+  await enter()
+  const { look } = await call('start', {})
+  root.render(
+    <StrictMode>
+      <PageProvider look={look}>
+        <App />
+      </PageProvider>
+    </StrictMode>,
+  )
+  await listen(hear)
+} catch (problem) {
+  root.render(
+    problem instanceof Gone ? (
+      <Message title="jobproof has stopped" text="To open it again, run jobproof web in your terminal." />
+    ) : (
+      <Message title="This page can’t open" text={(problem as Error).message} />
+    ),
+  )
+}

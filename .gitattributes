@@ -1,2 +1,5 @@
 # The same line endings everywhere: some of these files are built into the program.
 * text=auto eol=lf
+*.woff2 binary
+# Built from web/, and in the repository so that installing jobproof needs nothing but Go.
+internal/web/page/** linguist-generated

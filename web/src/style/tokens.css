@@ -1,0 +1,87 @@
+@font-face {
+  font-family: 'Inter Variable';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@property --light {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+:root {
+  color-scheme: light dark;
+
+  --canvas: light-dark(#e6eaf6, #10152a);
+  --content: light-dark(#fff, #0a0d1c);
+  --raised: light-dark(#fff, #3b4160);
+  --under: var(--canvas);
+
+  --ink: light-dark(#10162f, #f1f3ff);
+  --soft: light-dark(#4d5470, #b3bad6);
+  --line: light-dark(#cfd5e6, #2b3254);
+  --accent: light-dark(#2036c8, #aebaff);
+  --on-accent: light-dark(#fff, #10152a);
+  --marker: light-dark(#ffe04a, #ffd60a);
+  --on-marker: #10162f;
+  --hint: color-mix(in srgb, var(--marker) 30%, var(--content));
+  --fill: color-mix(in srgb, var(--ink) 9%, transparent);
+
+  --glass: light-dark(rgb(255 255 255 / 0.42), rgb(35 43 77 / 0.6));
+  --glass-large: light-dark(rgb(255 255 255 / 0.58), rgb(35 43 77 / 0.7));
+  --glass-solid: light-dark(#fff, #232b4d);
+  --shine: light-dark(rgb(255 255 255 / 0.55), rgb(174 186 255 / 0.3));
+  --rim: light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.4));
+  --edge: light-dark(rgb(16 22 47 / 0.14), rgb(0 0 0 / 0.5));
+  --cast: light-dark(rgb(20 28 80 / 0.2), rgb(0 0 0 / 0.5));
+  --dim: light-dark(rgb(10 14 36 / 0.28), rgb(0 0 0 / 0.5));
+  --tint: saturate(1.6);
+
+  --glide: light-dark(rgb(255 255 255 / 0.52), rgb(174 186 255 / 0.09));
+  --glide-near: light-dark(#fff, rgb(174 186 255 / 0.2));
+
+  --control: 40px;
+  --segment: 32px;
+  --gap: 12px;
+  --side: 32px;
+  --out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --tint: saturate(1.5) brightness(0.72);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --tint: saturate(1.5) brightness(0.72);
+  }
+}
+
+@media (pointer: coarse), (max-width: 743px) {
+  :root {
+    --control: 48px;
+    --segment: 44px;
+  }
+}
+
+@media (max-width: 1199px) {
+  :root {
+    --side: 24px;
+  }
+}
+
+@media (max-width: 743px) {
+  :root {
+    --side: 16px;
+  }
+}

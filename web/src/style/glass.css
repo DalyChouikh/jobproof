@@ -1,0 +1,175 @@
+.glass,
+.button,
+.lead {
+  --x: 0px;
+  --y: 0px;
+  --light: 0;
+  transition: --light 0.3s;
+}
+
+.glass,
+.button {
+  background-image: radial-gradient(
+    circle 128px at var(--x) var(--y),
+    color-mix(in srgb, var(--shine) calc(var(--light) * 100%), transparent),
+    transparent
+  );
+}
+
+.glass {
+  position: relative;
+  isolation: isolate;
+  border-radius: 24px;
+  -webkit-backdrop-filter: blur(12px) var(--tint);
+  backdrop-filter: blur(12px) var(--tint);
+  box-shadow:
+    0 0 0 0.5px var(--edge),
+    0 12px 32px -8px var(--cast),
+    0 2px 6px -2px var(--cast);
+}
+
+.glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 1.5px;
+  border-radius: inherit;
+  background:
+    radial-gradient(
+      circle 88px at var(--x) var(--y),
+      color-mix(in srgb, var(--accent) calc(var(--light) * 90%), transparent),
+      transparent
+    ),
+    linear-gradient(135deg, var(--rim), transparent 38%, transparent 62%, var(--rim));
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+/* The middle is less clear than the edge, so that words on it stay readable */
+.glass::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--glass);
+  filter: blur(4px);
+}
+
+.glass.large {
+  --glass: var(--glass-large);
+  -webkit-backdrop-filter: blur(20px) var(--tint);
+  backdrop-filter: blur(20px) var(--tint);
+}
+
+.glass.large::after {
+  inset: 0;
+  filter: none;
+}
+
+.lens {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+[data-glass='solid'] .glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+[data-glass='solid'] .glass::after {
+  inset: 0;
+  background: var(--glass-solid);
+  filter: none;
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .glass.glass {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .glass.glass::after {
+    inset: 0;
+    background: var(--glass-solid);
+    filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .glass {
+    box-shadow: 0 0 0 2px var(--ink);
+  }
+}
+
+.glides {
+  position: relative;
+}
+
+.glides:is(.glass, .group),
+:is(.glass, .group) .glides {
+  --glide: light-dark(rgb(32 54 200 / 0.09), rgb(174 186 255 / 0.09));
+  --glide-near: light-dark(rgb(32 54 200 / 0.24), rgb(174 186 255 / 0.2));
+}
+
+.glide {
+  position: absolute;
+  background: radial-gradient(circle 176px at var(--x, 0) var(--y, 0), var(--glide-near), transparent), var(--glide);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--rim) 72%, transparent),
+    0 8px 20px -12px var(--cast);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.glide[data-on] {
+  opacity: 1;
+}
+
+/* The side in front moves first, so the highlight stretches on its way */
+.glide[data-on]:not([data-still]) {
+  transition:
+    opacity 0.2s,
+    left 0.3s var(--out),
+    top 0.3s var(--out),
+    right 0.18s var(--out),
+    bottom 0.18s var(--out);
+}
+
+.glide[data-on][data-way='back']:not([data-still]) {
+  transition-duration: 0.2s, 0.18s, 0.18s, 0.3s, 0.3s;
+}
+
+.lifts {
+  transition:
+    --light 0.3s,
+    translate 0.35s var(--out),
+    scale 0.35s var(--out);
+}
+
+.lifts:active:not(:disabled) {
+  --light: 1;
+}
+
+@media (hover: hover) {
+  .lifts:hover:not(:disabled) {
+    translate: calc(var(--leanx, 0) * 3px) calc(var(--leany, 0) * 2px);
+    scale: 1.04;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lifts.lifts:hover {
+    translate: none;
+    scale: none;
+  }
+
+  .glide.glide {
+    transition: none;
+  }
+}

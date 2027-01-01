@@ -2,7 +2,7 @@ package web
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"net/http"
 	"reflect"
@@ -28,7 +28,7 @@ type method struct {
 func on[In, Out any](name string, do func(context.Context, In) (Out, error)) method {
 	return method{name: name, in: reflect.TypeFor[In](), out: reflect.TypeFor[Out](), serve: func(w http.ResponseWriter, r *http.Request) {
 		var in In
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, largestInput)).Decode(&in); err != nil {
+		if err := json.UnmarshalRead(http.MaxBytesReader(w, r.Body, largestInput), &in); err != nil {
 			refuse(w, http.StatusBadRequest, errors.New("the page sent something that I can't read"))
 			return
 		}
@@ -56,7 +56,7 @@ func refuse(w http.ResponseWriter, status int, err error) {
 func answer(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
+	_ = json.MarshalWrite(w, v)
 }
 
 type (
@@ -87,10 +87,20 @@ func (s *server) methods() []method {
 	enter.open = true
 	return []method{
 		enter,
-		on("bye", s.bye),
 		on("join", s.join),
-		on("about", s.about),
+		on("bye", s.bye),
+		on("start", s.start),
 		on("stop", s.stop),
+		on("saveLook", s.saveLook),
+		on("find", s.find),
+		on("found", s.found),
+		on("lead", s.openLead),
+		on("jobs", s.jobs),
+		on("job", s.job),
+		on("saveOrder", s.saveOrder),
+		on("decide", s.decide),
+		on("undo", s.undo),
+		on("visit", s.visit),
 	}
 }
 
@@ -114,8 +124,6 @@ func (s *server) join(_ context.Context, in Program) (Link, error) {
 	}
 	return Link{s.open()}, nil
 }
-
-func (s *server) about(context.Context, None) (Program, error) { return Program{s.env.Version}, nil }
 
 func (s *server) stop(_ context.Context, in WorkID) (None, error) {
 	s.work.stop(in.ID)

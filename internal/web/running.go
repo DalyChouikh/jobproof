@@ -3,7 +3,7 @@ package web
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"net/http"
 	"os"
@@ -70,11 +70,11 @@ func joinRunning(ctx context.Context, env Env) (link string, err error) {
 	switch a.StatusCode {
 	case http.StatusOK:
 		var l Link
-		err = json.NewDecoder(a.Body).Decode(&l)
+		err = json.UnmarshalRead(a.Body, &l)
 		return l.Link, err
 	case http.StatusUnprocessableEntity:
 		var p Problem
-		if err := json.NewDecoder(a.Body).Decode(&p); err != nil {
+		if err := json.UnmarshalRead(a.Body, &p); err != nil {
 			return "", err
 		}
 		return "", errors.New(p.Error)

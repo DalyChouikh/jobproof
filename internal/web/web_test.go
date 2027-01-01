@@ -124,7 +124,7 @@ func (v *visitor) listen(window string) (next func() Event, hangUp func()) {
 
 func TestOnlyItsOwnPageGetsIn(t *testing.T) {
 	r := start(t, t.TempDir(), nil)
-	if status, _ := r.ask("about", None{}, nil); status != http.StatusUnauthorized {
+	if status, _ := r.ask("start", None{}, nil); status != http.StatusUnauthorized {
 		t.Errorf("without a key: %d", status)
 	}
 	if status, _ := r.ask("enter", Code{"a guess"}, nil); status != http.StatusUnauthorized {
@@ -134,7 +134,7 @@ func TestOnlyItsOwnPageGetsIn(t *testing.T) {
 	if status, body := r.ask("enter", Code{r.code}, nil); status != http.StatusUnauthorized {
 		t.Errorf("a code works once: %d %s", status, body)
 	}
-	if status, body := r.ask("about", None{}, nil); status != http.StatusOK || !strings.Contains(body, "1.2.3") {
+	if status, body := r.ask("start", None{}, nil); status != http.StatusOK || !strings.Contains(body, "1.2.3") {
 		t.Errorf("with the key: %d %s", status, body)
 	}
 	for name, change := range map[string]func(*http.Request){
@@ -146,11 +146,11 @@ func TestOnlyItsOwnPageGetsIn(t *testing.T) {
 		"a name that points at the computer": func(q *http.Request) { q.Host = strings.Replace(q.Host, "127.0.0.1", "rebound.example.com", 1) },
 		"an address without its port":        func(q *http.Request) { q.Host = "127.0.0.1" },
 	} {
-		if status, body := r.ask("about", None{}, change); status != http.StatusForbidden && status != http.StatusUnauthorized || strings.Contains(body, "1.2.3") {
+		if status, body := r.ask("start", None{}, change); status != http.StatusForbidden && status != http.StatusUnauthorized || strings.Contains(body, "1.2.3") {
 			t.Errorf("%s: %d %s", name, status, body)
 		}
 	}
-	if status, _ := r.ask("about", None{}, func(q *http.Request) { q.Header.Set("Origin", strings.TrimSuffix(r.home, "/")) }); status != http.StatusOK {
+	if status, _ := r.ask("start", None{}, func(q *http.Request) { q.Header.Set("Origin", strings.TrimSuffix(r.home, "/")) }); status != http.StatusOK {
 		t.Errorf("its own page: %d", status)
 	}
 }

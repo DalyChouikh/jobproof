@@ -3,9 +3,11 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	"embed"
 	"errors"
+	"fmt"
 	"io/fs"
 	"net"
 	"net/http"
@@ -41,6 +43,9 @@ type server struct {
 	life *life
 	work *workshop
 	link string // without a code nobody gets in
+
+	finds finds
+	undos undos
 }
 
 // Run serves the page until nobody needs it any more, or ctx ends. It tells the link that
@@ -107,6 +112,7 @@ func (s *server) handler() http.Handler {
 	}
 	mux := http.NewServeMux()
 	mux.Handle("GET /", http.FileServerFS(page))
+	mux.HandleFunc("GET /{$}", s.front)
 	for _, m := range s.methods() {
 		serve := http.Handler(m.serve)
 		if !m.open {
@@ -116,6 +122,20 @@ func (s *server) handler() http.Handler {
 	}
 	mux.Handle("GET /api/events", s.door.guard(http.HandlerFunc(s.events)))
 	return s.door.address(shielded(mux))
+}
+
+// front sends the page with the chosen colours in it, or a dark page would begin with a white flash.
+func (s *server) front(w http.ResponseWriter, _ *http.Request) {
+	b, err := built.ReadFile("page/index.html")
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if theme := s.look().Theme; theme != System {
+		b = bytes.Replace(b, []byte("<html "), fmt.Appendf(nil, `<html data-theme="%s" `, theme), 1)
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = w.Write(b)
 }
 
 // shielded keeps the page to what came with the program, whatever an ad has in it.

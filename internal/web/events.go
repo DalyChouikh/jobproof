@@ -1,7 +1,7 @@
 package web
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"time"
 )
@@ -14,21 +14,28 @@ func (s *server) events(w http.ResponseWriter, r *http.Request) {
 	s.life.arrive(window)
 	defer s.life.leave(window)
 	w.Header().Set("Content-Type", "application/x-ndjson")
-	line, out := json.NewEncoder(w), http.NewResponseController(w)
+	out := http.NewResponseController(w)
+	send := func(e Event) bool {
+		b, err := json.Marshal(e)
+		if err == nil {
+			_, err = w.Write(append(b, '\n'))
+		}
+		return err == nil && out.Flush() == nil
+	}
 	beat := time.NewTicker(heartbeat)
 	defer beat.Stop()
 	for version, first := int64(0), true; ; first = false {
 		news, now, changed := s.work.since(version)
 		version = now
 		if first || !news.empty() {
-			if line.Encode(news) != nil || out.Flush() != nil {
+			if !send(news) {
 				return
 			}
 		}
 		select {
 		case <-changed:
 		case <-beat.C:
-			if line.Encode(Event{}) != nil || out.Flush() != nil {
+			if !send(Event{}) {
 				return
 			}
 		case <-r.Context().Done():

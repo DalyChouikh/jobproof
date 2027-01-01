@@ -18,13 +18,19 @@ const (
 	Stopped State = "stopped"
 )
 
+type Kind string
+
+const Searching Kind = "search"
+
 const mostFinished = 20
 
 // Work is something that takes a while. It goes on when its window closes.
 type Work struct {
 	ID      int64  `json:"id"`
+	Kind    Kind   `json:"kind"`
 	State   State  `json:"state"`
-	Problem string `json:"problem,omitempty"`
+	Problem string `json:"problem,omitzero"`
+	Sites   []Site `json:"sites"` // of a search
 
 	version int64
 	stop    context.CancelFunc
@@ -105,6 +111,18 @@ func (s *workshop) jobsChanged() {
 	s.jobs = s.version
 }
 
+// running returns the work of a kind that isn't done, or 0.
+func (s *workshop) running(k Kind) int64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, w := range s.works {
+		if w.Kind == k && w.State == Running {
+			return w.ID
+		}
+	}
+	return 0
+}
+
 func (s *workshop) stop(id int64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -127,8 +145,8 @@ func (s *workshop) quit() {
 
 // Event is what a window hears about.
 type Event struct {
-	Works []Work `json:"works,omitempty"`
-	Jobs  bool   `json:"jobs,omitempty"` // the user's jobs aren't what they were
+	Works []Work `json:"works"`
+	Jobs  bool   `json:"jobs"` // the user's jobs aren't what they were
 }
 
 func (e Event) empty() bool { return len(e.Works) == 0 && !e.Jobs }

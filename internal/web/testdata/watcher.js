@@ -1,0 +1,123 @@
+// What the tests of the page know about a page: where its buttons are, when it's still, and the rules of its design.
+window.watcher = (() => {
+  const grid = 4
+  const textSizes = ['13px/16px', '15px/20px', '17px/24px', '17px/28px', '22px/28px', '28px/32px']
+  const textContrast = 4.5
+  const signContrast = 3
+  const stillFrames = 4
+  const sides = ['Top', 'Right', 'Bottom', 'Left']
+  const spaces = ['rowGap', 'columnGap', ...sides.map(side => `padding${side}`)]
+
+  const boxOf = element => element.getBoundingClientRect()
+  const shown = element => {
+    const box = boxOf(element)
+    return box.width > 1 && box.height > 1 && getComputedStyle(element).visibility !== 'hidden' && !element.closest('[inert]')
+  }
+  const all = selector => [...document.querySelectorAll(selector)].filter(shown)
+  const front = () => all('.sheet').at(-1) ?? document.querySelector('.app') ?? document.body
+
+  const frame = () => new Promise(requestAnimationFrame)
+
+  const ends = ({ effect, playState, timeline }) =>
+    playState === 'running' && timeline === document.timeline && effect.getTiming().iterations !== Infinity
+
+  /** Waits until nothing moves or fades any more. */
+  async function still() {
+    for (let before = '', same = 0; same < stillFrames; ) {
+      await frame()
+      const running = document.getAnimations().filter(ends).length
+      const moved = [...document.querySelectorAll('[style]')].map(({ style }) => style.cssText)
+      const scrolled = [...document.querySelectorAll('.scroll')].map(({ scrollTop }) => scrollTop)
+      const now = [running, document.querySelectorAll('*').length, ...moved, ...scrolled].join()
+      same = now === before && !running ? same + 1 : 0
+      before = now
+    }
+  }
+
+  const nameOf = element => element.getAttribute('aria-label') ?? element.textContent.trim()
+
+  /** Where to press a button, or why that isn't possible. */
+  async function find(name) {
+    const buttons = [...front().querySelectorAll('button, label, a')].filter(shown)
+    const button = buttons.find(one => nameOf(one) === name) ?? buttons.find(one => nameOf(one).startsWith(name))
+    if (!button) return { problem: `no button ${name}, only ${buttons.map(nameOf).join(' | ')}` }
+    button.scrollIntoView({ block: 'nearest' })
+    await frame()
+    const box = boxOf(button)
+    const at = { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+    const hit = document.elementFromPoint(at.x, at.y)
+    return button.contains(hit) ? at : { problem: `${name} lies under ${hit?.className}` }
+  }
+
+  function colour(text) {
+    const numbers = text.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0, 0]
+    const [red, green, blue, alpha = 1] = numbers
+    return text.startsWith('color(srgb') ? [red * 255, green * 255, blue * 255, alpha] : [red, green, blue, alpha]
+  }
+  const over = (top, below) => below.map((value, i) => top[i] * top[3] + value * (1 - top[3]))
+
+  function behind(element) {
+    const layers = []
+    for (let at = element; at; at = at.parentElement) {
+      layers.push(colour(getComputedStyle(at).backgroundColor))
+      if (layers.at(-1)[3] >= 0.99) break
+    }
+    return layers.reverse().reduce((below, layer) => over(layer, below), [255, 255, 255])
+  }
+
+  function contrast(front, back) {
+    const [dark, light] = [front, back]
+      .map(rgb => {
+        const [red, green, blue] = rgb.map(value => {
+          const part = value / 255
+          return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4
+        })
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+      })
+      .sort((a, b) => a - b)
+    return (light + 0.05) / (dark + 0.05)
+  }
+
+  function* broken(element, smallest) {
+    const style = getComputedStyle(element)
+    for (const space of spaces) if (parseFloat(style[space]) % grid) yield `${space} ${style[space]}`
+    const hasText = [...element.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim())
+    if (hasText) {
+      const size = `${style.fontSize}/${style.lineHeight}`
+      if (!textSizes.includes(size)) yield `text size ${size}`
+      if (element.scrollWidth > element.clientWidth + 1 && style.display !== 'inline' && style.textOverflow !== 'ellipsis') {
+        yield 'text is cut off'
+      }
+      // What is behind glass changes, and a photo of the page is needed to measure it.
+      if (!element.closest('.glass, :disabled')) {
+        const marked = element.matches('mark[data-on]')
+        const back = marked ? colour(getComputedStyle(element).backgroundImage.match(/rgb\([^)]*\)/)[0]) : behind(element)
+        const ratio = contrast(over(colour(style.color), back), back)
+        if (ratio < textContrast) yield `contrast ${ratio.toFixed(1)}`
+      }
+    }
+    if (element.matches('.mark') && !element.closest('.glass')) {
+      const ratio = contrast(colour(style.stroke), behind(element))
+      if (ratio < signContrast) yield `contrast ${ratio.toFixed(1)}`
+    }
+    if (element.matches('button, label, textarea, input:not([type=checkbox])') && !element.matches('.cite')) {
+      const { width, height } = boxOf(element)
+      if (width < smallest || height < smallest) yield `target ${Math.round(width)} × ${Math.round(height)}`
+      if (!nameOf(element)) yield 'no name'
+    }
+    if (element.matches('.scroll') && element.scrollWidth > element.clientWidth + 1) yield 'scrolls sideways'
+  }
+
+  /** Everything on the screen that breaks a rule of the design. */
+  function rules(touch) {
+    const found = new Set()
+    for (const element of all('.app, .app *')) {
+      if (element.closest('.hidden, [aria-hidden=true]') && !element.matches('.mark')) continue
+      const kind = [element.localName, ...element.classList].join('.')
+      for (const problem of broken(element, touch ? 43.5 : 31.5)) found.add(`${kind}: ${problem}`)
+    }
+    return [...found]
+  }
+
+  return { still, find, rules }
+})()
