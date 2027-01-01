@@ -29,6 +29,7 @@ export function Picker({ id, field, values, onChange, find }: EditorProps & { fi
   const [words, setWords] = useState('')
   const [matches, setMatches] = useState<Matches>()
   const [at, setAt] = useState(-1)
+  const [height, setHeight] = useState<number>()
   const list = useRef<HTMLUListElement>(null)
   const newest = useRef(0)
 
@@ -39,6 +40,7 @@ export function Picker({ id, field, values, onChange, find }: EditorProps & { fi
 
   const search = async (text: string) => {
     const turn = ++newest.current
+    if (height === undefined) setHeight(list.current!.scrollHeight)
     setWords(text)
     setAt(-1)
     const found = text.trim() ? await find(text).catch(() => undefined) : undefined
@@ -84,7 +86,17 @@ export function Picker({ id, field, values, onChange, find }: EditorProps & { fi
           onKeyDown={press}
         />
       </div>
-      <ul ref={list} id={`${id}-list`} role="listbox" aria-multiselectable={many} className="options glides long">
+      {!rows.length && (
+        <p className="soft">{words ? 'Nothing matches.' : 'Nothing here yet. Type one above, then press Enter.'}</p>
+      )}
+      <ul
+        ref={list}
+        id={`${id}-list`}
+        role="listbox"
+        aria-multiselectable={many}
+        className="options glides long"
+        style={{ flexBasis: height }}
+      >
         <Glide />
         {rows.map((row, index) => (
           <li
@@ -102,9 +114,6 @@ export function Picker({ id, field, values, onChange, find }: EditorProps & { fi
           </li>
         ))}
       </ul>
-      {!rows.length && (
-        <p className="soft">{words ? 'Nothing matches.' : 'Nothing here yet. Type one above, then press Enter.'}</p>
-      )}
     </>
   )
 }

@@ -169,10 +169,7 @@ func (i *Interview) Stages() []Stage {
 	var out []Stage
 	list := i.session.Questions()
 	here := i.place(list)
-	switch {
-	case i.found:
-		here++
-	case i.field == nil:
+	if i.field == nil && !i.found {
 		here = len(list)
 	}
 	for at, q := range list {
@@ -183,6 +180,10 @@ func (i *Interview) Stages() []Stage {
 		stage.Of++
 		if at < here {
 			stage.At++
+		}
+		if i.found && at == here {
+			stage.At++
+			stage.Of++
 		}
 	}
 	if i.AsksAI() {

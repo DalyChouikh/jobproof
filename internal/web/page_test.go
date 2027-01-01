@@ -286,6 +286,36 @@ func TestNarrowsTheListDown(t *testing.T) {
 	w.expect(".lead h2", "Full-Stack Developer Intern")
 }
 
+func TestKeepsTheButtonsInPlaceDuringASearch(t *testing.T) {
+	for _, s := range []size{{1280, 800, false}, {390, 844, true}} {
+		t.Run(s.String(), func(t *testing.T) {
+			t.Parallel()
+			w := openWindow(t, s)
+			w.press("Profile")
+			w.openPart("The job you want")
+			w.press("Where")
+			w.searchKeepsTheButtons("germ", "Germany")
+		})
+	}
+}
+
+// searchKeepsTheButtons leaves the search empty again.
+func (w *window) searchKeepsTheButtons(words, match string) {
+	w.t.Helper()
+	w.settle()
+	top := func() float64 {
+		return asked(w, chromedp.Evaluate[float64]("document.querySelector('.turn > .ends').getBoundingClientRect().top"))
+	}
+	before := top()
+	w.key(words)
+	w.expect("[role=listbox]", match)
+	w.settle()
+	if now := top(); math.Abs(now-before) > 1 {
+		w.t.Errorf("the buttons move from %.0f to %.0f", before, now)
+	}
+	w.key(kb.Escape)
+}
+
 func TestTurnsThePagesOfALongList(t *testing.T) {
 	t.Parallel()
 	env := invented(t, 0)
@@ -497,6 +527,7 @@ func TestBeginsWithTheResume(t *testing.T) {
 	w.expect(".asking [aria-current=step]", "Your resume")
 	w.giveResume()
 	w.expect(".asking h2", "Here is what I found")
+	w.expect(".asking [aria-current=step]", "Your resume")
 	w.expect(".asking .list", "You speak Arabic (native), English (C1), French (B2) and German (A2).")
 
 	w.press("Skills")
@@ -548,6 +579,7 @@ func TestGoesThroughTheSetupAgain(t *testing.T) {
 func TestFindsJobsAfterTheLastQuestion(t *testing.T) {
 	t.Parallel()
 	w := openWith(t, size{1280, 800, false}, invented(t, 0, "never"))
+	w.searchKeepsTheButtons("front", "Frontend jobs")
 	w.press("Unpaid jobs")
 	w.press("Continue")
 	w.expect(".asking h3", "Should an AI read ads too?")
