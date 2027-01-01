@@ -18,10 +18,24 @@ window.watcher = (() => {
 
   const frame = () => new Promise(requestAnimationFrame)
 
+  let awaited = 0
+  const { fetch } = window
+  window.fetch = async (path, options) => {
+    if (path.startsWith('/api/events')) return fetch(path, options)
+    awaited++
+    try {
+      const answer = await fetch(path, options)
+      await answer.clone().arrayBuffer()
+      return answer
+    } finally {
+      awaited--
+    }
+  }
+
   const ends = ({ effect, playState, timeline }) =>
     playState === 'running' && timeline === document.timeline && effect.getTiming().iterations !== Infinity
 
-  /** Waits until nothing moves or fades any more. */
+  /** Waits until every answer is there and nothing moves or fades any more. */
   async function still() {
     for (let before = '', same = 0; same < stillFrames; ) {
       await frame()
@@ -29,7 +43,7 @@ window.watcher = (() => {
       const moved = [...document.querySelectorAll('[style]')].map(({ style }) => style.cssText)
       const scrolled = [...document.querySelectorAll('.scroll')].map(({ scrollTop }) => scrollTop)
       const now = [running, document.querySelectorAll('*').length, ...moved, ...scrolled].join()
-      same = now === before && !running ? same + 1 : 0
+      same = now === before && !running && !awaited ? same + 1 : 0
       before = now
     }
   }
