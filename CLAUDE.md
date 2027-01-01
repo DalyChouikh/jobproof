@@ -46,6 +46,11 @@ Subjects are `type: what changed`, in the imperative, because the release change
 - It works from 320 px wide, by touch, and from the keyboard alone. `TestDesignRules` measures this in a real browser, so a rule that changes is changed there too.
 - It listens only on this computer and answers only to the key of its own window.
 
+## README and docs
+
+- The README stays short: what jobproof is, one film of each app, how to start. Details go to the page of their topic in `docs/`.
+- The films in `docs/media/` show invented people and jobs only. Film them again when a change makes them wrong.
+
 ## Promises to users
 
 - Code decides the verdict. An AI only reads the posting, and each claim needs an exact quote that code finds in the text.
