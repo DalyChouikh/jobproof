@@ -26,11 +26,15 @@
   --soft: light-dark(#4d5470, #b3bad6);
   --line: light-dark(#cfd5e6, #2b3254);
   --accent: light-dark(#2036c8, #aebaff);
-  --on-accent: light-dark(#fff, #10152a);
+  --deep: light-dark(#2036c8, #4257ee);
+  --on-deep: #fff;
   --marker: light-dark(#ffe04a, #ffd60a);
   --on-marker: #10162f;
   --hint: color-mix(in srgb, var(--marker) 30%, var(--content));
   --fill: color-mix(in srgb, var(--ink) 9%, transparent);
+  --thumb: color-mix(in srgb, var(--ink) 24%, transparent);
+  --clear: light-dark(rgb(255 255 255 / 0.5), rgb(174 186 255 / 0.12));
+  --gleam: light-dark(#fff, rgb(255 255 255 / 0.28));
 
   --glass: light-dark(rgb(255 255 255 / 0.42), rgb(35 43 77 / 0.6));
   --glass-large: light-dark(rgb(255 255 255 / 0.58), rgb(35 43 77 / 0.7));

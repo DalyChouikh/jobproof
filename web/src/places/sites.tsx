@@ -1,6 +1,6 @@
 import type { Place } from '../api'
 import { call } from '../connection'
-import { useData } from '../data'
+import { change, useData } from '../data'
 import { useActions } from '../page'
 import { useVisit } from '../ui/link'
 import { Action, Switch } from '../ui/parts'
@@ -9,7 +9,10 @@ import { useAddSite } from './site'
 function PlaceRow({ name, link, about, own, on }: Place) {
   const { attempt, say } = useActions()
   const visit = useVisit()
-  const turn = (on: boolean) => void attempt(call('turnPlace', { name, on }))
+  const turn = (on: boolean) => {
+    const turned = (places: Place[]) => places.map(place => (place.name === name ? { ...place, on } : place))
+    void attempt(change('places', turned, call('turnPlace', { name, on })))
+  }
   const remove = async () => {
     const said = await attempt(call('dropPlace', { name }))
     if (said) say({ ...said, actions: [{ label: 'Undo', act: () => void attempt(call('keepPlace', {})) }] })

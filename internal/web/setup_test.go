@@ -223,6 +223,15 @@ func TestTakesOnlyFilesItCanRead(t *testing.T) {
 	}
 }
 
+func TestChangesDontWaitForTheRules(t *testing.T) {
+	s := server{env: invented(t, 0), work: newWorkshop(t.Context(), newLife(func() {}))}
+	s.finds.mu.Lock() // the rules decide on the jobs
+	defer s.finds.mu.Unlock()
+	if _, err := s.turnPlace(t.Context(), PlaceTurn{PlaceName{"Arbeitnow"}, false}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestJobSites(t *testing.T) {
 	v := visit(t)
 	place := func(name string) *Place {

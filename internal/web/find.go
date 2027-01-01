@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/DalyChouikh/jobproof/internal/check"
@@ -43,40 +44,33 @@ type Found struct {
 }
 
 // finds holds the last results, because deciding on hundreds of jobs takes a while.
+// Nobody waits for that to make a change, so forget doesn't take the lock.
 type finds struct {
 	mu        sync.Mutex
 	last      *search.Result
-	forgotten int
+	decided   int64 // what forgotten was when the rules decided on last
+	forgotten atomic.Int64
 }
 
 // forget lets the rules decide on the jobs again, because the profile isn't what it was.
-func (f *finds) forget() {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.last = nil
-	f.forgotten++
-}
+func (f *finds) forget() { f.forgotten.Add(1) }
 
-// keep returns what takes the results of a search that begins now. They are decided on
-// again when the profile changed on the way.
+// keep returns what takes the results of a search that begins now.
 func (f *finds) keep() func(*search.Result) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	before := f.forgotten
+	before := f.forgotten.Load()
 	return func(r *search.Result) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		if f.last = r; f.forgotten != before {
-			f.last = nil
-		}
+		f.last, f.decided = r, before
 	}
 }
 
 // with opens the last results, also those from before jobproof was started.
 func (s *server) with(do func(*search.Result) error) error {
-	s.finds.mu.Lock()
-	defer s.finds.mu.Unlock()
-	if s.finds.last == nil {
+	f := &s.finds
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if now := f.forgotten.Load(); f.last == nil || f.decided != now {
 		x, err := search.New(s.env.Dir, s.env.Reader, s.env.Now)
 		if errors.Is(err, profile.ErrNone) { // before the setup
 			return nil
@@ -84,14 +78,16 @@ func (s *server) with(do func(*search.Result) error) error {
 		if err != nil {
 			return err
 		}
-		if s.finds.last, err = x.Last(); err != nil {
+		last, err := x.Last()
+		if err != nil {
 			return err
 		}
+		f.last, f.decided = last, now
 	}
-	if s.finds.last == nil {
+	if f.last == nil {
 		return nil
 	}
-	return do(s.finds.last)
+	return do(f.last)
 }
 
 func (s *server) lead(link string) (out check.Assessment, err error) {

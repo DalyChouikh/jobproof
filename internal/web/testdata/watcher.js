@@ -71,6 +71,16 @@ window.watcher = (() => {
     return button.contains(hit) ? at : { problem: `${name} lies under ${hit?.className || hit?.textContent}` }
   }
 
+  /** Where the first line of a button's text is, as left, top, width and height. */
+  async function words(name) {
+    const { problem, x, y } = await find(name)
+    if (problem) return { problem }
+    const button = document.elementFromPoint(x, y).closest('button, label, a, [role=option]')
+    const texts = [button, ...button.querySelectorAll('*')].filter(one => ownTexts(one).length > 0 && !one.closest('.hidden'))
+    const [[left, top, right, bottom]] = linesOf(texts[0])
+    return { left, top, width: right - left, height: bottom - top }
+  }
+
   /** Whether the keyboard has reached this button. */
   const reached = name => nameOf(document.activeElement).startsWith(name)
 
@@ -165,6 +175,18 @@ window.watcher = (() => {
       if (width < smallest || height < smallest) yield `target ${Math.round(width)} × ${Math.round(height)}`
       if (!nameOf(element)) yield 'no name'
     }
+    if (element.matches('.tick, .round')) {
+      const [outer, inner] = [element, element.querySelector('.icon') ?? element].map(boxOf)
+      const off = Math.max(
+        Math.abs(outer.left + outer.width / 2 - inner.left - inner.width / 2),
+        Math.abs(outer.top + outer.height / 2 - inner.top - inner.height / 2),
+      )
+      if (off > 1) yield `the sign is ${off.toFixed(1)} px off the middle`
+    }
+    if (element.matches('.sheet')) {
+      const { top, bottom } = boxOf(element)
+      if (top < 0 || bottom > innerHeight) yield 'leaves the window'
+    }
     if (element.matches('.scroll') && element.scrollWidth > element.clientWidth + 1) yield 'scrolls sideways'
   }
 
@@ -181,5 +203,5 @@ window.watcher = (() => {
     return [...found]
   }
 
-  return { still, reads, find, reached, rules }
+  return { still, reads, find, words, reached, rules }
 })()

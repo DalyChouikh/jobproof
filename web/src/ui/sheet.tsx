@@ -6,7 +6,7 @@ import { quick, useNarrow } from './parts'
 
 const edge = 12
 const gap = 8
-const tallest = 400
+const roomy = 480
 const topBar = 64
 const farEnough = 96
 const fastEnough = 600
@@ -20,8 +20,13 @@ function placeBeside(button: DOMRect | undefined, over: boolean) {
   const onTheRight = button.left + button.width / 2 > innerWidth / 2
   const below = over ? button.top : button.bottom + gap
   const above = over ? button.bottom : button.top - gap
+  const [roomBelow, roomAbove] = [innerHeight - below - edge, above - edge]
   const upright =
-    innerHeight - below >= tallest ? { top: below } : { bottom: above >= tallest + topBar ? innerHeight - above : edge }
+    roomBelow >= roomy
+      ? { top: below, maxHeight: roomBelow }
+      : roomAbove >= roomy
+        ? { bottom: innerHeight - above, maxHeight: roomAbove }
+        : { bottom: edge, maxHeight: innerHeight - 2 * edge }
   return onTheRight
     ? { ...upright, right: Math.max(edge, innerWidth - button.right) }
     : { ...upright, left: Math.max(edge, button.left) }

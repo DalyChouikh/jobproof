@@ -14,6 +14,8 @@ interface Entry {
   name: Read
   data: Data<unknown>
   load: () => void
+  /** How many changes the user already sees, but jobproof hasn't saved yet. */
+  unsaved: number
   watchers: Set<() => void>
 }
 
@@ -29,11 +31,13 @@ function entryOf(name: Read, input: object): Entry {
   const entry: Entry = {
     name,
     data: { loading: true },
+    unsaved: 0,
     watchers: new Set(),
     load() {
+      if (entry.unsaved) return
       const turn = ++newest
       const finish = (data: Partial<Data<unknown>>) => {
-        if (turn !== newest) return
+        if (turn !== newest || entry.unsaved) return
         entry.data = { ...entry.data, problem: undefined, ...data, loading: false }
         entry.watchers.forEach(tell => tell())
       }
@@ -68,6 +72,26 @@ export function refresh(...names: Read[]): void {
     if (names.length && !names.includes(entry.name)) continue
     if (entry.watchers.size) entry.load()
     else entries.delete(key)
+  }
+}
+
+/** Shows a change at once, and what jobproof really has when all of them are saved. */
+export async function change<M extends Read, T>(
+  name: M,
+  how: (value: Methods[M][1]) => Methods[M][1],
+  save: Promise<T>,
+): Promise<T> {
+  const entry = entryOf(name, {})
+  if (entry.data.value !== undefined) {
+    entry.data = { ...entry.data, value: how(entry.data.value as Methods[M][1]) }
+    entry.watchers.forEach(tell => tell())
+  }
+  entry.unsaved++
+  try {
+    return await save
+  } finally {
+    entry.unsaved--
+    entry.load()
   }
 }
 
