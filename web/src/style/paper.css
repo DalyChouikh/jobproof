@@ -11,10 +11,11 @@
 }
 
 .sides {
-  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--margin);
+  column-gap: 24px;
   max-width: 1040px;
   margin: 72px auto 0;
-  padding-inline-end: calc(var(--margin) + 24px);
 }
 
 .page {
@@ -95,9 +96,7 @@
 }
 
 .margin {
-  position: absolute;
-  width: var(--margin);
-  inset: 0 0 auto auto;
+  position: relative;
 }
 
 .margin .verdict {
@@ -308,7 +307,7 @@
   }
 
   .sides {
-    padding-inline-end: calc(var(--margin) + 8px);
+    column-gap: 8px;
   }
 
   .margin .verdict {
@@ -329,8 +328,8 @@
   }
 
   .sides {
+    display: block;
     margin: 0;
-    padding: 0;
   }
 
   .page {

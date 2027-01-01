@@ -103,11 +103,46 @@ window.watcher = (() => {
     return (light + 0.05) / (dark + 0.05)
   }
 
+  const ownTexts = element =>
+    [...element.childNodes].filter(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim())
+
+  /** Where the text of an element can be seen, as left, top, right and bottom of each line. */
+  function linesOf(element) {
+    const edges = ({ left, top, right, bottom }) => [left, top, right, bottom]
+    let lines = ownTexts(element).flatMap(node => {
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      return [...range.getClientRects()].map(edges)
+    })
+    for (let at = element; at && !at.matches('.scroll'); at = at.parentElement) {
+      if (getComputedStyle(at).overflow === 'visible') continue
+      const limits = edges(boxOf(at))
+      lines = lines.map(line => line.map((edge, i) => (i < 2 ? Math.max : Math.min)(edge, limits[i])))
+    }
+    return lines
+  }
+
+  const meet = (one, other) =>
+    Math.min(one[2], other[2]) - Math.max(one[0], other[0]) > grid &&
+    Math.min(one[3], other[3]) - Math.max(one[1], other[1]) > grid
+
+  function* crossed(elements) {
+    const scrolled = all('.scroll').some(({ scrollTop }) => scrollTop > 0)
+    const floats = ['.dock', '.foot', '.notes', ...(scrolled ? ['.bar'] : [])].join()
+    const texts = elements
+      .filter(element => !element.closest(floats) && colour(getComputedStyle(element).color)[3] > 0)
+      .map(element => [element, linesOf(element)])
+      .filter(([, lines]) => lines.length > 0)
+    for (const [nth, [element, lines]] of texts.entries()) {
+      const under = texts.slice(nth + 1).find(([, others]) => lines.some(line => others.some(other => meet(line, other))))
+      if (under) yield `“${element.textContent.slice(0, 32)}” lies on “${under[0].textContent.slice(0, 32)}”`
+    }
+  }
+
   function* broken(element, smallest) {
     const style = getComputedStyle(element)
     for (const space of spaces) if (parseFloat(style[space]) % grid) yield `${space} ${style[space]}`
-    const hasText = [...element.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim())
-    if (hasText) {
+    if (ownTexts(element).length > 0) {
       const size = `${style.fontSize}/${style.lineHeight}`
       if (!textSizes.includes(size)) yield `text size ${size}`
       if (element.scrollWidth > element.clientWidth + 1 && style.display !== 'inline' && style.textOverflow !== 'ellipsis') {
@@ -135,9 +170,11 @@ window.watcher = (() => {
 
   /** Everything on the screen that breaks a rule of the design. */
   function rules(touch) {
-    const found = new Set()
-    for (const element of all('.app, .app *')) {
-      if (element.closest('.hidden, [aria-hidden=true]') && !element.matches('.mark')) continue
+    const seen = all('.app, .app *').filter(
+      element => !element.closest('.hidden, [aria-hidden=true]') || element.matches('.mark'),
+    )
+    const found = new Set(crossed(seen))
+    for (const element of seen) {
       const kind = [element.localName, ...element.classList].join('.')
       for (const problem of broken(element, touch ? 43.5 : 31.5)) found.add(`${kind}: ${problem}`)
     }

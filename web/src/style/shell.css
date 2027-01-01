@@ -16,6 +16,7 @@
 }
 
 .scroll {
+  position: relative;
   height: 100%;
   padding: 0 var(--side) 96px;
   overflow: auto;
@@ -71,12 +72,18 @@
   align-items: center;
 }
 
+.bar.top > nav {
+  grid-column: 2;
+}
+
 .bar.top > .tools {
   justify-self: end;
 }
 
 .brand {
-  padding-inline-start: 12px;
+  position: absolute;
+  z-index: 2;
+  inset: 28px auto auto 24px;
   font-size: 22px;
   font-weight: 600;
   line-height: 28px;
@@ -322,7 +329,11 @@
     grid-template-columns: auto 1fr;
   }
 
-  .bar.top .brand {
+  .bar.top > nav {
+    grid-column: 1;
+  }
+
+  .brand {
     display: none;
   }
 }
