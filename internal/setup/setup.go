@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -16,6 +15,7 @@ import (
 	"time"
 
 	"github.com/DalyChouikh/jobproof/internal/ask"
+	"github.com/DalyChouikh/jobproof/internal/disk"
 	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/terms"
 )
@@ -229,7 +229,11 @@ func (s *Session) read() error {
 		return err
 	}
 	var now state
-	if b, err := os.ReadFile(s.path()); err == nil {
+	b, err := disk.Read(s.path())
+	if err != nil {
+		return err
+	}
+	if len(b) > 0 {
 		if err := json.Unmarshal(b, &now); err != nil {
 			return fmt.Errorf("setup.json can't be read, delete it to start the setup again: %w", err)
 		}
@@ -244,14 +248,11 @@ func (s *Session) read() error {
 func (s *Session) path() string { return filepath.Join(s.dir, "setup.json") }
 
 func (s *Session) write() error {
-	if err := os.MkdirAll(s.dir, 0o700); err != nil {
-		return err
-	}
 	b, err := json.MarshalIndent(s.state, "", "  ")
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(s.path(), b, 0o600)
+	return disk.Write(s.path(), b)
 }
 
 // Profile is what has been confirmed so far.

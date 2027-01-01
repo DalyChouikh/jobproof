@@ -1,6 +1,7 @@
 package profile
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -109,5 +110,27 @@ func TestSkillsKeepTheRestOfFacts(t *testing.T) {
 	want := "# Facts about me\n\nMy own words.\n\n## Skills\n\n- Go\n- C++\n\n## Projects\n\n- A thing I built\n"
 	if string(b) != want {
 		t.Errorf("\n got %q\nwant %q", b, want)
+	}
+}
+
+func TestEmptyRulesAreTheUsualOnes(t *testing.T) {
+	dir := t.TempDir()
+	if err := errors.Join(sample().Save(dir), os.WriteFile(filepath.Join(dir, "rules.yaml"), nil, 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	if p, err := Load(dir); err != nil || !reflect.DeepEqual(p.Rules, DefaultRules()) {
+		t.Errorf("got %+v, %v", p.Rules, err)
+	}
+}
+
+func TestNeverTakesALockedFileForAMissingOne(t *testing.T) {
+	for _, name := range []string{"rules.yaml", "career.yaml", "facts.md", "profile.yaml"} {
+		dir := t.TempDir()
+		if err := os.Mkdir(filepath.Join(dir, name), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Load(dir); err == nil || errors.Is(err, ErrNone) {
+			t.Errorf("%s: a later save would replace what I couldn't read, got %v", name, err)
+		}
 	}
 }

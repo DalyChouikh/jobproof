@@ -6,9 +6,10 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"net/http"
-	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/DalyChouikh/jobproof/internal/disk"
 )
 
 const (
@@ -28,17 +29,12 @@ func (s *server) remember() (forget func(), err error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(s.env.Dir, 0o700); err != nil {
-		return nil, err
-	}
-	// Without the old file first, its looser rights would stay.
-	_ = os.Remove(path)
-	if err := os.WriteFile(path, b, 0o600); err != nil {
+	if err := disk.Write(path, b); err != nil {
 		return nil, err
 	}
 	return func() {
-		if now, err := os.ReadFile(path); err == nil && bytes.Equal(now, b) {
-			_ = os.Remove(path)
+		if now, err := disk.Read(path); err == nil && bytes.Equal(now, b) {
+			_ = disk.Remove(path)
 		}
 	}, nil
 }
@@ -46,7 +42,7 @@ func (s *server) remember() (forget func(), err error) {
 // joinRunning returns no link when no jobproof is open, also when one ended without a word.
 func joinRunning(ctx context.Context, env Env) (link string, err error) {
 	var r running
-	b, err := os.ReadFile(filepath.Join(env.Dir, runningFile))
+	b, err := disk.Read(filepath.Join(env.Dir, runningFile))
 	if err != nil || json.Unmarshal(b, &r) != nil {
 		return "", nil
 	}

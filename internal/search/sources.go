@@ -2,17 +2,15 @@ package search
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
-	"io/fs"
 	"net/url"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/goccy/go-yaml"
 
+	"github.com/DalyChouikh/jobproof/internal/disk"
 	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/source"
 )
@@ -43,12 +41,12 @@ type Place struct {
 
 func LoadSources(dir string) (*Sources, error) {
 	s := &Sources{dir: dir}
-	b, err := os.ReadFile(filepath.Join(dir, sourcesFile))
-	if errors.Is(err, fs.ErrNotExist) {
-		return s, nil
-	}
+	b, err := disk.Read(filepath.Join(dir, sourcesFile))
 	if err != nil {
 		return nil, err
+	}
+	if len(b) == 0 {
+		return s, nil
 	}
 	if err := yaml.Unmarshal(profile.Clean(b), s); err != nil {
 		return nil, fmt.Errorf("%s can't be read: %w", sourcesFile, err)
@@ -64,10 +62,7 @@ func (s *Sources) save() error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(s.dir, 0o700); err != nil {
-		return err
-	}
-	return profile.WriteFile(filepath.Join(s.dir, sourcesFile), sourcesHead+string(b))
+	return disk.Write(filepath.Join(s.dir, sourcesFile), append([]byte(sourcesHead), b...))
 }
 
 func (s *Sources) On(name string) bool { return !contains(s.Off, name) }
