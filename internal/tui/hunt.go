@@ -201,7 +201,7 @@ func (h *hunt) show() {
 	lines := make([]jobLine, len(h.result.Jobs))
 	for i, a := range h.result.Jobs {
 		p := a.Posting
-		lines[i] = jobLine{p.URL, p.Title, joined(p.Company, p.Location, h.result.Age(p, h.env.Now())), p.Source, a.Verdict.Verdict, a.Score.Total}
+		lines[i] = jobLine{p.URL, p.Title, joined(p.Company, a.Verdict.Catch, p.Location, h.result.Age(p, h.env.Now())), p.Source, a.Verdict.Verdict, a.Score.Total}
 	}
 	h.list.set(lines)
 }

@@ -116,7 +116,7 @@ func (r *Result) pay(p *posting.Posting, f facts.Facts, u *profile.Profile) {
 		return
 	default:
 		r.Pay.Why = "you want at least " + u.Pay.String()
-		r.Warnings = append(r.Warnings, "It pays less than the least you want.")
+		r.unwanted("It pays less than the least you want", "")
 	}
 	r.Pay.Enough = &enough
 }

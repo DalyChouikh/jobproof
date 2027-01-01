@@ -3,6 +3,7 @@
 package verdict
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 	"time"
@@ -50,6 +51,8 @@ type Result struct {
 	Pay      *Pay     `json:"pay,omitempty"`
 	Notes    []Note   `json:"notes,omitempty"`
 	Warnings []string `json:"warnings,omitempty"`
+	// Catch is the first thing about the job that the user said they don't want.
+	Catch string `json:"-"`
 	// GoodToKnow never changes the verdict or the score.
 	GoodToKnow []facts.Extra     `json:"good_to_know,omitempty"`
 	Dropped    []reading.Dropped `json:"dropped,omitempty"`
@@ -60,6 +63,11 @@ func (r *Result) row(check string, l Level, quote, why string, a ...any) {
 }
 
 func (r *Result) note(missing, question string) { r.Notes = append(r.Notes, Note{missing, question}) }
+
+func (r *Result) unwanted(what, proof string) {
+	r.Warnings = append(r.Warnings, what+proof)
+	r.Catch = cmp.Or(r.Catch, what)
+}
 
 // Decide makes a quick check when ai is nil.
 func Decide(p *posting.Posting, f facts.Facts, ai *reading.Reading, dropped []reading.Dropped, u *profile.Profile, now time.Time) Result {
@@ -491,21 +499,19 @@ func (r *Result) warn(p *posting.Posting, f facts.Facts, ai *reading.Reading, u 
 	if ai != nil && ai.Unpaid != nil {
 		unpaid = ai.Unpaid.Quote
 	}
-	if unpaid != "" {
-		w := "It's unpaid"
-		if u.Rules.NeverUnpaid {
-			w = "It's unpaid, and you don't want unpaid jobs"
-		}
-		r.Warnings = append(r.Warnings, fmt.Sprintf("%s: %q", w, unpaid))
+	if proof := fmt.Sprintf(": %q", unpaid); unpaid != "" && u.Rules.NeverUnpaid {
+		r.unwanted("It's unpaid, and you don't want unpaid jobs", proof)
+	} else if unpaid != "" {
+		r.Warnings = append(r.Warnings, "It's unpaid"+proof)
 	}
 	for _, w := range u.Rules.Never {
 		if quote.Names(p.Company+"\n"+p.Title+"\n"+p.Text, w) {
-			r.Warnings = append(r.Warnings, fmt.Sprintf("It mentions %q, which you don't want", w))
+			r.unwanted(fmt.Sprintf("It mentions %q, which you don't want", w), "")
 		}
 	}
 	for _, area := range u.Rules.NeverAreas {
 		if terms.About(p.OwnTitle(), area) {
-			r.Warnings = append(r.Warnings, fmt.Sprintf("Its title names %s, which you don't want", terms.AreaLabel(area)))
+			r.unwanted(fmt.Sprintf("Its title names %s, which you don't want", terms.AreaLabel(area)), "")
 		}
 	}
 	for _, o := range f.OrdersToAI {

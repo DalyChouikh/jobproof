@@ -54,6 +54,7 @@ export const Row = memo(function Row({ job, mixed, picked, onOpen, onPick, onSta
     else onOpen(job)
   }
   const blocked = job.reason && job.verdict !== 'can_apply' ? `${job.reason.check}: ${job.reason.why}` : ''
+  const first = job.verdict === 'cant_apply' ? blocked : (job.catch ?? blocked)
   return (
     <motion.li className={swipes ? 'row swipes' : 'row'} exit={{ opacity: 0, height: 0 }} transition={quick}>
       {swipes && (
@@ -102,7 +103,7 @@ export const Row = memo(function Row({ job, mixed, picked, onOpen, onPick, onSta
         <span className="words">
           <b>{job.title}</b>
           <span>{whereOf(job)}</span>
-          {!mixed && blocked && <span>{blocked}</span>}
+          {!mixed && first && <span>{first}</span>}
         </span>
         <span className="numbers">
           <b>

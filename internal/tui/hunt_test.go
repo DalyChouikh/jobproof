@@ -114,6 +114,12 @@ func TestLeaveOutAKindOfWork(t *testing.T) {
 	p.misses("Backend Security Intern")
 }
 
+func TestListSaysWhatTheUserDoesNotWant(t *testing.T) {
+	p := boards(t, intern("Acme", "Duration: 6 months. This internship is unpaid."), intern("Contoso", "Duration: 6 months."))
+	p.do("n")
+	p.sees("All 2", "Acme · It's unpaid, and you don't want unpaid jobs · Remote", "Contoso · Remote, worldwide")
+}
+
 func TestHideAJob(t *testing.T) {
 	p := boards(t, intern("Acme", ""), intern("Contoso", ""), intern("Fabrikam", ""))
 	p.do("n", "down", "x")

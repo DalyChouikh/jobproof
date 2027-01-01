@@ -38,6 +38,7 @@ type (
 		Verdict  verdict.Level `json:"verdict,omitzero"`
 		Score    int           `json:"score"`
 		Reason   *verdict.Row  `json:"reason,omitempty"`
+		Catch    string        `json:"catch,omitzero"`
 		Status   Status        `json:"status,omitzero"`
 	}
 	Mine struct {
@@ -51,7 +52,7 @@ type (
 
 func leadLine(a check.Assessment, age string) Listed {
 	p := a.Posting
-	return Listed{Link: p.URL, Title: p.Title, Company: p.Company, Location: p.Location, Source: p.Source, Age: age, Verdict: a.Verdict.Verdict, Score: a.Score.Total, Reason: reasonOf(a.Verdict)}
+	return Listed{Link: p.URL, Title: p.Title, Company: p.Company, Location: p.Location, Source: p.Source, Age: age, Verdict: a.Verdict.Verdict, Score: a.Score.Total, Reason: reasonOf(a.Verdict), Catch: sentence.Of(a.Verdict.Catch)}
 }
 
 // reasonOf returns what stands in the way, or else the first sentence that proves something.

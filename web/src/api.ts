@@ -148,6 +148,7 @@ export interface Job {
   verdict?: Level
   score: number
   reason?: Row
+  catch?: string
   status?: Status
   checked: boolean
   closed: boolean
@@ -203,6 +204,7 @@ export interface Listed {
   verdict?: Level
   score: number
   reason?: Row
+  catch?: string
   status?: Status
 }
 

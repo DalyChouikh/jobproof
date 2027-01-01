@@ -22,6 +22,7 @@ import (
 	"github.com/chromedp/chromedp/kb"
 
 	"github.com/DalyChouikh/jobproof/internal/browser"
+	"github.com/DalyChouikh/jobproof/internal/pay"
 	"github.com/DalyChouikh/jobproof/internal/profile"
 )
 
@@ -478,6 +479,25 @@ func TestFindsJobsAfterTheLastQuestion(t *testing.T) {
 	w.expect(".asking h2", "I know what to look for now")
 	w.press("Find jobs")
 	w.do(chromedp.WaitVisible(chromedp.CSS(".lead")))
+}
+
+func TestLeadsWithAJobWithoutACatch(t *testing.T) {
+	t.Parallel()
+	env := invented(t, 0)
+	u, err := profile.Load(env.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Pay = &pay.Least{Amount: 1500, Currency: "EUR", Per: pay.Month}
+	if err := u.Save(env.Dir); err != nil {
+		t.Fatal(err)
+	}
+	w := openWith(t, size{1280, 800, false}, env)
+	w.findJobs()
+	if best := w.text(".lead h2"); best == "Backend Engineering Intern" {
+		t.Errorf("%s pays less than the user wants", best)
+	}
+	w.expect(".shelf", "It pays less than the least you want.")
 }
 
 func TestReadsOldResumesAgain(t *testing.T) {
