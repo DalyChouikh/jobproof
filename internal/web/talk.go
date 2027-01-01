@@ -116,15 +116,24 @@ func (t *talks) in(id int64, do func(questions) error) (Talk, error) {
 	if x == nil || x.Field() == nil {
 		return Talk{}, errOver
 	}
+	before := saves(x.questions)
 	err := do(x.questions)
 	out := t.now(id)
 	if err != nil {
 		out.Problem = sentence.Of(err.Error())
 	}
-	if out.Field == nil && out.Work == 0 {
+	if out.Field == nil && out.Work == 0 || saves(x.questions) > before {
 		x.after()
 	}
 	return out, nil
+}
+
+// saves counts the answers that questions saved on the way.
+func saves(q questions) int {
+	if i, ok := q.(*setup.Interview); ok {
+		return i.Saves()
+	}
+	return 0
 }
 
 // finish takes in what a work made, and then tells about it.

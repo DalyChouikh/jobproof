@@ -258,6 +258,7 @@
 }
 
 .sheet header {
+  position: relative;
   display: flex;
   flex: none;
   align-items: center;
@@ -297,8 +298,12 @@
   overflow: hidden;
 }
 
+.long {
+  min-height: var(--kept);
+}
+
 :is(.sheet, .asking) .long {
-  flex: 0 1 auto;
+  flex: 0 1 var(--kept, auto);
   min-height: 144px;
   padding-block: 8px 24px;
   overflow: auto;
@@ -306,10 +311,9 @@
 }
 
 .grip {
-  display: block;
-  width: 40px;
+  position: absolute;
+  inset: 8px calc(50% - 20px) auto;
   height: 4px;
-  margin: -12px auto 8px;
   border-radius: 8px;
   background: var(--soft);
 }
@@ -324,6 +328,10 @@
 
 .turn > .ends {
   padding: 8px var(--inner) 24px;
+}
+
+.ends > .apart {
+  margin-inline: -12px auto;
 }
 
 .tally {

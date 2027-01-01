@@ -204,8 +204,8 @@ func (s *Session) suggest(found []resumeFile, misread ...string) error {
 	if p.Country == "" && len(countries) == 1 {
 		want["home"] = &home{Country: countries[0]}
 	}
-	if len(p.Resumes) > 1 && !s.done("resumes") {
-		want["resumes"] = &resumes{Resumes: p.Resumes}
+	if len(p.Resumes) > 1 && !s.done(eachResume) {
+		want[eachResume] = &resumes{Resumes: p.Resumes}
 	}
 	for _, q := range Questions() {
 		if a := want[q.ID]; a != nil {

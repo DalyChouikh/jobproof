@@ -7,7 +7,7 @@ import (
 )
 
 func TestMatching(t *testing.T) {
-	f := &Field{Options: []Option{{"DE", "Germany"}, {"US", "United States"}, {"AE", "United Arab Emirates"}}, Alias: func(s string) string {
+	f := &Field{Options: []Option{{Value: "DE", Label: "Germany"}, {Value: "US", Label: "United States"}, {Value: "AE", Label: "United Arab Emirates"}}, Alias: func(s string) string {
 		if s == "usa" || s == "USA" {
 			return "US"
 		}

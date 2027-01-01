@@ -22,7 +22,7 @@ Run `jobproof setup --next --json`. It gives one question. Repeat until `"done":
 
 **When `kind` is `choice` or `multi`:** offer the options with your question tool if you have one, otherwise as a short numbered list. Send the pick; it is saved at once:
 `jobproof setup --answer looking --values '{"choice":"internship"}' --json`
-For `multi` use `{"choices":["backend","ai"]}`.
+For `multi` use `{"choices":["backend","ai"]}`. With `"add": true`, the user's own words are welcome beside the options, such as `{"choices":["backend","Robotics"]}`. Use the words that job titles use, because jobproof looks for them there.
 
 **When `kind` is `text`:** ask the question in your own message, with its example, and let the user type freely. Then:
 1. Turn their words into the `fields` of the question. Use only what they said. If something is missing, ask for it; never guess it.

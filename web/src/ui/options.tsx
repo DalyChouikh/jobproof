@@ -1,6 +1,6 @@
 import { useId } from 'react'
-import type { Field, Matches, Option } from '../api'
-import { Icon } from './icon'
+import type { Act, Field, Matches, Option } from '../api'
+import { Icon, type IconName } from './icon'
 import { Glide, Tick } from './parts'
 
 /** Finds the options of a question by any of their names. */
@@ -83,17 +83,29 @@ export function Choices({ options, many, values, onChange }: ChoicesProps) {
   )
 }
 
+const signs: Partial<Record<Act, IconName>> = { add: 'plus' }
+
 /** Choosing is the answer, so each option is a button. */
 export const Answers = ({ options, values, onChange }: ChoicesProps) => (
   <ul className="options answers glides">
     <Glide />
-    {options.map(({ value, label }) => (
-      <li key={value}>
-        <button type="button" aria-pressed={values.includes(value)} onClick={() => onChange([value])}>
-          <Words of={label} />
-          <Icon name={values.includes(value) ? 'check' : 'next'} />
-        </button>
-      </li>
-    ))}
+    {options.map(({ value, label, act }) => {
+      const sign = act && signs[act]
+      const picked = values.includes(value)
+      return (
+        <li key={value}>
+          <button
+            type="button"
+            aria-pressed={sign ? undefined : picked}
+            data-act={act}
+            onClick={() => onChange([value])}
+          >
+            {sign && <Icon name={sign} />}
+            <Words of={label} />
+            {!sign && <Icon name={picked ? 'check' : 'next'} />}
+          </button>
+        </li>
+      )
+    })}
   </ul>
 )

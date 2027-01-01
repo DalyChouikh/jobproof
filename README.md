@@ -41,7 +41,7 @@ That opens the app. It starts with your resume:
 2. Check one page with everything it found: jobs, projects, studies, degree, skills, languages and links. Change what is wrong. Nothing is saved before your yes.
 3. Answer what a resume rarely says: what you look for, when you can start, where you want to work and how many days in the office, the least pay you'd accept, where you already may work, and what you never want. You pick from lists and type only what can't be listed.
 
-No resume? Pick your skills from a list and add your projects by hand. Changed one? Press `p` for your profile and let jobproof read the files again.
+No resume? Pick your skills from a list and add your projects by hand. Press `p` for your profile to add, remove or change one resume at any time. The others stay as they are.
 
 Then press `n` to find jobs, or paste a link to one, and read the proof. For each job you also see which of your projects proves which skill, what is missing, and which of your resumes to send. The app keeps your list of jobs, with their status and history. Every key you can press is shown at the bottom.
 
@@ -99,6 +99,8 @@ All of them let programs read their jobs. EURES wants ten seconds between two qu
 **Old jobs.** A job older than 90 days is shown only when the employer's own site still had it in the last days, and it comes after the newer ones. Some companies leave an ad up for years, so an open ad doesn't always mean that they still hire. Press `b` to sort by the best match, the date or the score, here and in your own list. jobproof remembers it. The 90 days are `hide_after_days` in `rules.yaml`.
 
 **Only some of them.** Press `f` to see only the jobs in some countries, from some sites, remote or on site, posted in the last days, or above a score. It works in your own list too, where you can also pick a status. Press `esc` to see all jobs again.
+
+**Work in your own words.** The kinds of work that your resume shows come first. If yours isn't in the list, type it as a job title would say it, such as "Robotics" or "Embedded", and the search looks for that too.
 
 **Work you don't want.** Press `p`, open "Never show me" and pick a kind of work, such as security. A search then leaves out every job whose title names it. A title that lists three kinds or more stays, because it says what the company does. You can also type a company or a word there.
 

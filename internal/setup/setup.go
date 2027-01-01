@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -47,11 +48,16 @@ type Question struct {
 	Fields  map[string]string `json:"fields,omitempty"`
 	Name    string            `json:"-"`
 	Group   Group             `json:"-"`
+	Add     bool              `json:"add,omitempty"` // the user's own words are welcome, too
 
 	applies    func(p *profile.Profile) bool
 	newAnswer  func(q *Question, p *profile.Profile) answer
 	saveChoice func(p *profile.Profile, a *choice)
 	fromWords  func(string) []string
+}
+
+func (q *Question) offers(v string) bool {
+	return slices.ContainsFunc(q.Options, func(o ask.Option) bool { return o.Value == v })
 }
 
 func (q *Question) label(v string) string {
@@ -60,7 +66,7 @@ func (q *Question) label(v string) string {
 			return o.Label
 		}
 	}
-	return ""
+	return v
 }
 
 func (q *Question) start(p *profile.Profile) answer {
@@ -69,6 +75,9 @@ func (q *Question) start(p *profile.Profile) answer {
 	}
 	return &choice{q: q}
 }
+
+// eachResume is a question of its own only for an agent, and for what the files don't answer.
+const eachResume = "resumes"
 
 func internship(p *profile.Profile) bool { return p.Looking == profile.Internship }
 
@@ -83,18 +92,18 @@ func Questions() []*Question {
 	}
 	return []*Question{
 		{
-			ID: "files", Name: "Resume files", Group: Papers,
+			ID: "files", Name: "Resumes", Group: Papers,
 			Ask: "Where is your resume?", Kind: File,
 			Example:   "~/Documents/My resume.pdf",
 			Fields:    map[string]string{"paths": "full paths of the user's resume files (PDF, Word .docx, OpenDocument or text); an empty list when they have none"},
 			newAnswer: func(*Question, *profile.Profile) answer { return &files{} },
 		},
 		{
-			ID: "resumes", Name: "Each resume is for", Group: Papers,
+			ID: eachResume, Name: "Each resume is for", Group: Papers,
 			Ask: "Which kind of work is each resume for?", Kind: Text,
 			Example: "the first is for backend, the second for any job", applies: func(p *profile.Profile) bool { return len(p.Resumes) > 1 },
-			Fields:    map[string]string{"resumes": "list of {name, area}; area is one of " + areaIDs() + "; general means any job"},
-			newAnswer: func(_ *Question, p *profile.Profile) answer { return &resumes{have: p.Resumes} },
+			Fields:    map[string]string{"resumes": "list of {name, area}; area is one of " + areaIDs() + ", or a kind of work in the user's own words; general means any job"},
+			newAnswer: func(_ *Question, p *profile.Profile) answer { return &resumes{have: p.Resumes, areas: p.AllAreas()} },
 		},
 		{
 			ID: "looking", Name: "Looking for", Group: Wanted,
@@ -112,10 +121,10 @@ func Questions() []*Question {
 		},
 		{
 			ID: "areas", Name: "Kinds of work", Group: Wanted,
-			Ask: "Which kinds of work do you want? You can pick several.", Kind: Multi, Options: areas,
+			Ask: "Which kinds of work do you want? You can pick several.", Kind: Multi, Options: areas, Add: true,
 			fromWords: terms.FindAreas,
 			saveChoice: func(p *profile.Profile, a *choice) {
-				p.Areas, p.Rules.NeverAreas = a.Choices, without(p.Rules.NeverAreas, a.Choices)
+				p.Areas, p.Rules.NeverAreas, p.Rules.Never = a.Choices, without(p.Rules.NeverAreas, a.Choices), without(p.Rules.Never, a.Choices)
 			},
 		},
 		{
@@ -419,22 +428,40 @@ func (s *Session) wait(id string, a answer) error {
 func (s *Session) keep(q *Question, a answer) error {
 	read, fromFiles := a.(*files)
 	if fromFiles {
-		read.interpret(s.now)
+		var others []profile.Resume
+		if read.beside {
+			others = s.p.Resumes
+		}
+		read.interpret(s.now, others...)
 	}
+	changed, shelved := a.(*arranged)
 	a.save(s.p)
 	if err := s.p.Save(s.dir); err != nil {
 		return err
 	}
 	s.drop(q.ID)
-	if !s.done(q.ID) {
-		s.state.Done = append(s.state.Done, q.ID)
-	}
+	s.finish(q.ID)
 	if fromFiles {
 		if err := s.suggest(read.found); err != nil {
 			return err
 		}
 	}
+	if shelved {
+		s.drop(eachResume)
+		if changed.area == "" && filepath.Dir(changed.key) == CopiesIn(s.dir) {
+			_ = os.Remove(changed.key)
+		}
+	}
+	if shelved || fromFiles && read.beside {
+		s.finish(eachResume)
+	}
 	return s.write()
+}
+
+func (s *Session) finish(id string) {
+	if !s.done(id) {
+		s.state.Done = append(s.state.Done, id)
+	}
 }
 
 func (s *Session) drop(id string) {
@@ -531,7 +558,7 @@ func (s *Session) Summary() []Line {
 	add("skills", len(p.Skills) > 0, &skills{p.Skills})
 	add("career", len(p.Career) > 0, &history{Entries: p.Career})
 	add("links", len(p.Links) > 0, &links{p.Links})
-	add("resumes", len(p.Resumes) > 1, &resumes{Resumes: p.Resumes})
+	add(eachResume, len(p.Resumes) > 1, &resumes{Resumes: p.Resumes})
 	add("never", p.Rules.NeverUnpaid || len(p.Rules.Never)+len(p.Rules.NeverAreas) > 0, &never{Unpaid: p.Rules.NeverUnpaid, Words: p.Rules.Never, Areas: p.Rules.NeverAreas})
 	return out
 }

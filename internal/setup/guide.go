@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/DalyChouikh/jobproof/internal/ask"
+	"github.com/DalyChouikh/jobproof/internal/career"
 	"github.com/DalyChouikh/jobproof/internal/place"
 	"github.com/DalyChouikh/jobproof/internal/profile"
 	"github.com/DalyChouikh/jobproof/internal/terms"
@@ -29,6 +30,7 @@ const (
 type plan struct {
 	field  func(got [][]string) *ask.Field // nil after the last one
 	answer func(got [][]string) answer
+	stays  func(got [][]string) bool // the question comes again with what was saved
 }
 
 // Guide walks through the fields of one question. Nothing is saved until Save.
@@ -37,6 +39,8 @@ type Guide struct {
 	plan     plan
 	got      [][]string
 	earlier  [][]string // what was picked before going back
+	read     bool       // the answer was read from files
+	same     bool       // the answer changed nothing
 }
 
 // Guide starts a question, answered already or not, with the saved answer picked.
@@ -110,8 +114,13 @@ func (s *Session) Save(g *Guide) error {
 	if err := s.read(); err != nil {
 		return err
 	}
+	_, g.read = a.(*files)
+	_, g.same = a.(*sameFiles)
 	return s.keep(g.question, a)
 }
+
+// Stays says that the user isn't done with the question once its answer is saved.
+func (g *Guide) Stays() bool { return g.plan.stays != nil && g.plan.stays(g.got) }
 
 func planOf(q *Question, p *profile.Profile, now time.Time) plan {
 	switch q.ID {
@@ -135,8 +144,10 @@ func planOf(q *Question, p *profile.Profile, now time.Time) plan {
 		return historyPlan(p, now)
 	case "links":
 		return linksPlan(p)
-	case "resumes":
-		return resumesPlan(p)
+	case eachResume:
+		return shelfPlan(p, false)
+	case "areas":
+		return areasPlan(q, p)
 	case "never":
 		return neverPlan(p)
 	}
@@ -161,19 +172,50 @@ func filled(values ...string) []string {
 }
 
 func choicePlan(q *Question, p *profile.Profile) plan {
-	saved := map[string][]string{"looking": filled(p.Looking), "mandatory": filled(p.Mandatory), "areas": p.Areas, "degree": filled(p.Degree), "office": {strconv.Itoa(profile.AnyOfficeDays)}}
+	saved := map[string][]string{"looking": filled(p.Looking), "mandatory": filled(p.Mandatory), "degree": filled(p.Degree), "office": {strconv.Itoa(profile.AnyOfficeDays)}}
 	if p.Office != nil {
 		saved["office"] = []string{strconv.Itoa(*p.Office)}
 	}
 	return plan{
-		field: only(&ask.Field{Ask: q.Ask, Options: q.Options, Many: q.Kind == Multi, Picked: saved[q.ID]}),
-		answer: func(got [][]string) answer {
-			if q.Kind == Multi {
-				return &choice{q: q, Choices: got[0]}
-			}
-			return &choice{q: q, Choice: got[0][0]}
-		},
+		field:  only(&ask.Field{Ask: q.Ask, Options: q.Options, Picked: saved[q.ID]}),
+		answer: func(got [][]string) answer { return &choice{q: q, Choice: got[0][0]} },
 	}
+}
+
+// areasPlan puts the kinds of work first that the user has shown already.
+func areasPlan(q *Question, p *profile.Profile) plan {
+	shown := shownAreas(p)
+	var first, others []ask.Option
+	for _, o := range q.Options {
+		if slices.Contains(shown, o.Value) {
+			o.Label += "  In your resume"
+			first = append(first, o)
+		} else {
+			others = append(others, o)
+		}
+	}
+	return plan{
+		field: only(&ask.Field{
+			Ask: q.Ask, Hint: "For your own, use the words of a job title.",
+			Options: slices.Concat(first, others), Many: true, Add: true, Picked: p.Areas, Alias: terms.AreaNamed,
+		}),
+		answer: func(got [][]string) answer { return &choice{q: q, Choices: slices.Clone(got[0])} },
+	}
+}
+
+// shownAreas are the kinds of work that the titles of the user's jobs and projects name,
+// or that they have a resume for.
+func shownAreas(p *profile.Profile) []string {
+	var out []string
+	for _, r := range p.Resumes {
+		out = union(out, []string{r.Area})
+	}
+	for _, e := range p.Career {
+		if e.Kind == career.Job || e.Kind == career.Project {
+			out = union(out, terms.AreasIn(e.Title))
+		}
+	}
+	return without(out, []string{generalArea})
 }
 
 func countries(first ...ask.Option) []ask.Option {
@@ -349,7 +391,7 @@ func skillsPlan(p *profile.Profile) plan {
 func neverPlan(p *profile.Profile) plan {
 	options := []ask.Option{{Value: unpaidJobs, Label: "Unpaid jobs"}}
 	for _, a := range terms.Areas {
-		if a.ID != generalArea {
+		if a.ID != generalArea && !slices.Contains(p.Areas, a.ID) {
 			options = append(options, ask.Option{Value: areaPrefix + a.ID, Label: a.Label + " jobs"})
 		}
 	}
@@ -371,10 +413,13 @@ func neverPlan(p *profile.Profile) plan {
 			a := &never{wanted: p.Areas}
 			for _, v := range got[0] {
 				area, isArea := strings.CutPrefix(v, areaPrefix)
+				if !isArea {
+					area = terms.AreaNamed(v)
+				}
 				switch {
 				case v == unpaidJobs:
 					a.Unpaid = true
-				case isArea:
+				case isArea || slices.Contains(p.Areas, area):
 					a.Areas = append(a.Areas, area)
 				default:
 					a.Words = append(a.Words, v)

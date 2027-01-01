@@ -141,9 +141,11 @@ func TestSeveralResumes(t *testing.T) {
 	if w := waiting(s)["resumes"]; !strings.HasPrefix(w.Sentence, "You send Sami_Backend_CV.txt for Backend, CV.txt for any job and ") {
 		t.Errorf("%+v", w)
 	}
-	g := walk(t, s, "resumes", []string{"ai"}, []string{"general"}, []string{"cloud"})
-	if err := s.Save(g); err != nil {
-		t.Fatal(err)
+	i := change(t, s, eachResume)
+	asks(t, i, "Which kind of work is each resume for?")
+	take(t, i, r[0].Path, "ai", r[2].Path, "cloud", done)
+	if _, waits := waiting(s)["resumes"]; waits || i.Field() != nil {
+		t.Errorf("%+v", i.Field())
 	}
 	if r := s.Profile().Resumes; r[0].Area != "ai" || r[0].Path == "" || r[2].Area != "cloud" {
 		t.Errorf("%+v", r)

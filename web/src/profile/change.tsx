@@ -18,7 +18,7 @@ export function useChange() {
     const end = ({ said, found }: Talk) => {
       closeSheet()
       if (found) return go({ ...routeNow(), setup: 'findings' })
-      say({ text: said! })
+      if (said) say({ text: said })
     }
     openSheet(title, <TalkTurns first={talk} onEnd={end} />)
   }

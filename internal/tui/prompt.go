@@ -288,6 +288,9 @@ func (p *prompt) options(width, height int) string {
 		} else {
 			o := p.rows[i]
 			label = o.Label
+			if o.Act == ask.Adds {
+				label = "+ " + label
+			}
 			if p.field.Many {
 				box := "[ ] "
 				if slices.Contains(p.picked, o.Value) {
