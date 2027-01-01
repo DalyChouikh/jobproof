@@ -1,5 +1,6 @@
 .paper {
-  --margin: 312px;
+  --wide: 1104px;
+  --margin: 376px;
   --inner: 48px;
   z-index: 4;
   background: var(--canvas);
@@ -18,6 +19,10 @@
   margin: 72px auto 0;
 }
 
+.text {
+  --margin: 312px;
+}
+
 .page {
   --under: var(--content);
   padding: 48px var(--inner);
@@ -31,15 +36,145 @@
   color: var(--soft);
 }
 
+.head {
+  max-width: var(--wide);
+  margin: 64px auto 0;
+  padding-block: 24px;
+}
+
+.head p {
+  margin-top: 4px;
+  color: var(--soft);
+}
+
+.job {
+  display: grid;
+  grid-template-columns: var(--margin) minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+  max-width: var(--wide);
+  margin-inline: auto;
+}
+
+/* Room for the shadows and the focus rings, which the scrolling would cut off */
+.job > aside {
+  position: sticky;
+  top: 64px;
+  max-height: calc(100dvh - 72px);
+  margin: -8px -8px 0;
+  padding: 8px 8px 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.job > .page {
+  min-height: 320px;
+  animation: arrive 0.2s var(--out);
+}
+
+.result {
+  display: grid;
+  gap: 16px;
+}
+
+.grade {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.grade h3 {
+  flex: 1;
+  text-wrap: balance;
+}
+
+.score {
+  display: flex;
+  gap: 4px;
+  align-items: baseline;
+  border-radius: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.score b {
+  color: var(--accent);
+  font-size: 48px;
+  line-height: 48px;
+  letter-spacing: -0.04em;
+}
+
+.score span {
+  color: var(--soft);
+}
+
+.result .tools {
+  flex-wrap: wrap;
+}
+
+.full {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  align-items: center;
+}
+
+.full > span {
+  color: var(--soft);
+}
+
+.full .bare {
+  height: var(--segment);
+  padding: 0 8px;
+  margin-inline: -8px;
+  color: var(--accent);
+}
+
+.checks {
+  margin: -8px;
+}
+
 .ad {
-  padding-top: 32px;
-  font-size: 17px;
-  line-height: 28px;
+  max-width: 600px;
+  line-height: 24px;
   overflow-wrap: anywhere;
 }
 
+.questions {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 24px;
+  padding-inline-start: 24px;
+  font-size: 17px;
+  line-height: 24px;
+}
+
+.questions ::marker {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: 152px minmax(0, 1fr);
+  gap: 32px 24px;
+  overflow-wrap: anywhere;
+}
+
+.details h4 {
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.details .button {
+  margin-top: 16px;
+}
+
 .ad h4 {
-  padding: 16px 0 4px;
+  padding: 16px 0 8px;
+}
+
+.ad > :first-child {
+  padding-top: 0;
 }
 
 .ad p {
@@ -58,7 +193,7 @@
 .ad li::before {
   content: '';
   position: absolute;
-  top: 12px;
+  top: 10px;
   left: 4px;
   width: 4px;
   height: 4px;
@@ -78,21 +213,6 @@
 
 .verdict p {
   color: var(--soft);
-}
-
-.full,
-.sides .busy,
-.foot .busy {
-  padding: 8px;
-}
-
-.full {
-  display: grid;
-  gap: 8px;
-}
-
-.full .tools {
-  flex-wrap: wrap;
 }
 
 .margin {
@@ -130,20 +250,6 @@
 
 .check .words > span {
   white-space: normal;
-}
-
-.jumps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 4px;
-  padding: 0 8px 8px 20px;
-}
-
-.jumps .bare {
-  height: var(--segment);
-  padding: 0 8px;
-  margin-inline-start: -8px;
-  color: var(--accent);
 }
 
 .more {
@@ -186,6 +292,10 @@
   overflow-wrap: anywhere;
 }
 
+.facts.across {
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+}
+
 .cite {
   overflow-wrap: anywhere;
 }
@@ -193,6 +303,11 @@
 .cite mark {
   margin: 0;
   background-color: var(--hint);
+}
+
+.parts + .facts,
+.facts + .button {
+  margin-top: 24px;
 }
 
 .parts li {
@@ -235,75 +350,57 @@
   background: var(--accent);
 }
 
-.foot {
-  position: absolute;
-  z-index: 3;
-  inset: auto 16px 16px;
-}
-
-.proofs {
-  padding: 8px;
-  border-radius: 32px;
-}
-
-.fold {
-  overflow: hidden;
-}
-
-.fold .inner {
-  max-height: min(560px, calc(100dvh - 264px));
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-}
-
-.fold .verdict {
-  padding: 16px 12px 8px;
-}
-
-.fold .tools {
-  flex-wrap: wrap;
-  padding: 8px;
-}
-
-.fold .tools > * {
-  flex: 1 0 auto;
-}
-
-.summary {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  width: 100%;
-  height: 48px;
-  padding: 0 12px;
-  touch-action: none;
-}
-
-.summary b {
-  flex: 1;
-}
-
-.summary span {
-  color: var(--soft);
-}
-
 .steps {
   display: flex;
   gap: 4px;
   align-items: center;
+  padding: 4px;
+  border-radius: 32px;
   font-variant-numeric: tabular-nums;
 }
 
 .steps > span {
   flex: 1;
+  padding-inline: 8px;
   text-align: center;
+}
+
+.paper .dock {
+  flex-direction: column;
+  align-items: center;
+}
+
+.paper .dock .tabs button {
+  flex-direction: row;
+  gap: 4px;
+  width: auto;
+  min-width: 56px;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+
+.paper > .scroll {
+  scrollbar-gutter: stable;
 }
 
 @media (max-width: 1199px) {
   .paper {
+    --margin: 312px;
+    --inner: 32px;
+  }
+
+  .result .tools > * {
+    flex: 1 1 auto;
+    padding-inline: 12px;
+  }
+
+  .text {
     --margin: 224px;
     --inner: 24px;
+  }
+
+  .job {
+    gap: 24px;
   }
 
   .sides {
@@ -316,10 +413,6 @@
     align-items: flex-start;
     padding-top: 24px;
   }
-
-  .jumps {
-    padding-inline-start: 8px;
-  }
 }
 
 @media (max-width: 743px) {
@@ -327,6 +420,16 @@
     --canvas: var(--content);
   }
 
+  .head {
+    padding-block: 8px 16px;
+  }
+
+  .head h2 {
+    font-size: 22px;
+    line-height: 28px;
+  }
+
+  .job,
   .sides {
     display: block;
     margin: 0;
@@ -338,6 +441,23 @@
     box-shadow: none;
   }
 
+  .job > .page {
+    padding: 0;
+  }
+
+  .job .parts {
+    margin-top: 32px;
+  }
+
+  .details {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .details > :not(h4) {
+    padding-bottom: 20px;
+  }
+
   .more {
     columns: 1;
   }
@@ -346,5 +466,11 @@
     margin-inline: -8px;
     padding: 16px;
     background: color-mix(in srgb, var(--accent) 7%, var(--content));
+  }
+}
+
+@media (max-width: 359px) {
+  .grade {
+    gap: 8px;
   }
 }

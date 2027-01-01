@@ -77,7 +77,7 @@ func (p *preparer) works() Work {
 func (p *preparer) needs() map[string]Need {
 	p.t.Helper()
 	out := map[string]Need{}
-	for _, n := range get[[]Need](p.visitor, "needs", JobID{p.job}) {
+	for _, n := range get[[]Need](p.visitor, "needs", SavedOrFound{ID: p.job}) {
 		out[n.Name] = n
 	}
 	return out
@@ -246,9 +246,12 @@ func TestPrepareAFoundJob(t *testing.T) {
 	v := visit(t)
 	v.wait(get[WorkID](v.visitor, "find", None{}).ID)
 	link := get[*Found](v.visitor, "found", None{}).Jobs[0].Link
+	before := get[[]Need](v.visitor, "needs", SavedOrFound{Link: link})
 	id := get[JobID](v.visitor, "prepareLead", Link{link}).ID
-	if needs := get[[]Need](v.visitor, "needs", JobID{id}); len(needs) == 0 || needs[0].Make != TheResume {
-		t.Errorf("%+v", needs)
+	for _, in := range []SavedOrFound{{ID: id}, {Link: link}} {
+		if after := get[[]Need](v.visitor, "needs", in); len(before) < 4 || before[0].Make != TheResume || !slices.Equal(before, after) {
+			t.Errorf("%+v: %+v, then %+v", in, before, after)
+		}
 	}
 	v.refused("prepare", Wanted{TextID: TextID{Job: id}, Make: "novel"}, "can't write")
 	v.refused("prepare", Wanted{TextID: TextID{Job: id}, Make: TheFiles}, "can't write")

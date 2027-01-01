@@ -114,9 +114,24 @@ func (d *Desk) Open(job int64) (*Case, error) {
 	if c.OwnLetter, err = own(st, job, letterFile); err != nil {
 		return nil, err
 	}
+	c.look()
+	return c, nil
+}
+
+// Preview is the case of a job that isn't saved yet.
+func (d *Desk) Preview(a check.Assessment) (*Case, error) {
+	p, err := profile.Load(d.Dir)
+	if err != nil {
+		return nil, err
+	}
+	c := &Case{Assessment: a, Profile: p, Job: &store.Job{Status: store.ToApply}, now: d.Now()}
+	c.look()
+	return c, nil
+}
+
+func (c *Case) look() {
 	c.Need = c.need()
 	c.Suggestions = c.suggest()
-	return c, nil
 }
 
 func pieceOf(t store.Text) Piece {

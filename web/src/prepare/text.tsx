@@ -22,12 +22,12 @@ import { useWritten } from './written'
 
 function partsOf({ mayAsk, tips, proofs, by }: Text): Part[] {
   const parts: (Part | false)[] = [
-    !!mayAsk && { id: 'ready', title: 'Be ready for this', jump: false, body: <p>{mayAsk}</p> },
-    tips.length > 0 && { id: 'tips', title: 'What the guides say', jump: false, body: <Tips tips={tips} /> },
+    !!mayAsk && { id: 'ready', title: 'Be ready for this', body: <p>{mayAsk}</p> },
+    tips.length > 0 && { id: 'tips', title: 'What the guides say', body: <Tips tips={tips} /> },
     proofs.length > 0 && {
       id: 'proofs',
       title: 'Where each sentence comes from',
-      jump: false,
+
       body: <Proofs by={by} proofs={proofs} />,
     },
   ]

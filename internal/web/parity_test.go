@@ -33,7 +33,7 @@ var onThePage = map[string]string{
 	"on or off":                "Look in ",
 	"open its page":            "Open the ad",
 	"remove":                   "Remove",
-	"resume and texts":         "For your application",
+	"resume and texts":         "Apply",
 	"save and check":           "Each change is saved and checked.",
 	"search":                   "Search your jobs",
 	"search again":             "Search again",

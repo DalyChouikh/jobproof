@@ -75,7 +75,8 @@
   grid-column: 2;
 }
 
-.bar.top > .tools {
+.bar.top > :is(.tools, .pair) {
+  grid-column: -2;
   justify-self: end;
 }
 
@@ -129,6 +130,17 @@
 
 .tabs [aria-current] {
   font-weight: 600;
+}
+
+.tabs small {
+  color: var(--soft);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+}
+
+.tabs.inline button:not(:has(.icon)) {
+  padding-inline: 16px;
 }
 
 .tabs.inline {
@@ -333,11 +345,11 @@
 }
 
 @media (max-width: 1199px) {
-  .bar.top {
+  .home .bar.top {
     grid-template-columns: auto 1fr;
   }
 
-  .bar.top > nav {
+  .home .bar.top > nav {
     grid-column: 1;
   }
 
@@ -376,11 +388,6 @@
 
   .notes {
     bottom: 96px;
-  }
-
-  .app:has(.foot) .notes {
-    top: 72px;
-    bottom: auto;
   }
 
   .note:has(.button + *) {

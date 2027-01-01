@@ -1,7 +1,7 @@
 // What the tests of the page know about a page: where its buttons are, when it's still, and the rules of its design.
 window.watcher = (() => {
   const grid = 4
-  const textSizes = ['13px/16px', '15px/20px', '17px/24px', '17px/28px', '22px/28px', '28px/32px']
+  const textSizes = ['13px/16px', '15px/20px', '15px/24px', '17px/24px', '17px/28px', '22px/28px', '28px/32px', '48px/48px']
   const textContrast = 4.5
   const signContrast = 3
   const stillFrames = 4
@@ -139,7 +139,7 @@ window.watcher = (() => {
 
   function* crossed(elements) {
     const scrolled = all('.scroll').some(({ scrollTop }) => scrollTop > 0)
-    const floats = ['.dock', '.foot', '.notes', ...(scrolled ? ['.bar'] : [])].join()
+    const floats = ['.dock', '.notes', ...(scrolled ? ['.bar'] : [])].join()
     const texts = elements
       .filter(element => !element.closest(floats) && colour(getComputedStyle(element).color)[3] > 0)
       .map(element => [element, linesOf(element)])

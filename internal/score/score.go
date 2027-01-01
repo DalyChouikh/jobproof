@@ -250,15 +250,18 @@ func location(p *posting.Posting, r verdict.Result, u *profile.Profile) share {
 	case len(p.Countries) == 0 && !p.Remote:
 		return unknown("the ad names no country")
 	}
-	where, wanted := "remote work", slices.Contains(u.Places, "anywhere") || p.Remote && slices.Contains(u.Places, "remote")
-	if len(p.Countries) > 0 {
-		where = place.Names(p.Countries)
-	}
-	for _, c := range p.Countries {
-		wanted = wanted || place.Covers(u.Places, c)
-	}
-	if !wanted {
-		return known(0, "you didn't pick %s", where)
+	picked := slices.DeleteFunc(slices.Clone(p.Countries), func(c string) bool { return !place.Covers(u.Places, c) })
+	where := place.Names(picked)
+	switch {
+	case len(picked) > 0:
+	case p.Remote && slices.Contains(u.Places, "remote"):
+		where = "remote work"
+	case slices.Contains(u.Places, "anywhere"):
+		where = "any place"
+	case len(p.Countries) == 0:
+		return known(0, "you didn't pick remote work")
+	default:
+		return known(0, "you didn't pick %s", place.Names(p.Countries))
 	}
 	if permit := rows(r, "", "", "Right to work"); permit.known && permit.part < 1 {
 		return known(permit.part, "you picked %s, but the right to work isn't settled", where)

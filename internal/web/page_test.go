@@ -190,14 +190,6 @@ func (w *window) send(text string) {
 	w.key(kb.Enter)
 }
 
-// openChecks shows the verdict, which is folded on a narrow window.
-func (w *window) openChecks() {
-	w.t.Helper()
-	if w.is("!!document.querySelector('.foot .summary[aria-expanded=false]')") {
-		w.press("You can apply")
-	}
-}
-
 func (w *window) findJobs() {
 	w.t.Helper()
 	w.press("Find jobs")
@@ -214,8 +206,14 @@ func TestFromTheSearchToTheStatus(t *testing.T) {
 	w.press("Ask first")
 	w.press("Platform Engineering Intern")
 	w.expect(".paper h2", "Platform Engineering Intern")
-	w.expect(".margin h3", "Ask them first")
+	w.expect(".grade", "Ask them first")
+	for section, holds := range map[string]string{"Ask them": "Do you hire people in this situation?", "Score": "Skills", "Details": "Dates", "Apply": "Cover letter"} {
+		w.press(section)
+		w.expect(".job > .page", holds)
+		w.expect(".paper [aria-current]", section)
+	}
 	w.press("Right to work")
+	w.expect(".paper [aria-current]", "The ad")
 	w.expect(".ad mark[data-on]", "right to work in Germany")
 	if !w.is(`(() => { const box = document.querySelector('.ad mark[data-on]').getBoundingClientRect(); return box.top > 64 && box.bottom < innerHeight })()`) {
 		t.Error("the proof isn't in view")
@@ -228,7 +226,7 @@ func TestFromTheSearchToTheStatus(t *testing.T) {
 	w.press("Set status")
 	w.press("Applied")
 	w.expect(".notes", "Platform Engineering Intern: Applied")
-	w.expect(".paper .bar", "Applied")
+	w.expect(".result .tools", "Applied")
 	w.mayFail.Store(true)
 	w.press("Undo")
 	w.key(kb.Escape)
@@ -382,6 +380,7 @@ func TestKeepsTrackOfMyJobs(t *testing.T) {
 	w.expect(".heads", "Applied 1")
 	w.press("Interview")
 	w.press("Go Developer Intern")
+	w.press("Details")
 	w.press("Interview")
 	w.press("Offer")
 	w.press("Add a note")
@@ -392,10 +391,10 @@ func TestKeepsTrackOfMyJobs(t *testing.T) {
 	w.key("They call on Monday")
 	w.press("Save")
 	w.expect(".notes", "Note saved.")
-	w.expect("[data-part=history]", "They call on Monday")
-	w.expect("[data-part=history]", "Interview → Offer")
+	w.expect(".details", "They call on Monday")
+	w.expect(".details", "Interview → Offer")
 	w.press("Undo")
-	if s := w.text("[data-part=history]"); strings.Contains(s, "Monday") || !strings.Contains(s, "Offer") {
+	if s := w.text(".details"); strings.Contains(s, "Monday") || !strings.Contains(s, "Offer") {
 		t.Errorf("after taking the note back: %q", s)
 	}
 
@@ -414,7 +413,7 @@ func TestChecksAJob(t *testing.T) {
 	w.send(newJob)
 	w.reads("I don’t search " + newHost)
 	w.expect(".paper h2", "Go Intern")
-	w.expect(".margin h3", "You can apply")
+	w.expect(".grade", "You can apply")
 
 	w.press("Full check with AI")
 	w.expect(".sheet h3", "Full check with AI")
@@ -422,10 +421,10 @@ func TestChecksAJob(t *testing.T) {
 	w.press("Small 1")
 	w.press("Only when")
 	w.reads("Invented AI (Small 1) read the ad, and the rules decided again.")
-	w.expect(".margin", "Full check")
+	w.expect(".result", "Full check by Invented AI (Small 1)")
 	w.press("Check again")
 	w.reads("Checked again.")
-	w.expect(".margin", "Full check")
+	w.expect(".result", "Full check by Invented AI (Small 1)")
 	w.key(kb.Escape)
 
 	w.press("Check a job")
@@ -650,6 +649,7 @@ func TestWritesALetter(t *testing.T) {
 	}
 	w := openWith(t, size{1280, 800, false}, env)
 	w.openJob()
+	w.press("Apply")
 	w.press("Cover letter")
 	w.key("Half a reason")
 	w.key(kb.Escape)
@@ -715,7 +715,7 @@ func TestMakesAResume(t *testing.T) {
 	w.findJobs()
 	w.press("Ask first")
 	w.press("DevOps Intern")
-	w.press("Save and prepare")
+	w.press("Apply")
 	w.press("Resume to send")
 	w.expect(question, "Make a resume for this job?")
 	w.press("Yes, from the lines")
@@ -774,7 +774,7 @@ func TestWorksWithTheKeyboardAlone(t *testing.T) {
 	}
 	w.tabTo("Set status")
 	w.tabTo("To apply")
-	w.expect(".paper .bar", "To apply")
+	w.expect(".result .tools", "To apply")
 	w.key(kb.Escape)
 	w.expect("h1", "jobs")
 	w.tabTo("My jobs")
@@ -932,7 +932,7 @@ func TestDesignRulesOfTheTexts(t *testing.T) {
 				w.checkRules(screen, s.touch)
 			}
 			w.openJob()
-			w.press("More texts")
+			w.press("Apply")
 			check("what the application needs")
 			w.press("Cover letter")
 			check("a question for the letter")
@@ -1004,7 +1004,6 @@ func TestDesignRules(t *testing.T) {
 			w.reads("What is this site?")
 			check("what the site is")
 			w.press("Don't add it")
-			w.openChecks()
 			w.press("Full check with AI")
 			check("which AI")
 			w.press("Invented AI")
@@ -1019,14 +1018,20 @@ func TestDesignRules(t *testing.T) {
 			w.press("Ask first")
 			w.press("DevOps Intern")
 			check("job")
+			for _, section := range []string{"Apply", "Ask them", "Details"} {
+				w.press(section)
+				check(section)
+			}
 			if s.width < 744 {
-				w.press("Ask them first")
-				check("checks")
+				w.press("Answer")
+			} else {
+				w.press("Score")
+				check("score")
 			}
 			w.press("Right to work")
 			check("proof")
 			w.do(chromedp.Evaluate[chromedp.Void]("document.querySelector('.paper .scroll').scrollTo(0, 1e6)"))
-			check("below the ad")
+			check("end of the ad")
 			w.key(kb.Escape)
 			w.key(kb.Escape)
 			w.press("Can apply")

@@ -120,7 +120,7 @@ func TestChooseAnAIThenRead(t *testing.T) {
 	if w.State != Done || w.By != "Invented AI (Big 2)" || w.Job != id || w.Title != "Go Intern" || w.Window != "one" {
 		t.Errorf("%+v", w)
 	}
-	if j := get[Job](v.visitor, "job", JobID{id}); j.AIHelps || !strings.Contains(j.HowChecked, "Invented AI") {
+	if j := get[Job](v.visitor, "job", JobID{id}); j.AIHelps || !strings.Contains(j.ReadBy, "Invented AI") {
 		t.Errorf("%+v", j)
 	}
 }

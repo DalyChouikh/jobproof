@@ -1,6 +1,7 @@
 package score
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -224,6 +225,28 @@ func TestTheBestProofComesFirst(t *testing.T) {
 	} {
 		if got := order(x.met...); got != x.want {
 			t.Errorf("%s:\n got %s\nwant %s", name, got, x.want)
+		}
+	}
+}
+
+func TestNamesOnlyThePlacesTheUserPicked(t *testing.T) {
+	for want, x := range map[string]struct {
+		places    []string
+		countries []string
+		remote    bool
+	}{
+		"you picked Germany and Spain": {places: []string{"DE", "ES"}, countries: []string{"AL", "DE", "ES", "UA"}},
+		"you picked Austria":           {places: []string{"EU"}, countries: []string{"AL", "AT"}, remote: true},
+		"you picked remote work":       {places: []string{"DE", "remote"}, countries: []string{"AL"}, remote: true},
+		"you picked any place":         {places: []string{"anywhere"}, countries: []string{"AL"}},
+		"you didn't pick Albania":      {places: []string{"DE", "remote"}, countries: []string{"AL"}},
+		"you didn't pick remote work":  {places: []string{"DE"}, remote: true},
+		"your profile names no places": {countries: []string{"AL"}},
+		"the ad names no country":      {places: []string{"DE"}},
+	} {
+		s := scoreFor(&profile.Profile{Places: x.places, Rules: profile.DefaultRules()}, &posting.Posting{Title: "Intern", Countries: x.countries, Remote: x.remote})
+		if i := slices.IndexFunc(s.Parts, func(p Part) bool { return p.Name == "Location" }); s.Parts[i].Why != want {
+			t.Errorf("%+v: %q, want %q", x, s.Parts[i].Why, want)
 		}
 	}
 }
