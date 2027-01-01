@@ -3,8 +3,10 @@ package store
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -246,5 +248,81 @@ func TestFilesOfAJob(t *testing.T) {
 	}
 	if f, _ := s.FileOf(j.ID, "letter"); f == nil {
 		t.Error("the letter went too")
+	}
+}
+
+func TestUndoEveryStatus(t *testing.T) {
+	s := open(t, t.TempDir())
+	job := &Job{URL: "https://a.example.com/1", Company: "Acme", Title: "Intern", Verdict: "can_apply", Notes: "From a friend"}
+	if _, err := s.Check(job); err != nil {
+		t.Fatal(err)
+	}
+	for _, from := range Statuses {
+		if _, err := s.SetStatus(job.ID, from, ""); err != nil {
+			t.Fatal(err)
+		}
+		before, _ := s.Get(job.ID)
+		history, _ := s.History(job.ID)
+		for _, to := range Statuses {
+			c, err := s.SetStatus(job.ID, to, "a note")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if now, _ := s.Get(job.ID); !reflect.DeepEqual(now, c.Job) || now.Status != to {
+				t.Fatalf("%s to %s saved %+v, and says %+v", from, to, now, c.Job)
+			}
+			if err := s.Undo(c); err != nil {
+				t.Fatal(err)
+			}
+			after, _ := s.Get(job.ID)
+			left, _ := s.History(job.ID)
+			if !reflect.DeepEqual(after, before) || !reflect.DeepEqual(left, history) {
+				t.Errorf("%s to %s and back left %+v with %v", from, to, after, left)
+			}
+		}
+	}
+}
+
+func TestUndoLeavesWhatCameAfter(t *testing.T) {
+	s := open(t, t.TempDir())
+	skip := func(link string) *Change {
+		t.Helper()
+		j := &Job{URL: link, Company: "Acme", Title: "Intern " + link}
+		if _, err := s.Check(j); err != nil {
+			t.Fatal(err)
+		}
+		c, err := s.SetStatus(j.ID, Skipped, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.New = true
+		return c
+	}
+	gone := skip("https://a.example.com/1")
+	if err := s.Undo(gone); err != nil {
+		t.Fatal(err)
+	}
+	if left, _ := s.Find(gone.Job.URL, "", "", ""); left != nil {
+		t.Errorf("a job that came with the change must go with it: %+v", left)
+	}
+	if err := s.Undo(gone); !errors.Is(err, ErrMoved) {
+		t.Errorf("twice: %v", err)
+	}
+
+	moved := skip("https://a.example.com/2")
+	if _, err := s.SetStatus(moved.Job.ID, "Applied", ""); err != nil {
+		t.Fatal(err)
+	}
+	written := skip("https://a.example.com/3")
+	if err := s.SaveText(written.Job.ID, &Text{Kind: "letter", Text: "Dear Acme"}, "letter"); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []*Change{moved, written} {
+		if err := s.Undo(c); !errors.Is(err, ErrMoved) {
+			t.Errorf("%s: %v", c.Job.URL, err)
+		}
+		if _, err := s.Get(c.Job.ID); err != nil {
+			t.Error(err)
+		}
 	}
 }

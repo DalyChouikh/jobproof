@@ -266,7 +266,7 @@ func (s *Store) Check(j *Job) (bool, error) {
 		detail += " (quick check)"
 	}
 	if old == nil || old.Verdict != j.Verdict || old.Quick != j.Quick || old.Open != j.Open {
-		if err := s.event(tx, j.ID, "checked", detail+", "+j.Open); err != nil {
+		if _, err := s.event(tx, j.ID, "checked", detail+", "+j.Open); err != nil {
 			return false, err
 		}
 	}
@@ -284,20 +284,18 @@ func insert(tx *sql.Tx, j *Job, outside string) (int64, error) {
 
 // Record adds something that the user did for a job to its history.
 func (s *Store) Record(job int64, what, detail string) error {
-	tx, err := s.db.Begin()
-	if err != nil {
+	return s.transact(func(tx *sql.Tx) error {
+		_, err := s.event(tx, job, what, detail)
 		return err
-	}
-	defer tx.Rollback()
-	if err := s.event(tx, job, what, detail); err != nil {
-		return err
-	}
-	return tx.Commit()
+	})
 }
 
-func (s *Store) event(tx *sql.Tx, id int64, what, detail string) error {
-	_, err := tx.Exec("INSERT INTO history(job, at, what, detail) VALUES(?,?,?,?)", id, s.now().Format(time.RFC3339), what, detail)
-	return err
+func (s *Store) event(tx *sql.Tx, id int64, what, detail string) (int64, error) {
+	r, err := tx.Exec("INSERT INTO history(job, at, what, detail) VALUES(?,?,?,?)", id, s.now().Format(time.RFC3339), what, detail)
+	if err != nil {
+		return 0, err
+	}
+	return r.LastInsertId()
 }
 
 func Status(text string) (string, error) {
@@ -319,38 +317,83 @@ func Status(text string) (string, error) {
 	return "", fmt.Errorf("%q isn't a status; use one of: %s", text, strings.Join(Statuses, ", "))
 }
 
-func (s *Store) SetStatus(id int64, status, note string) (*Job, error) {
+// Change is something that the user did to a job, for as long as it can be taken back.
+type Change struct {
+	Job    *Job // after it
+	New    bool // the job came with the change
+	before *Job
+	event  int64
+}
+
+func (s *Store) SetStatus(id int64, status, note string) (*Change, error) {
 	old, err := s.Get(id)
 	if err != nil {
 		return nil, err
 	}
-	tx, err := s.db.Begin()
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	applied := old.AppliedOn
-	if applied == "" && appliedStatuses[status] {
-		applied = s.today()
-	}
-	notes := old.Notes
-	if note != "" {
-		notes = strings.TrimSpace(notes + "\n" + s.today() + ": " + note)
-	}
-	if _, err := tx.Exec("UPDATE jobs SET status=?, applied_on=?, notes=? WHERE id=?", status, applied, notes, id); err != nil {
-		return nil, err
+	j := *old
+	j.Status = status
+	if j.AppliedOn == "" && appliedStatuses[status] {
+		j.AppliedOn = s.today()
 	}
 	detail := old.Status + " → " + status
 	if note != "" {
+		j.Notes = strings.TrimSpace(j.Notes + "\n" + s.today() + ": " + note)
 		detail += ": " + note
 	}
-	if err := s.event(tx, id, "status", detail); err != nil {
-		return nil, err
+	c := &Change{Job: &j, before: old}
+	return c, s.transact(func(tx *sql.Tx) (err error) {
+		if err := decide(tx, &j); err != nil {
+			return err
+		}
+		c.event, err = s.event(tx, id, "status", detail)
+		return err
+	})
+}
+
+// decide saves what the user decides about a job.
+func decide(tx *sql.Tx, j *Job) error {
+	_, err := tx.Exec("UPDATE jobs SET status=?, applied_on=?, notes=? WHERE id=?", j.Status, j.AppliedOn, j.Notes, j.ID)
+	return err
+}
+
+// ErrMoved protects what the user did to a job after the change.
+var ErrMoved = errors.New("something else has changed on this job since then, so I left it as it is")
+
+// Undo takes a change back as if it had never been made.
+func (s *Store) Undo(c *Change) error {
+	return s.transact(func(tx *sql.Tx) error {
+		var untouched bool
+		err := tx.QueryRow("SELECT COUNT(*) > 0 FROM jobs WHERE id=? AND status=? AND applied_on=? AND notes=?", c.Job.ID, c.Job.Status, c.Job.AppliedOn, c.Job.Notes).Scan(&untouched)
+		if err == nil && untouched && c.New {
+			err = tx.QueryRow("SELECT NOT EXISTS (SELECT 1 FROM texts WHERE job=?1) AND NOT EXISTS (SELECT 1 FROM files WHERE job=?1)", c.Job.ID).Scan(&untouched)
+		}
+		switch {
+		case err != nil:
+			return err
+		case !untouched:
+			return ErrMoved
+		case c.New:
+			_, err = tx.Exec("DELETE FROM jobs WHERE id=?", c.Job.ID)
+			return err
+		}
+		if err := decide(tx, c.before); err != nil {
+			return err
+		}
+		_, err = tx.Exec("DELETE FROM history WHERE id=?", c.event)
+		return err
+	})
+}
+
+func (s *Store) transact(do func(*sql.Tx) error) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
 	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
+	defer tx.Rollback()
+	if err := do(tx); err != nil {
+		return err
 	}
-	return s.Get(id)
+	return tx.Commit()
 }
 
 func (s *Store) History(id int64) ([]Event, error) {

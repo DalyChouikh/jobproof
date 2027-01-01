@@ -84,7 +84,7 @@ func (s *Store) SaveText(job int64, t *Text, name string) error {
 		if err := insertText(tx, job, t); err != nil {
 			return err
 		}
-		if err := s.event(tx, job, "wrote", name); err != nil {
+		if _, err := s.event(tx, job, "wrote", name); err != nil {
 			return err
 		}
 		return tx.Commit()

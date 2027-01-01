@@ -149,7 +149,7 @@ func (s *Store) Import(b []byte, clean func(string) (string, error)) (Imported, 
 				return out, err
 			}
 		}
-		if err := s.event(tx, id, "imported", j.Status); err != nil {
+		if _, err := s.event(tx, id, "imported", j.Status); err != nil {
 			return out, err
 		}
 		out.Added++
